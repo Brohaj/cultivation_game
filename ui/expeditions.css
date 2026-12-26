@@ -14,10 +14,13 @@
 .ui-v2 #expeditions-list .v2-expedition-facts { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 18px; row-gap: 3px; font-size: 12px; }
 .ui-v2 #expeditions-list .v2-expedition-facts .expedition-danger { margin: 0; padding: 0; }
 .ui-v2 #expeditions-list .v2-expedition-main-rewards { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 7px 0; padding: 0; border: 0; background: none; }
-.ui-v2 #expeditions-list .v2-expedition-main-rewards .reward-item { display: inline-flex; align-items: baseline; gap: 6px; padding: 0; font-size: 12px; white-space: nowrap; }
+.ui-v2 #expeditions-list .v2-expedition-main-rewards .reward-item { display: inline-flex; align-items: baseline; gap: 6px; padding: 0; font-size: 12px; white-space: normal; max-width: 100%; }
+.ui-v2 #expeditions-list .expedition-danger { white-space: normal; }
+.ui-v2 #expeditions-list .expedition-ascend-ready .btn { display: block; max-width: 100%; margin: 4px 0; white-space: normal; }
 .ui-v2 #expeditions-list .v2-expedition-main-rewards strong { font-weight: 600; }
 .ui-v2 #expeditions-list .v2-expedition-footer { display: flex; justify-content: flex-start; align-items: flex-end; margin-top: auto; padding-top: 8px; }
 .ui-v2 #expeditions-list .v2-expedition-artifact-preview { color: var(--v2-muted); font-size: 12px; margin: 2px 0 7px; }
+.ui-v2 #expeditions-list .v2-expedition-quality { display: block; margin-top: 3px; line-height: 1.4; }
 .ui-v2 #expeditions-list .expedition-req { margin: 4px 0 6px; }
 .ui-v2 #expeditions-list .expedition-actions { padding-top: 1px; }
 .ui-v2 #expeditions-list .expedition-active { padding: 10px 13px; margin-bottom: 8px; }
@@ -26,6 +29,14 @@
 .ui-v2 #expeditions-list .expedition-last-items { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--v2-text); line-height: 1.4; font-size: 12px; }
 .ui-v2 #expeditions-list .v2-expedition-result { display: inline-block; }
 .ui-v2 #expeditions-list .v2-resource-dao { color: var(--v2-jade); }
+.ui-v2 #expeditions-list .v2-cave-routes { width: 100%; display: grid; gap: 8px; border-top: 1px solid var(--v2-line); padding-top: 9px; }
+.ui-v2 #expeditions-list .v2-cave-option { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); align-items: center; gap: 9px; }
+.ui-v2 #expeditions-list .v2-cave-option .btn { font-size: 12px; min-height: 34px; padding: 6px; white-space: normal; }
+.ui-v2 #expeditions-list .v2-cave-terms { display: grid; gap: 2px; font-size: 12px; color: var(--v2-text); }
+.ui-v2 #expeditions-list .v2-cave-option[data-mode="hunt"] .btn:not(:disabled) { color: #ffccb2; border-color: #9c644a; background: #42291fc9; }
+.ui-v2 #expeditions-list .v2-cave-option[data-mode="hunt"] .btn:hover:not(:disabled) { background: #673720; }
+.ui-v2 #expeditions-list .v2-cave-terms .expedition-danger { font-size: 11px; padding: 0; }
+.ui-v2 #expeditions-list .v2-cave-note { color: var(--v2-muted); font-size: 12px; line-height: 1.4; }
 @media (min-width: 1150px) {
     .ui-v2 #expeditions-list .v2-expedition-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -34,4 +45,5 @@
     .ui-v2 #expeditions-list .v2-expedition-facts { column-gap: 12px; }
     .ui-v2 #expeditions-list .v2-expedition-main-rewards { column-gap: 13px; }
     .ui-v2 #expeditions-list .v2-expedition-footer { column-gap: 7px; }
+    .ui-v2 #expeditions-list .v2-cave-option { grid-template-columns: minmax(0, 105px) minmax(0, 1fr); gap: 7px; }
 }

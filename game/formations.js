@@ -35,9 +35,11 @@ Object.assign(game, {
         this.selectedFormations.push(formationId);
         // Применить стартовый бонус уровней от тела
         const perks = this.getActiveBodyPerks();
-        if (perks.formationBonus && !this.formations[formationId]) {
-            this.formations[formationId] = Math.min(perks.formationBonus, formation.maxLevel);
+        const inherited = this.bodyLegacy?.firstFormation;
+        if ((perks.formationBonus || inherited) && !this.formations[formationId]) {
+            this.formations[formationId] = Math.min(Math.max(perks.formationBonus || 0, inherited ? 1 : 0), formation.maxLevel);
         }
+        if (inherited) delete this.bodyLegacy.firstFormation;
         addLog(`Формация "${formation.name}" активирована!`, "reward");
         updateUI();
         return true;

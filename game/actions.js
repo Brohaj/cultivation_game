@@ -7,17 +7,13 @@ Object.assign(game, {
     // === АКТИВНОСТИ ===
 
     setActivity(activity) {
-        if (this.gameOver || this.pendingRebirth) return;
+        if (this.gameOver || this.pendingRebirth || !["meditation", "body", "dao", "fate"].includes(activity)) return;
         const stoppedPlan = !!this.practicePlan?.enabled;
+        const changedInExpedition = this.expedition && (this.expedition.autoPractice || this.currentActivity !== activity);
         if (stoppedPlan) this.practicePlan.enabled = false;
+        if (this.expedition) this.expedition.autoPractice = false;
         this.currentActivity = activity;
-        if (stoppedPlan) saveGame();
-        const names = {
-            meditation: "Медитация",
-            body: "Закалка Тела",
-            dao: "Постижение Дао",
-            fate: "Испытание Судьбы"
-        };
+        if (stoppedPlan || changedInExpedition) saveGame();
         // Без лога — видно в UI (подсветка активной кнопки)
         updateUI();
     },
@@ -40,25 +36,25 @@ Object.assign(game, {
     },
 
     canBreakthrough() {
-        return !this.gameOver && !this.pendingRebirth && this.qi >= this.qiNeeded() && this.realmIndex < REALMS.length - 1;
+        return !this.gameOver && !this.pendingRebirth && this.flags.abyssDemonChoice !== "pending"
+            && this.qi >= this.qiNeeded() && this.realmIndex < REALMS.length - 1;
     },
 
     // breakthrough() возвращает результат для UI-анимации
-    // { result: "success"|"great"|"fail"|"demon"|"blocked", ... }
+    // { result: "success"|"great"|"fail"|"demon"|"abyssChoice"|"blocked", ... }
     breakthrough() {
         if (!this.canBreakthrough()) return { result: "none" };
 
         // Проверяем доступ до броска шанса и любых потерь ресурсов.
         // Каждый прорыв с реалма 3 требует ещё одного уровня Дао.
-        if (this.realmIndex >= 3) {
+        const requiredDao = this.getRequiredDaoLevel();
+        if (requiredDao > 0) {
             if (!this.sect) {
                 addLog(`Для прорыва необходимо вступить в секту и постичь Дао!`, "danger");
                 saveGame();
                 updateUI();
                 return { result: "blocked" };
             }
-            const breakthroughsSinceDao = (this.realmIndex - 3) * SUB_LEVELS + (this.subLevel - 1);
-            const requiredDao = breakthroughsSinceDao + 1;
             if (this.daoLevel < requiredDao) {
                 addLog(`Постижение Дао недостаточно! Уровень: ${this.daoLevel}, нужно: ${requiredDao}`, "danger");
                 saveGame();
@@ -86,6 +82,7 @@ Object.assign(game, {
 
         if (this.realmIndex >= 3) {
             const successChance = this.getBreakthroughChance();
+            this.jadeMeditationTicks = 0;
             // Сброс бонуса духовной пилюли (расходуется при попытке)
             if (this.flags._pillBreakthroughBonus) delete this.flags._pillBreakthroughBonus;
             if (Math.random() > successChance) {
@@ -109,7 +106,7 @@ Object.assign(game, {
                 if (this.realmIndex >= 7) {
                     const statLoss = this.realmIndex >= 10 ? 2 : 1;
                     if (qiRetention > 0 && Math.random() < qiRetention) {
-                        addLog("Удержание ци смягчило откат — статы сохранены!", "system");
+                        addLog("Удержание ци смягчило откат. Сила и дух сохранились.", "system");
                     } else {
                         if (this.strength > statLoss) {
                             this.strength -= statLoss;
@@ -131,82 +128,18 @@ Object.assign(game, {
                         this.flags.demonFailsafeUsed = true;
                         addLog(`🛡 Внутренний демон попытался поглотить ваш разум... но скрытая воля оттолкнула его!`, "event");
                         addLog(`Защитный инстинкт сработал — но больше такого не повторится.`, "system");
+                    } else if (this.sect?.id === "abyss_cult" && !this.flags.abyssDemonChoice) {
+                        // Потери за сам провал уже списаны. Решение касается только последствий встречи.
+                        this.flags.abyssDemonChoice = "pending";
+                        this.flags.abyssResume = !this._paused;
+                        this.pause();
+                        saveGame();
+                        updateUI();
+                        syncAbyssChoiceUI();
+                        return { result: "abyssChoice" };
                     } else {
-                    const maxLoss = this.getDemonRealmLoss();
-                    const actualLoss = Math.min(maxLoss, this.realmIndex);
-                    if (actualLoss > 0) {
+                        this._applyDemonSetback();
                         demonTriggered = true;
-                        const oldRealm = REALMS[this.realmIndex].name;
-                        this.realmIndex -= actualLoss;
-                        this.subLevel = 1;
-                        this.qi = 0;
-                        // Демон жрёт статы
-                        const bodyPerks = this.getActiveBodyPerks();
-                        const strBefore = this.strength;
-                        const sprBefore = this.spirit;
-                        const lckBefore = this.luck;
-                        const demonPctLoss = bodyPerks.demonStatPct || 0;
-                        if (demonPctLoss > 0) {
-                            // Пакт с Демоном: процентная потеря статов
-                            this.strength = Math.max(1, Math.floor(this.strength * (1 - demonPctLoss)));
-                            this.spirit = Math.max(1, Math.floor(this.spirit * (1 - demonPctLoss)));
-                            this.luck = Math.max(1, Math.floor(this.luck * (1 - demonPctLoss)));
-                        } else {
-                            // Обычная потеря: чем выше ступень, тем больше
-                            const demonStatLoss = Math.min(Math.floor(actualLoss * 1.5) + 1, 6);
-                            this.strength = Math.max(1, this.strength - demonStatLoss);
-                            this.spirit = Math.max(1, this.spirit - demonStatLoss);
-                            this.luck = Math.max(1, this.luck - demonStatLoss);
-                        }
-                        const newRealm = REALMS[this.realmIndex].name;
-                        // Текст демона зависит от пути Дао
-                        const demonSect = this.sect ? SECTS.find(s => s.id === this.sect.id) : null;
-                        const demonPath = demonSect ? demonSect.daoPath : null;
-                        const demonTexts = {
-                            water: "Зачем бороться? Позволь течению унести тебя. Растворись...",
-                            sword: "Если всё можно рассечь — зачем что-то оставлять? Режь. Всё.",
-                            alchemy: "Если всё можно изменить — существует ли вообще «настоящее»?",
-                            void: "Если тебя нет — кто культивирует? Кто сейчас думает эту мысль?",
-                            freedom: "Если нет обязательств — зачем продолжать путь? Остановись. Навсегда."
-                        };
-                        const demonVoice = demonPath && demonTexts[demonPath] ? demonTexts[demonPath] : "Ваш разум атакован!";
-                        addLog(`\u2620 ВНУТРЕННИЙ ДЕМОН! ${demonVoice}`, "danger");
-                        addLog(`Культивация рухнула! ${oldRealm} \u2192 ${newRealm} (-${actualLoss} ступеней)`, "danger");
-                        addLog(`Демон пожрал основание: -${strBefore - this.strength} сила, -${sprBefore - this.spirit} дух, -${lckBefore - this.luck} удача`, "danger");
-                        // Проверка: не убил ли откат реалма через предел жизни
-                        const newMaxAge = this.maxAge();
-                        const curAge = this.characterAge();
-                        if (newMaxAge !== Infinity && curAge >= newMaxAge) {
-                            addLog(`Предел жизни рухнул до ${newMaxAge} лет... Вам уже ${curAge}. Тело не выдержит.`, "danger");
-                        } else if (newMaxAge !== Infinity && newMaxAge - curAge <= 20) {
-                            addLog(`⚠ Предел жизни упал до ${newMaxAge} лет! Осталось всего ${newMaxAge - curAge} лет!`, "danger");
-                        }
-                        // Демон жрёт Дао (от��ат реалмов - 1, минимум 0)
-                        const daoLoss = Math.max(0, actualLoss - 1);
-                        if (daoLoss > 0 && this.daoLevel > 0) {
-                            const oldDao = this.daoLevel;
-                            this.daoLevel = Math.max(0, this.daoLevel - daoLoss);
-                            this.daoProgress = 0;
-                            addLog(`Постижение Дао пошатнулось: ${oldDao} \u2192 ${this.daoLevel} (-${oldDao - this.daoLevel})`, "danger");
-                        }
-                        addLog(`Основание нужно восстанавливать заново...`, "danger");
-                        // Ачивка только если пережил (не умер от отката maxAge)
-                        const survivedMaxAge = this.maxAge();
-                        const survivedAge = this.characterAge();
-                        if (survivedMaxAge === Infinity || survivedAge < survivedMaxAge) {
-                            this.flags.survivedDemon = true;
-                        }
-                    }
-                    }
-                }
-
-                // Обрезка экипированных техник при уменьшении слотов
-                if (this.equippedTechniques && this.equippedTechniques.length > this.getMaxTechSlots()) {
-                    const maxSlots = this.getMaxTechSlots();
-                    const removed = this.equippedTechniques.splice(maxSlots);
-                    for (const tid of removed) {
-                        const tech = TECHNIQUES.find(t => t.id === tid);
-                        addLog(`Техника "${tech ? tech.name : tid}" снята — слоты утрачены.`, "danger");
                     }
                 }
 
@@ -219,6 +152,7 @@ Object.assign(game, {
 
         this.qi = 0;
         this.totalBreakthroughs++;
+        this.prestige.lifetimeBreakthroughs++;
         if (this.flags.prophetic_dream) delete this.flags.prophetic_dream;
 
         if (this.subLevel < SUB_LEVELS) {
@@ -233,6 +167,7 @@ Object.assign(game, {
                 addLog(`Продолжительность жизни: ${oldMaxAge} → ${newMaxAge} лет`, "reward");
             }
             this.checkMilestones();
+            recordBreakthroughScene(this);
             saveGame();
             updateUI();
             return { result: "success" };
@@ -245,22 +180,15 @@ Object.assign(game, {
             const isAscension = REALMS[this.realmIndex].tier === "immortal" && REALMS[this.realmIndex - 1].tier === "mortal";
             const btText = REALM_BREAKTHROUGH_TEXTS[this.realmIndex];
 
-            // Каскадные логи для эпичности
             if (btText && btText.flavor) {
                 addLog(btText.flavor, "event");
             }
 
             if (isAscension) {
-                addLog("══════════════════════════════", "breakthrough");
-                addLog("Вы вознеслись в Бессмертный Мир!", "breakthrough");
-                addLog("Невероятно для простого смертного...", "breakthrough");
-                addLog("══════════════════════════════", "breakthrough");
+                addLog("Небо распахнулось. Вы перешли в Бессмертный мир и достигли ступени «Земной Бессмертный».", "breakthrough");
+            } else {
+                addLog(`Великий прорыв! Ступень «${REALMS[this.realmIndex].name}» · начальный уровень`, "breakthrough");
             }
-
-            addLog(
-                `Великий прорыв! Ступень: «${REALMS[this.realmIndex].name}» — ${SUB_LEVEL_NAMES[0]} уровень`,
-                "breakthrough"
-            );
 
             if (btText && btText.log) {
                 addLog(btText.log, "breakthrough");
@@ -274,6 +202,7 @@ Object.assign(game, {
                 addLog(`Продолжительность жизни: ${oldMaxAge} → ${newMaxAge} лет`, "reward");
             }
             this.checkMilestones();
+            recordBreakthroughScene(this);
             saveGame();
             updateUI();
             return { result: isAscension ? "ascension" : "great" };
@@ -299,55 +228,65 @@ Object.assign(game, {
         return Math.floor(base * this._getPillMult());
     },
 
+    getPillQiGain(tier) {
+        return Math.max(0, Math.min(this.getPillQi(tier), this.qiNeeded() - this.qi));
+    },
+
+    _consumePill(field, qiGain) {
+        this[field]--;
+        this.flags.pillsUsedTotal = (this.flags.pillsUsedTotal || 0) + 1;
+        this.qi += qiGain;
+    },
+
     // Тир 1: Пилюля Ци (+500 ци × бонусы)
     usePill() {
         if (this.pills <= 0 || this.gameOver || this.pendingRebirth || this.qi >= this.qiNeeded()) return;
-        this.pills--;
-        this.flags.pillsUsedTotal = (this.flags.pillsUsedTotal || 0) + 1;
-        const gain = this.getPillQi(1);
-        this.qi = Math.min(this.qi + gain, this.qiNeeded());
+        this._consumePill("pills", this.getPillQiGain(1));
         updateUI();
     },
 
     // Тир 2: Очищенная Пилюля (+5000 ци × бонусы)
     useRefinedPill() {
         if ((this.refinedPills || 0) <= 0 || this.gameOver || this.pendingRebirth || this.qi >= this.qiNeeded()) return;
-        this.refinedPills--;
-        const gain = this.getPillQi(2);
-        this.qi = Math.min(this.qi + gain, this.qiNeeded());
-        addLog(`Очищенная пилюля: +${gain} ци`, "reward");
+        const gain = this.getPillQiGain(2);
+        this._consumePill("refinedPills", gain);
+        addLog(`Очищенная пилюля: +${gain.toLocaleString("ru-RU")} ци`, "reward");
         updateUI();
     },
 
     // Тир 3: Духовная Пилюля (+50000 ци × бонусы, +8% дао, +5% к следующему прорыву)
+    getSpiritualPillEffect() {
+        const qi = this.getPillQiGain(3);
+        const dao = Math.min(Math.floor(this.daoNeeded() * 0.08), this.getDaoProgressRoom());
+        const currentBonus = Math.round((this.flags._pillBreakthroughBonus || 0) * 100);
+        const breakthroughBonus = Math.max(0, Math.min(5, 25 - currentBonus)) / 100;
+        return { qi, dao, breakthroughBonus, useful: qi > 0 || dao > 0 || breakthroughBonus > 0 };
+    },
+
     useSpiritualPill() {
-        if ((this.spiritualPills || 0) <= 0 || this.gameOver || this.pendingRebirth) return;
-        this.spiritualPills--;
-        // Ци
-        const qiGain = this.getPillQi(3);
-        this.qi = Math.min(this.qi + qiGain, this.qiNeeded());
-        // Дао прогресс
-        const parts = [`+${qiGain} ци`];
-        if (this.realmIndex >= 3 && this.sect) {
-            const daoGain = Math.floor(this.daoNeeded() * 0.08);
-            this.daoProgress += daoGain;
-            this._checkDaoLevelUp();
-            parts.push(`+${daoGain} дао`);
+        if ((this.spiritualPills || 0) <= 0 || this.gameOver || this.pendingRebirth) return false;
+        const effect = this.getSpiritualPillEffect();
+        if (!effect.useful) return false;
+        this._consumePill("spiritualPills", effect.qi);
+        const daoGain = this.addDaoProgress(effect.dao);
+        const parts = [];
+        if (effect.qi > 0) parts.push(`+${effect.qi.toLocaleString("ru-RU")} ци`);
+        if (daoGain > 0) parts.push(`+${daoGain.toLocaleString("ru-RU")} Дао`);
+        if (effect.breakthroughBonus > 0) {
+            const bonus = (this.flags._pillBreakthroughBonus || 0) + effect.breakthroughBonus;
+            this.flags._pillBreakthroughBonus = Math.round(bonus * 100) / 100;
+            parts.push(`+${Math.round(effect.breakthroughBonus * 100)}% к шансу прорыва`);
         }
-        // Бонус к прорыву (временный, на 1 попытку, макс +25%)
-        this.flags._pillBreakthroughBonus = Math.min(0.25, (this.flags._pillBreakthroughBonus || 0) + 0.05);
-        parts.push(`+5% прорыв`);
         addLog(`Духовная пилюля: ${parts.join(", ")}`, "reward");
         updateUI();
+        return true;
     },
 
     // Тир 4: Небесная Пилюля (+1 стат, наименьший из 3)
     useHeavenlyPill() {
         if ((this.heavenlyPills || 0) <= 0 || this.gameOver || this.pendingRebirth) return;
-        this.heavenlyPills--;
-        // Ци бонус
-        const qiGain = this.getPillQi(4);
-        if (qiGain > 0) this.qi = Math.min(this.qi + qiGain, this.qiNeeded());
+        const qiGain = this.getPillQiGain(4);
+        this._consumePill("heavenlyPills", qiGain);
         // Выбрать наименьший стат
         const stats = [
             { key: "strength", name: "сила", val: this.strength },
@@ -357,7 +296,8 @@ Object.assign(game, {
         stats.sort((a, b) => a.val - b.val);
         const target = stats[0];
         this[target.key]++;
-        addLog(`Небесная пилюля: +${qiGain} ци, +1 ${target.name}!`, "breakthrough");
+        const qiText = qiGain > 0 ? `+${qiGain.toLocaleString("ru-RU")} ци, ` : "";
+        addLog(`Небесная пилюля: ${qiText}+1 ${target.name}!`, "breakthrough");
         updateUI();
     },
 
@@ -372,7 +312,7 @@ Object.assign(game, {
         const actual = Math.min(count, this[field] || 0);
         for (let i = 0; i < actual; i++) {
             if (tier <= 2 && this.qi >= this.qiNeeded()) break;
-            this[func]();
+            if (this[func]() === false) break;
         }
     },
 

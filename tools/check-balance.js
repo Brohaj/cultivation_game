@@ -1,57 +1,82 @@
-// Пороговая проверка использует ровно тот же сценарий, что npm run balance:simulate.
+// Сравниваем один и тот же этап в нескольких сериях. Если в одной жизни
+// поменялся порядок наград, среднее меньше зависит от развилок конкретной серии.
 const fs = require('node:fs');
 const path = require('node:path');
 const { simulate } = require('./simulate-balance');
 
-const args = process.argv.slice(2);
-if (args.length && (args.length !== 2 || args[0] !== '--thresholds')) {
-    console.error('Использование: node tools/check-balance.js [--thresholds путь.json]');
-    process.exit(2);
-}
+const metrics = ['age', 'realm', 'stones'];
 
-const configPath = args.length ? path.resolve(args[1]) : path.join(__dirname, '../docs/balance_thresholds.json');
-try {
-    const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-    if (!Number.isInteger(config.seed) || config.seed < 0 || config.seed > 0xffffffff) {
-        throw new Error('seed должен быть целым числом от 0 до 2^32 - 1');
+function checkBalance(config, run = simulate, log = console.log) {
+    const { seeds, lives, adventures } = config;
+    if (!Array.isArray(seeds) || !seeds.length || new Set(seeds).size !== seeds.length ||
+        !seeds.every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)) {
+        throw new Error('Нужны разные целые seed от 0 до 2^32 − 1');
     }
-    if (!Array.isArray(config.lives) || config.lives.length !== 4) {
-        throw new Error('Ожидаются пороги для четырёх жизней');
+    const validRange = bounds => Array.isArray(bounds) && bounds.length === 2 &&
+        bounds.every(Number.isFinite) && bounds[0] >= 0 && bounds[0] <= bounds[1];
+    if (!Array.isArray(lives) || lives.length !== 4) throw new Error('Ожидаются пороги для четырёх жизней');
+    for (const [index, rule] of lives.entries()) {
+        if (rule.life !== index + 1 || !Number.isSafeInteger(rule.minRealm) || rule.minRealm < 0 ||
+            !metrics.every(key => validRange(rule.ranges?.[key]))) {
+            throw new Error(`Некорректные пороги для жизни ${index + 1}`);
+        }
     }
-
-    const lives = simulate(config.seed, { quiet: true });
-    if (!Array.isArray(lives) || lives.length !== config.lives.length) {
-        throw new Error('Симулятор вернул неполные результаты');
+    if (!validRange(adventures?.range) || !adventures.range.every(Number.isSafeInteger)) {
+        throw new Error('Некорректный диапазон числа приключений');
     }
 
     const failures = [];
-    for (let index = 0; index < config.lives.length; index++) {
-        const expected = config.lives[index];
-        const row = lives[index];
-        if (expected.life !== index + 1 || row.life !== expected.life) {
-            throw new Error(`Неверный номер жизни в записи ${index + 1}`);
+    let completed = 0;
+    const series = seeds.map(seed => {
+        const rows = run(seed, { quiet: true });
+        if (!Array.isArray(rows) || rows.length !== lives.length) {
+            throw new Error(`seed=${seed} — симулятор вернул неполные результаты`);
         }
-        for (const metric of ['age', 'realm', 'stones']) {
-            const bounds = expected.ranges?.[metric];
-            if (!Array.isArray(bounds) || bounds.length !== 2 ||
-                !bounds.every(Number.isFinite) || bounds[0] > bounds[1]) {
-                throw new Error(`Некорректные границы для жизни ${expected.life}, ${metric}`);
+        for (const [index, rule] of lives.entries()) {
+            const row = rows[index];
+            if (row?.life !== rule.life || !metrics.every(key => Number.isSafeInteger(row[key]) && row[key] >= 0)
+                || !row.age || !Number.isSafeInteger(row.adventures) || row.adventures < 0) {
+                throw new Error(`seed=${seed}, жизнь ${rule.life} — некорректные данные`);
             }
-            if (!Number.isFinite(row[metric])) {
-                failures.push(`Жизнь ${row.life}, ${metric}: некорректное значение ${row[metric]}`);
-            } else if (row[metric] < bounds[0] || row[metric] > bounds[1]) {
-                failures.push(`Жизнь ${row.life}, ${metric}: ${row[metric]} вне [${bounds.join(', ')}]`);
+            if (row.realm < rule.minRealm || row.stones === 0) {
+                failures.push(`seed=${seed}, жизнь ${row.life} — ступень ${row.realm} (минимум ${rule.minRealm}), камни ${row.stones} (нужен остаток)`);
             }
+            completed += row.adventures;
         }
-        console.log(`Жизнь ${row.life}: возраст ${row.age}, реалм ${row.realm}, камни ${row.stones}`);
+        log(`seed=${seed} · возраст/ступень/камни    ${rows.map(r => [r.age,r.realm,r.stones].join('/')).join('    ')}`);
+        return rows;
+    });
+    for (const [index, rule] of lives.entries()) {
+        const summary = [];
+        for (const key of metrics) {
+            const mean = series.reduce((sum, rows) => sum + rows[index][key], 0) / seeds.length;
+            const [low, high] = rule.ranges[key];
+            if (mean < low || mean > high) failures.push(`Жизнь ${rule.life}, ${key} — ${mean} вне [${low}, ${high}]`);
+            summary.push(mean);
+        }
+        log(`Жизнь ${rule.life} в среднем · возраст ${summary[0]}, ступень ${summary[1]}, камни ${summary[2]}`);
     }
-    if (failures.length) {
-        console.error(`Пороговая проверка не пройдена (seed=${config.seed}):\n${failures.join('\n')}`);
-        process.exitCode = 1;
-    } else {
-        console.log(`Пороговая проверка пройдена (seed=${config.seed}).`);
+    log(`Завершено приключений за ${series.length * lives.length} жизней — ${completed}`);
+    if (completed < adventures.range[0] || completed > adventures.range[1]) {
+        failures.push(`Приключения — ${completed} вне [${adventures.range.join(', ')}]`);
     }
-} catch (error) {
-    console.error(`Ошибка пороговой проверки: ${error.message}`);
-    process.exitCode = 1;
+    if (failures.length) throw new Error(failures.join('\n'));
 }
+
+if (require.main === module) {
+    const args = process.argv.slice(2);
+    if (args.length && (args.length !== 2 || args[0] !== '--thresholds')) {
+        console.error('Использование: node tools/check-balance.js [--thresholds путь.json]');
+        process.exit(2);
+    }
+    const file = args.length ? path.resolve(args[1]) : path.join(__dirname, '../docs/balance_thresholds.json');
+    try {
+        checkBalance(JSON.parse(fs.readFileSync(file, 'utf8')));
+        console.log('Пороговая проверка пройдена.');
+    } catch (error) {
+        console.error('Пороговая проверка не пройдена. ' + error.message);
+        process.exitCode = 1;
+    }
+}
+
+module.exports = { checkBalance };

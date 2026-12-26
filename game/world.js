@@ -85,8 +85,8 @@ Object.assign(game, {
                 "Горы рассыпаются от отголосков их битв. Реки текут вспять. Звёзды гаснут среди бела дня. Смертные — лишь пыль между жерновами."
             ],
             desolation: [
-                "Война бессмертных выпила мир досуха. Великие секты — руины. Духовные жилы земли иссохли, и ци приходится выскребать по крупицам из камней и умирающих трав.",
-                "Тех, кто остался, немного. Но каждый из них закалён отчаянием — и стоит армии."
+                "Война бессмертных выпила мир досуха. В горах иссякли духовные жилы. От великих залов сект остались каменные ступени.",
+                "Уцелевшие наставники смели пепел со ступеней и рассадили на них учеников. На первый урок каждый принёс по горсти земли для нового сада."
             ],
             awakening: [
                 "Печати лопнули. Существа, заточённые в незапамятные времена, вырвались на свободу. Некоторые безумны от тысячелетий одиночества. Другие несут мудрость, которую мир давно забыл.",
@@ -115,11 +115,11 @@ Object.assign(game, {
             golden:          "Мир изменился: +1 камень дохода в год.",
             twilight:        "Мир изменился: артефакты высших рангов могут нести редкие свойства.",
             heavenly_schism: "Мир изменился: +1 слот формации.",
-            desolation:      "Мир изменился: софткап статов повышен (100 → 150).",
-            awakening:       "Мир изменился: техники можно вознести до божественного тира.",
+            desolation:      "Теперь сила и дух дают полную прибавку к медитации до 150 вместо 100.",
+            awakening:       "Техники можно вознести до божественного качества.",
             new_order:       "Мир изменился: кармические улучшения стоят на 20% меньше.",
-            dao_erosion:     "Мир изменился: кап шанса прорыва повышен до 100%.",
-            chaos:           "Мир изменился: софткап статов повышен (150 → 200)."
+            dao_erosion:     "Шанс прорыва теперь может достигать 100%.",
+            chaos:           "Теперь сила и дух дают полную прибавку к медитации до 200 вместо 150."
         };
 
         const lines = messages[era.id];
@@ -137,7 +137,7 @@ Object.assign(game, {
     checkWorldEvent() {
         if (this.worldEvent) {
             if (this.years >= this.worldEvent.startYear + this.worldEvent.duration) {
-                addLog(`Мировое событие "${this.worldEvent.name}" завершилось.`, "system");
+                addLog(`Мировое событие «${this.worldEvent.name}» завершилось.`, "system");
                 this.worldEvent = null;
             }
             return;
@@ -158,9 +158,9 @@ Object.assign(game, {
             color: we.color
         };
         this.lastWorldEventYear = this.years;
-        addLog(`--- МИРОВОЕ СОБЫТИЕ: ${we.name} ---`, "breakthrough");
+        addLog(`Мировое событие · ${we.name}`, "breakthrough");
         addLog(we.description, "system");
-        addLog(`Продлится ~${we.duration} лет.`, "system");
+        addLog(`Продлится ${countedResource(we.duration, "years")}.`, "system");
     },
 
     // === ДОСТИЖЕНИЯ ===
@@ -173,22 +173,17 @@ Object.assign(game, {
                 this.prestige.permanentMilestones.push(key);
             }
         }
-        for (const m of MILESTONES) {
-            if (this.milestones.includes(m.id)) continue;
-            if (m.check(this)) {
-                this.milestones.push(m.id);
-                const isNew = !this.prestige.permanentMilestones.includes(m.id);
-                // Добавить в перманентные
-                if (isNew) {
-                    this.prestige.permanentMilestones.push(m.id);
-                }
-                // Логировать только впервые полученные (не повторно в новой жизни)
-                if (isNew) {
-                    const tierInfo = MILESTONE_TIERS[m.tier] || MILESTONE_TIERS.bronze;
-                    addLog(`${tierInfo.icon} "${m.name}"`, "breakthrough");
-                }
-            }
-        }
+        for (const m of MILESTONES) this._checkMilestone(m);
+    },
+
+    _checkMilestone(m) {
+        if (this.milestones.includes(m.id) || !m.check(this)) return;
+        this.milestones.push(m.id);
+        if (this.prestige.permanentMilestones.includes(m.id)) return;
+        this.prestige.permanentMilestones.push(m.id);
+        const tierInfo = MILESTONE_TIERS[m.tier] || MILESTONE_TIERS.bronze;
+        const reward = m.unlock ? ` ${m.unlock}` : "";
+        addLog(`${tierInfo.icon} "${m.name}"${reward}`, "breakthrough");
     },
 
     // === СОБЫТИЯ ===
@@ -227,7 +222,8 @@ Object.assign(game, {
         if (available.length === 0) return;
 
         const weighted = available.map(e => {
-            let weight = 1;
+            // Сюжетная встреча может временно получить больший вес без второго броска.
+            let weight = e.weight ? e.weight(this) : 1;
             if (e.type === "danger") weight *= (era ? era.dangerWeight : 1);
             if (e.type === "reward") {
                 weight *= (era ? era.rewardWeight : 1);
@@ -274,12 +270,12 @@ Object.assign(game, {
                 if (gainedStones > 0) {
                     const extraStones = Math.max(1, Math.floor(gainedStones * dangerBonus));
                     this.stones += extraStones;
-                    addLog(`Бонус за опасность: +${extraStones} камней (+${Math.round(dangerBonus * 100)}%)`, "reward");
+                    addLog(`Бонус за опасность: ${formatCountedReward(extraStones, "stones")} (+${Math.round(dangerBonus * 100)}%)`, "reward");
                 }
                 if (gainedPills > 0) {
                     const extraPills = Math.max(1, Math.floor(gainedPills * dangerBonus));
                     this.pills += extraPills;
-                    addLog(`Бонус за опасность: +${extraPills} пилюль`, "reward");
+                    addLog(`Бонус за опасность: ${formatCountedReward(extraPills, "pills")}`, "reward");
                 }
             }
         }
@@ -290,8 +286,8 @@ Object.assign(game, {
             if (luckBonus > 0) {
                 const extraStones = Math.floor((this.stones - savedStones) * luckBonus);
                 const extraPills = Math.floor((this.pills - savedPills) * luckBonus);
-                if (extraStones > 0) { this.stones += extraStones; addLog(`Удача: +${extraStones} камней`, "reward"); }
-                if (extraPills > 0) { this.pills += extraPills; addLog(`Удача: +${extraPills} пилюль`, "reward"); }
+                if (extraStones > 0) { this.stones += extraStones; addLog(`Удача: ${formatCountedReward(extraStones, "stones")}`, "reward"); }
+                if (extraPills > 0) { this.pills += extraPills; addLog(`Удача: ${formatCountedReward(extraPills, "pills")}`, "reward"); }
             }
         }
 

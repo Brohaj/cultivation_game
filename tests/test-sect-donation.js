@@ -189,5 +189,92 @@ test('Карточка пожертвования сдаёт остаток на
     assert.match(html, /onclick="completeSectMissionUI\(1\)"/);
 });
 
+test('До ранга учитывает автозачёт и повышение от самих пилюль без побочных эффектов', () => {
+    const ctx = donationContext('game.sect.contribution=90;');
+    const before = ctx.run('JSON.stringify([game.pills,game.flags,game.sect,game.sectMissions,game.stones])');
+    ctx.run('var rolls=0;Math.random=()=>{rolls++;return .5};');
+    assert.equal(ctx.run('game.getSectDonationToRank("pills")'), 6);
+    assert.equal(ctx.run('game.getSectDonationPreview("pills",5).mission'), null);
+    assert.equal(ctx.run('game.getSectDonationPreview("pills",6).mission.contribution'), 43);
+    assert.equal(ctx.run('JSON.stringify([game.pills,game.flags,game.sect,game.sectMissions,game.stones])'), before);
+    assert.equal(ctx.run('rolls'), 0);
+    ctx.run('game.sect.contribution=120');
+    assert.equal(ctx.run('game.getSectDonationPreview("pills",6).mission.contribution'), 53);
+    assert.equal(ctx.run('game.donatePills(game.getSectDonationToRank("pills"))'), true);
+    assert.deepEqual(json(ctx,'[game.pills,game.sect.contribution,game.sect.rank,game.stones]'), [94,203,1,19]);
+});
+
+test('Сумма до ранга минимальна для каждой валюты и учитывает дробный бонус тела', () => {
+    const ctx = donationContext(`game.realmIndex=6;game.sect.contribution=746;
+        game.prestige.lastBody='sect_genius';game.prestige.bodyAscensions={sect_genius:1};`);
+    ctx.run('game.sectMissions=[];game.stones=100;game.artifactDust=999;game.daoEssence=999;');
+    for (const [kind,needed] of [['stones',12],['pills',1],['dust',2],['essence',1]]) {
+        assert.equal(ctx.run(`game.getSectDonationToRank('${kind}')`),needed,kind);
+        assert.ok(ctx.run(`game.getSectDonationPreview('${kind}',${needed}).contribution`) >= 4);
+        assert.ok(ctx.run(`(game.getSectDonationPreview('${kind}',${needed - 1})?.contribution || 0) < 4`));
+    }
+    assert.equal(ctx.run('game.donateStones(12)'), true);
+    assert.deepEqual(json(ctx,'[game.stones,game.sect.contribution,game.sect.rank]'),[88,750,2]);
+});
+
+test('Гений Секты ★3 получает ровно 21 вклад за 28 камней и становится Старейшиной', () => {
+    const ctx = donationContext(`game.realmIndex=6;game.sect.rank=2;game.sect.contribution=2979;
+        game.prestige.lastBody='sect_genius';game.prestige.bodyAscensions={sect_genius:3};game.stones=28;`);
+    assert.equal(ctx.run('game.getSectDonationPreview("stones",28).contribution'),21);
+    assert.equal(ctx.run('game.getSectDonationToRank("stones")'),28);
+    assert.equal(ctx.run('game.donateStones(28)'),true);
+    assert.deepEqual(json(ctx,'[game.stones,game.sect.contribution,game.sect.rank]'),[0,3000,3]);
+});
+
+test('Камни можно сдавать поштучно при ненулевом вкладе. Закрытая ступень не предлагает повышение', () => {
+    const ctx = donationContext('game.stones=100;game.sect.contribution=148;');
+    assert.equal(ctx.run('game.getSectDonationToRank("stones")'),20);
+    assert.equal(ctx.run('game.donateStones(9)'),false);
+    assert.equal(ctx.run('game.donateStones(25)'),true);
+    assert.deepEqual(json(ctx,'[game.stones,game.sect.contribution,game.sect.rank]'),[75,150,1]);
+    assert.equal(ctx.run('game.getSectDonationToRank("stones")'),0);
+    ctx.run('game.sect.contribution=750;');
+    assert.equal(ctx.run('game.getSectDonationToRank("pills")'),0);
+    ctx.run('game.realmIndex=4;');
+    assert.equal(ctx.run('game.getSectRankIndex()'),2);
+});
+
+test('Число розыгрышей совпадает с полными десятками. Предпросмотр не бросает кубики', () => {
+    const ctx = donationContext('game.daoEssence=100;game.artifactDust=100;game.daoScrolls=0;');
+    ctx.run('var rolls=0;Math.random=()=>{rolls++;return .15};');
+    assert.equal(ctx.run('game.getSectDonationPreview("essence",19).rolls'),1);
+    assert.equal(ctx.run('game.getSectDonationPreview("dust",29).rolls'),2);
+    assert.equal(ctx.run('rolls'),0);
+    assert.equal(ctx.run('game.donateEssence(19)'),true);
+    assert.equal(ctx.run('game.donateDust(29)'),true);
+    assert.deepEqual(json(ctx,'[rolls,game.daoScrolls,game.daoEssence,game.artifactDust]'),[3,1,81,71]);
+});
+
+test('На пределе вклада камни и бесполезные остатки запрещены, полезные награды остаются', () => {
+    const ctx = donationContext('game.realmIndex=7;game.sect.rank=4;game.sect.contribution=12000;game.stones=100;game.daoEssence=100;game.artifactDust=100;game.daoScrolls=0;');
+    ctx.run('Math.random=()=>0;');
+    assert.equal(ctx.run('game.getSectDonationTerms("stones")'),null);
+    for (const call of ['donateStones(100)','donateEssence(1)','donateDust(11)']) assert.equal(ctx.run('game.'+call),false);
+    assert.deepEqual(json(ctx,'[game.stones,game.daoEssence,game.artifactDust]'),[100,100,100]);
+    assert.equal(ctx.run('game.donateEssence(10) && game.donateDust(20)'),true);
+    assert.equal(ctx.run('game.daoScrolls'),3);
+    assert.equal(ctx.run('game.getSectDonationPreview("pills",12).mission.pills'),1);
+    assert.equal(ctx.run('game.donatePillsForMission(0)'),true);
+    assert.deepEqual(json(ctx,'[game.pills,game.stones,game.daoEssence,game.artifactDust]'),[89,247,102,80]);
+});
+
+test('Невалидная сумма, нехватка, смерть и перерождение не списывают ресурсы', () => {
+    const ctx = donationContext('game.stones=100;game.daoEssence=100;game.artifactDust=100;');
+    for (const action of ['donatePills','donateStones','donateEssence','donateDust']) {
+        for (const value of ['0','-1','1.25','NaN','Infinity','"10"','101']) {
+            assert.equal(ctx.run(`game.${action}(${value})`),false);
+        }
+        assert.equal(ctx.run(`game.gameOver=true;game.${action}(10)`),false);
+        assert.equal(ctx.run(`game.gameOver=false;game.pendingRebirth={};game.${action}(10)`),false);
+        ctx.run('game.pendingRebirth=null;');
+    }
+    assert.deepEqual(json(ctx,'[game.pills,game.stones,game.daoEssence,game.artifactDust,game.sect.contribution]'),[100,100,100,100,0]);
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

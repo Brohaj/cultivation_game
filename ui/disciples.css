@@ -17,7 +17,6 @@
 .ui-v2 #disciples-section .disciple-xp { height: 6px; background: #0d1416; margin: 6px 0 8px; }
 .ui-v2 #disciples-section .disciple-xp-fill { background: var(--v2-jade); transition: width .18s linear; }
 .ui-v2 #disciples-section .disciple-controls .btn, .ui-v2 #disciples-section .disciple-candidate > .btn { min-height: 30px; font-size: 12px; padding: 4px 9px; }
-.ui-v2 #disciples-section .disciple-training-offer { padding: 8px; border-color: #6b6350; background: #242b26; }
 .ui-v2 #disciples-section .disciple-delivery { text-align: left; }
 @media (max-width: 600px) {
     .ui-v2 #disciples-section { padding: 9px; }

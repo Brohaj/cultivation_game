@@ -22,6 +22,21 @@ const MILESTONE_CATEGORIES = {
     secret:      { name: "Секреты", icon: "\u2620" }
 };
 
+// Условия выбора тела и их подписи используют одну и ту же ступень.
+function realmMilestoneRequirement(requiredRealm) {
+    return { requiredRealm, check: (g) => g.realmIndex >= requiredRealm };
+}
+
+// Достижение с собственной наградой не добавляет ещё и обычный бонус кармы.
+const SEASONED_TRAVELER = {
+    id: "seasoned_traveler", name: "Опытный странник", tier: "gold", category: "exploration",
+    description: "Успешные походы за все жизни",
+    unlock: "Если отправиться в поход с медитации, герой сам выберет тренировку и вернётся к медитации после похода.",
+    target: 50,
+    progress: g => g.prestige.expeditionsCompleted || 0,
+    check(g) { return this.progress(g) >= this.target; }
+};
+
 const MILESTONES = [
     // ==============================
     // БРОНЗОВЫЕ — первая жизнь, первые часы
@@ -42,11 +57,11 @@ const MILESTONES = [
 
     { id: "realm_2", name: "Путь Очищения", description: "Достичь ступени Очищение Ци",
       tier: "bronze", category: "cultivation",
-      check: (g) => g.realmIndex >= 1 },
+      ...realmMilestoneRequirement(1) },
 
     { id: "realm_3", name: "Основание Заложено", description: "Достичь ступени Закладка Основания",
       tier: "bronze", category: "cultivation",
-      check: (g) => g.realmIndex >= 2 },
+      ...realmMilestoneRequirement(2) },
 
     { id: "first_technique", name: "Первая Техника", description: "Изучить первую технику",
       tier: "bronze", category: "cultivation",
@@ -77,11 +92,11 @@ const MILESTONES = [
     // --- Культивация ---
     { id: "realm_4", name: "Золотое Ядро Сформировано", description: "Достичь ступени Золотое Ядро",
       tier: "silver", category: "cultivation",
-      check: (g) => g.realmIndex >= 3 },
+      ...realmMilestoneRequirement(3) },
 
     { id: "realm_5", name: "Душа Пробудилась", description: "Достичь ступени Зарождающаяся Душа",
       tier: "silver", category: "cultivation",
-      check: (g) => g.realmIndex >= 4 },
+      ...realmMilestoneRequirement(4) },
 
     { id: "ten_breakthroughs", name: "Неутомимый Практик", description: "Совершить 10 прорывов",
       tier: "silver", category: "cultivation",
@@ -154,15 +169,15 @@ const MILESTONES = [
     // --- Культивация ---
     { id: "realm_6", name: "Душа Сформирована", description: "Достичь ступени Формирование Души",
       tier: "gold", category: "cultivation",
-      check: (g) => g.realmIndex >= 5 },
+      ...realmMilestoneRequirement(5) },
 
     { id: "realm_7", name: "Слияние с Пустотой", description: "Достичь ступени Слияние с Пустотой",
       tier: "gold", category: "cultivation",
-      check: (g) => g.realmIndex >= 6 },
+      ...realmMilestoneRequirement(6) },
 
     { id: "realm_8", name: "Единство Тела и Духа", description: "Достичь ступени Слияние Тела",
       tier: "gold", category: "cultivation",
-      check: (g) => g.realmIndex >= 7 },
+      ...realmMilestoneRequirement(7) },
 
     { id: "age_1000", name: "Тысячелетний Культиватор", description: "Прожить 1000 лет",
       tier: "gold", category: "cultivation",
@@ -170,11 +185,11 @@ const MILESTONES = [
 
     { id: "breakthroughs_20", name: "Неудержимый", description: "Совершить 20 прорывов за все жизни",
       tier: "gold", category: "cultivation",
-      check: (g) => g.totalBreakthroughs >= 20 },
+      check: (g) => g.prestige.lifetimeBreakthroughs >= 20 },
 
     { id: "breakthroughs_50", name: "Разрушитель Барьеров", description: "Совершить 50 прорывов за все жизни",
       tier: "gold", category: "cultivation",
-      check: (g) => g.totalBreakthroughs >= 50 },
+      check: (g) => g.prestige.lifetimeBreakthroughs >= 50 },
 
     { id: "stat_25", name: "Мастер Тела и Духа", description: "Любой стат достиг 25",
       tier: "gold", category: "cultivation",
@@ -227,6 +242,8 @@ const MILESTONES = [
       tier: "gold", category: "exploration",
       check: (g) => g.flags.expedition_demon_abyss },
 
+    SEASONED_TRAVELER,
+
     // --- Артефакты ---
     { id: "artifact_enhance_5", name: "Начинающий Кузнец", description: "Заточить артефакт до +5",
       tier: "gold", category: "artifacts",
@@ -276,31 +293,31 @@ const MILESTONES = [
     // --- Культивация ---
     { id: "realm_9", name: "Махаяна", description: "Достичь ступени Махаяна — вершины смертного пути",
       tier: "jade", category: "cultivation",
-      check: (g) => g.realmIndex >= 9 },
+      ...realmMilestoneRequirement(9) },
 
     { id: "immortal", name: "Вознесение", description: "Стать Бессмертным (реалм 10)",
       tier: "jade", category: "cultivation",
-      check: (g) => g.realmIndex >= 10 },
+      ...realmMilestoneRequirement(10) },
 
     { id: "realm_11", name: "Небесный Бессмертный", description: "Достичь ступени Небесный Бессмертный",
       tier: "jade", category: "cultivation",
-      check: (g) => g.realmIndex >= 11 },
+      ...realmMilestoneRequirement(11) },
 
     { id: "realm_12", name: "Истинный Бессмертный", description: "Достичь ступени Истинный Бессмертный",
       tier: "jade", category: "cultivation",
-      check: (g) => g.realmIndex >= 12 },
+      ...realmMilestoneRequirement(12) },
 
     { id: "realm_13", name: "Мистический Бессмертный", description: "Достичь ступени Мистический Бессмертный",
       tier: "jade", category: "cultivation",
-      check: (g) => g.realmIndex >= 13 },
+      ...realmMilestoneRequirement(13) },
 
     { id: "realm_14", name: "Золотой Бессмертный", description: "Достичь вершины культивации",
       tier: "jade", category: "cultivation",
-      check: (g) => g.realmIndex >= 14 },
+      ...realmMilestoneRequirement(14) },
 
     { id: "breakthroughs_100", name: "Сто Врат", description: "Совершить 100 прорывов за все жизни",
       tier: "jade", category: "cultivation",
-      check: (g) => g.totalBreakthroughs >= 100 },
+      check: (g) => g.prestige.lifetimeBreakthroughs >= 100 },
 
     { id: "age_10000", name: "Свидетель Эпох", description: "Прожить 10 000 лет",
       tier: "jade", category: "cultivation",
@@ -390,7 +407,7 @@ const MILESTONES = [
       check: (g) => g.flags.rebirth_dejavu && g.flags.rebirth_body_memory && g.flags.rebirth_old_stash && g.flags.rebirth_dao_echo && g.flags.rebirth_master && g.flags.rebirth_forgotten },
 
     // --- Секты и Дао ---
-    { id: "all_sects_mastered", name: "Владыка Пяти Путей", description: "Стать Главой Зала в каждой из 5 сект (за все жизни)",
+    { id: "all_sects_mastered", name: "Владыка Пяти Путей", description: "Возглавить каждую из пяти сект за одну или несколько жизней",
       tier: "secret", category: "secret",
       check: (g) => {
           const mastered = g.prestige.permanentMilestones.filter(m => m.startsWith("mastered_sect_"));

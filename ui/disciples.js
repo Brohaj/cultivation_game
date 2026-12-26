@@ -25,23 +25,17 @@ function _discipleIdentity(person) {
     return `<div class="disciple-topline"><span class="disciple-name">${_discipleEscape(person.name)}</span><span class="disciple-quality disciple-quality-${_discipleEscape(person.quality)}" style="color:${_discipleQualityColor(person.quality)}">${_discipleEscape(_discipleQualityName(person.quality))}</span></div>`;
 }
 
-function _discipleCard(disciple, training) {
+function _discipleCard(disciple) {
     const id = _discipleEscape(disciple.id);
     const disabled = game.gameOver || game.pendingRebirth;
-    const trainingOffer = training?.discipleId === disciple.id ? `<div class="disciple-training-offer" data-offer-id="${_discipleEscape(training.id)}">
-        <p class="disciple-meta"><b>Письмо ученика</b> · ${training.cost} эссенции → ${training.xp} XP ученику сразу.</p>
-        ${training.reason ? `<p class="disciple-unavailable">${_discipleEscape(training.reason)}</p>` : ""}
-        <div class="disciple-controls"><button class="btn btn-small btn-primary" data-offer-id="${_discipleEscape(training.id)}" onclick="acceptDiscipleTrainingUI(this.dataset.offerId)" ${training.canAccept ? "" : "disabled"}>Поддержать (${training.cost} эсс.)</button><button class="btn btn-small btn-secondary" data-offer-id="${_discipleEscape(training.id)}" onclick="declineDiscipleTrainingUI(this.dataset.offerId)">${training.maxed ? "Закрыть письмо" : "Пусть растёт сам"}</button></div>
-    </div>` : "";
     return `<article class="disciple-card" data-disciple-id="${id}">
         ${_discipleIdentity(disciple)}
         <p class="disciple-age"></p>
         <div class="disciple-meta disciple-level-xp"></div>
         <div class="disciple-xp" role="progressbar" aria-label="Опыт ученика" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><div class="disciple-xp-fill" style="width:0%"></div></div>
         <p class="disciple-income"></p>
-        ${trainingOffer}
         <div class="disciple-controls"><button class="btn btn-small btn-secondary disciple-dismiss" data-disciple-id="${id}" onclick="showDismissDiscipleUI(this.dataset.discipleId)" ${disabled ? "disabled" : ""}>Отпустить…</button></div>
-        ${_discipleDismissPendingId === disciple.id ? `<div class="disciple-dismiss-confirm"><p class="disciple-unavailable">Ученик покинет секту вместе с прогрессом обучения. Камни за найм не возвращаются.</p><div class="disciple-controls"><button class="btn btn-small btn-danger-btn" data-disciple-id="${id}" onclick="dismissDiscipleUI(this.dataset.discipleId)">Отпустить</button><button class="btn btn-small btn-secondary" onclick="cancelDismissDiscipleUI()">Оставить</button></div></div>` : ""}
+        ${_discipleDismissPendingId === disciple.id ? `<div class="disciple-dismiss-confirm"><p class="disciple-unavailable">${_discipleEscape(disciple.name)} останется учиться в секте без вашего наставничества. Место освободится. Камни за найм не возвращаются.</p><div class="disciple-controls"><button class="btn btn-small btn-danger-btn" data-disciple-id="${id}" onclick="dismissDiscipleUI(this.dataset.discipleId)">Отпустить</button><button class="btn btn-small btn-secondary" onclick="cancelDismissDiscipleUI()">Оставить</button></div></div>` : ""}
     </article>`;
 }
 
@@ -66,7 +60,6 @@ function renderDisciples() {
     if (!section || typeof game.getDiscipleView !== "function") return;
     const view = game.getDiscipleView();
     if (!view.disciples.some(d => d.id === _discipleDismissPendingId)) _discipleDismissPendingId = null;
-    const training = typeof game.getDiscipleTrainingOffer === "function" ? game.getDiscipleTrainingOffer() : null;
     const autoHirePurchased = (game.prestige?.karmaUpgrades?.autoDiscipleHire || 0) > 0;
     const autoHireEnabled = autoHirePurchased && typeof game.isDiscipleAutoHireEnabled === "function"
         && game.isDiscipleAutoHireEnabled();
@@ -77,7 +70,7 @@ function renderDisciples() {
         disciples:view.disciples.map(d => ({id:d.id,name:d.name,quality:d.quality})),
         candidates:view.candidates.map(c => ({id:c.id,name:c.name,quality:c.quality,cost:c.cost,
             canHire:c.canHire,expired:c.expiresIn <= 0,affordable:game.stones >= c.cost})),
-        vacancies:view.offerVacancies, training,
+        vacancies:view.offerVacancies,
     });
     section.dataset.sectId = view.sectId || "";
     section._discipleCandidates = view.candidates;
@@ -113,7 +106,7 @@ function renderDisciples() {
                 : '<p class="disciple-unavailable">Открывается за карму в окне перерождения.</p>'}
         </div>
         ${_discipleUIMessage ? `<p class="disciple-unavailable" role="status">${_discipleEscape(_discipleUIMessage)}</p>` : ""}
-        ${view.disciples.length ? `<div class="disciple-roster">${view.disciples.map(d => _discipleCard(d,training)).join("")}</div>` : '<p class="disciple-empty">У вас пока нет учеников.</p>'}
+        ${view.disciples.length ? `<div class="disciple-roster">${view.disciples.map(_discipleCard).join("")}</div>` : '<p class="disciple-empty">У вас пока нет учеников.</p>'}
         <div class="disciples-heading disciples-candidates-heading"><h4>Ищут наставника</h4><span class="disciple-delivery"></span></div>
         <div class="disciple-candidates">${candidates}</div>
         ${view.offerVacancies > 0 ? `<p class="disciple-empty">Свободных предложений: ${view.offerVacancies}. Новые желающие придут по истечении срока ожидания.</p>` : ""}`;
@@ -139,7 +132,7 @@ function updateDisciplesProgress(view = null) {
         const needed = game.getDiscipleXpNeeded(disciple);
         const nextLevel = Number.isFinite(needed) && needed > 0;
         const progress = nextLevel ? Math.max(0, Math.min(100, disciple.xp / needed * 100)) : 100;
-        const xpText = nextLevel ? `${_discipleRate(disciple.xp)} / ${Math.ceil(needed)} XP` : "Мастерство достигнуто";
+        const xpText = nextLevel ? `${_discipleRate(disciple.xp)} / ${Math.ceil(needed)} опыта` : "Мастерство достигнуто";
         const rate = game.getDiscipleHouseholdRate(disciple);
         income += rate;
         _setDiscipleText(card.querySelector(".disciple-age"),`Возраст: ${age.age} / ${age.lifespan} лет · осталось ${_discipleYears(age.remainingYears)}`);
@@ -196,16 +189,6 @@ function dismissDiscipleUI(id) {
     const success = game.dismissDisciple(id);
     _discipleDismissPendingId = null;
     _discipleUIMessage = success ? "" : "Ученик уже покинул состав.";
-    renderSects();
-}
-function acceptDiscipleTrainingUI(offerId) {
-    const success = game.acceptDiscipleTrainingOffer(offerId);
-    _discipleUIMessage = success ? "" : "Практика сейчас недоступна. Эссенция не потрачена.";
-    renderSects();
-}
-function declineDiscipleTrainingUI(offerId) {
-    game.declineDiscipleTrainingOffer(offerId);
-    _discipleUIMessage = "";
     renderSects();
 }
 function getDiscipleLeaveWarning() {

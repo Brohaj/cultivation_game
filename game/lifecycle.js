@@ -42,7 +42,9 @@ Object.assign(game, {
     // === ТИКИ ===
 
     tick() {
-        if (this.gameOver || this.pendingRebirth) return;
+        if (this._paused || this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return;
+        // Если за этот тик растёт скорость, он уже состоялся и не должен повторяться.
+        this._lastTickTime = Date.now();
         if (typeof this.tickPracticePlan === 'function') this.tickPracticePlan();
         const tickFraction = 1 / TICK_RATE; // доля секунды за 1 тик
         if (typeof this.tickDiscipleLearning === "function") this.tickDiscipleLearning(tickFraction);
@@ -53,12 +55,20 @@ Object.assign(game, {
             const activeStat = statMap[this.currentActivity]; // null если медитация
 
             if (this.currentActivity === "meditation" && !this.expedition) {
+                if (this.sect?.id === "jade_purity" && this.qi >= this.qiNeeded()) {
+                    // Тик, на котором заполнилась ци, уже потрачен на её накопление.
+                    const prep = this.getJadePreparation();
+                    if (prep.available && prep.ticks < prep.maxTicks) {
+                        this.jadeMeditationTicks = prep.ticks + 1;
+                        if (this.jadeMeditationTicks % prep.ticksPerPoint === 0) updateUI();
+                    }
+                }
                 this.qi += this.qiPerSec() * tickFraction;
                 this.totalMeditations++;
                 this.checkQiCap();
             }
 
-            // Все 3 стата качаются: активный на 100%, остальные на 25%
+            // У выбранной характеристики полная скорость, у остальных — PASSIVE_STAT_RATE.
             for (const stat of ["strength", "spirit", "luck"]) {
                 const rate = (stat === activeStat) ? 1.0 : PASSIVE_STAT_RATE;
                 this.activityXP[stat] = (this.activityXP[stat] || 0) + this.statXpPerTick(stat) * tickFraction * rate;
@@ -77,15 +87,7 @@ Object.assign(game, {
                     } else if (activities.includes(this.currentActivity)) {
                         givesDao = true;
                     }
-                    if (givesDao) {
-                        // База: 3 дао/год + бонус от XP техник + бонус от daoSpeed + достижения
-                        const techBonus = 1 + this.getTechBonus("techXpSpeed") + this.getArtifactBonus("techXpSpeed") * 0.01 + this.getFormationBonus("techXpSpeed");
-                        const daoSpeedBonus = this.getDaoSpeedMultiplier();
-                        const daoPerYear = 3 * techBonus * daoSpeedBonus;
-                        const secondsPerYear = 5;
-                        const daoPerSec = daoPerYear / secondsPerYear;
-                        this.daoProgress += daoPerSec * tickFraction;
-                    }
+                    if (givesDao) this.daoProgress += this.getDaoTrainingGain(tickFraction / 5);
                 }
             }
             this._checkDaoLevelUp();
@@ -96,27 +98,14 @@ Object.assign(game, {
             // Пассивная прокачка техник (только экипированные)
             for (const techId of this.equippedTechniques) {
                 const tech = TECHNIQUES.find(t => t.id === techId);
-                if (!tech) continue;
-                const lvl = this.techLevels[techId] || 1;
-                if (lvl >= tech.maxLevel) continue;
-
-                this.techXP[techId] = (this.techXP[techId] || 0) + this.techXpPerTick(techId) * tickFraction;
-                while (this.techXP[techId] >= this.techXpNeeded(techId)) {
-                    this.techXP[techId] -= this.techXpNeeded(techId);
-                    const newLvl = (this.techLevels[techId] || 1) + 1;
-                    this.techLevels[techId] = newLvl;
-                    if (newLvl >= tech.maxLevel) addLog(`Техника "${tech.name}" достигла максимума! Вознесение доступно.`, "breakthrough");
-                    if (tech.effects.timeSpeed) this.refreshTimers();
-                    if (newLvl >= tech.maxLevel) break;
-                }
+                if (tech) this.trainEquippedTechnique(tech, tickFraction);
             }
         }
-        this._lastTickTime = Date.now();
         updateTickUI();
     },
 
     passYear() {
-        if (this.gameOver || this.pendingRebirth) return;
+        if (this._paused || this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return;
         this._lastYearTime = Date.now();
         {
             if (this.gameOver) return;
@@ -178,10 +167,10 @@ Object.assign(game, {
                 }
             }
             // Авто-вознесение техник (Воплощение Дао)
-            if (autoPerks.autoAscendTech) {
+            if (autoPerks.autoAscendTech && this._autoAscendEnabled !== false) {
                 for (const techId of this.techniques) {
                     const info = this.getTechAscendInfo(techId);
-                    if (info && !info.locked && this.daoEssence >= info.essence) {
+                    if (info && !info.locked && !info.lethal && this.daoEssence >= info.essence) {
                         this.ascendTechnique(techId);
                     }
                 }
@@ -204,8 +193,8 @@ Object.assign(game, {
             // Авто-повтор экспедиций
             if (da.expeditions && !this.expedition) {
                 const lastLoc = this._lastExpeditionId;
-                if (lastLoc && this.canStartExpedition(lastLoc)) {
-                    this.startExpedition(lastLoc);
+                if (lastLoc && this.canStartExpedition(lastLoc, this._lastExpeditionMode)) {
+                    this.startExpedition(lastLoc, this._lastExpeditionMode);
                 }
             }
             // Авто-озарение за эссенцию
@@ -248,13 +237,9 @@ Object.assign(game, {
     },
 
     _getTimerIntervals(totalSpeed) {
-        return {
-            tickMs: Math.max(1,Math.floor(1000 / TICK_RATE / totalSpeed)),
-            yearMs: Math.max(1,Math.floor(5000 / totalSpeed)),
-            eventMs: Math.max(1,Math.floor(15000 / totalSpeed)),
-        };
+        const yearMs = Math.max(1, Math.floor(5000 / totalSpeed));
+        return { tickMs: yearMs / (5 * TICK_RATE), yearMs, eventMs: 3 * yearMs };
     },
-
     _getTimerProgress(now = Date.now()) {
         const intervals = this._timerIntervals || this._getTimerIntervals(this.getSpeedMultiplier() * (this.debugSpeed || 1));
         const progress = (last, interval) => Math.max(0, Math.min(1,
@@ -290,9 +275,10 @@ Object.assign(game, {
         this._lastTickTime = this._lastYearTime = this._lastEventTime = null;
     },
 
-    start() {
-        const progress = this._paused ? this._pauseTimerProgress
-            : this.tickTimer ? this._getTimerProgress() : null;
+    start(restoredProgress = null) {
+        if (this.flags.abyssDemonChoice === "pending") return;
+        const progress = restoredProgress ?? (this._paused ? this._pauseTimerProgress
+            : this.tickTimer ? this._getTimerProgress() : null);
         // Остановить предыдущие таймеры чтобы не дублировать
         this.stop();
         if (this.gameOver || this.pendingRebirth) return;
@@ -305,26 +291,31 @@ Object.assign(game, {
         const {tickMs,yearMs,eventMs} = this._getTimerIntervals(totalSpeed);
         this._timerIntervals = { tickMs, yearMs, eventMs };
         const generation = this._timerGeneration;
-        const schedule = (field, interval, fraction, run) => {
-            const active = () => this._timerGeneration === generation && !this._paused
-                && !this.gameOver && !this.pendingRebirth;
-            const callback = () => { if (active()) run(); };
+        // Любой из таймеров может проснуться первым. Время выдаём один раз,
+        // в порядке тика, года и события, даже если браузер задержал короткий интервал.
+        const active = () => this._timerGeneration === generation && !this._paused
+            && !this.gameOver && !this.pendingRebirth;
+        const callback = () => {
+            if (active() && !document.hidden && !this._backgrounded) this._advanceClock(false);
+        };
+        const schedule = (field, interval, fraction) => {
+            const delay = Math.max(1, Math.floor(interval));
             if (!fraction) {
-                this[field] = setInterval(callback, interval);
+                this[field] = setInterval(callback, delay);
             } else {
                 this[field] = setTimeout(() => {
                     if (!active()) return;
-                    // Назначить interval до callback: он сам может изменить скорость или завершить жизнь.
-                    this[field] = setInterval(callback, interval);
+                    this[field] = setInterval(callback, delay);
                     callback();
                 }, Math.max(1, Math.ceil(interval * (1 - fraction))));
             }
         };
-        schedule('tickTimer', tickMs, progress?.tick || 0, () => this.tick());
-        schedule('yearTimer', yearMs, progress?.year || 0, () => this.passYear());
-        schedule('eventTimer', eventMs, progress?.event || 0, () => this.triggerEvent());
+        schedule('tickTimer', tickMs, progress?.tick || 0);
+        schedule('yearTimer', yearMs, progress?.year || 0);
+        schedule('eventTimer', eventMs, progress?.event || 0);
         this._lastEra = this.getCurrentEra().id;
         const now = Date.now();
+        this._backgrounded = !!document.hidden;
         this._lastTickTime = now - (progress?.tick || 0) * tickMs;
         this._lastYearTime = now - (progress?.year || 0) * yearMs;
         this._lastEventTime = now - (progress?.event || 0) * eventMs;
@@ -349,46 +340,85 @@ Object.assign(game, {
         // НЕ удаляем visibility handler — он сам проверяет _paused
     },
 
-    // Компенсация фоновой вкладки: при возврате прокручиваем пропущенное время
+    // Считаем сроки в долях миллисекунды, чтобы год всегда включал 25 тиков.
+    // Это важно при ×100, когда браузер вызывает таймер реже, чем раз в 2 мс.
+    _advanceClock(background) {
+        const scale = 5 * TICK_RATE;
+        const now = Date.now() * scale;
+        const intervals = this._timerIntervals || this._getTimerIntervals(this.getSpeedMultiplier() * (this.debugSpeed || 1));
+        const schedule = (key, last, run) => {
+            const interval = Math.round(intervals[key + "Ms"] * scale);
+            const at = Number.isFinite(last) ? Math.min(now, Math.round(last * scale)) : now;
+            return { key, interval, next: at + interval, run };
+        };
+        const timers = [
+            schedule("tick", this._lastTickTime, () => this.tick()),
+            schedule("year", this._lastYearTime, () => this.passYear()),
+            schedule("event", this._lastEventTime, () => this.triggerEvent()),
+        ];
+        // При совпадении сначала завершается практика, затем год и только потом событие.
+        const first = () => timers.reduce((a,b) => a.next <= b.next ? a : b);
+        if (!background && first().next > now) return;
+        const from = Math.max(...timers.map(t => t.next - t.interval));
+        let limit = from + 200 * timers[1].interval;
+        const generation = this._timerGeneration;
+        this._catchingUp = true;
+        this._clockNeedsUpdate = background;
+        this._replaySpeedChanged = false;
+        let restart = background;
+        try {
+            while (!this.gameOver && !this.pendingRebirth && !this._paused && this.tickTimer
+                && this._timerGeneration === generation) {
+                const action = first();
+                const at = action.next;
+                if (at > now || at > limit) break;
+                action.next += action.interval;
+                action.run();
+                if (!this._replaySpeedChanged) continue;
+                this._replaySpeedChanged = false;
+                const speed = this.getSpeedMultiplier();
+                if (Math.abs(speed - (this._currentSpeedMult || 1)) < 0.001) continue;
+                this._currentSpeedMult = speed;
+                restart = true;
+                const next = this._getTimerIntervals(speed * (this.debugSpeed || 1));
+                limit = at + Math.round((limit - at) * next.yearMs * scale / timers[1].interval);
+                for (const timer of timers) {
+                    const remaining = (timer.next - at) / timer.interval;
+                    timer.interval = Math.round(next[timer.key + "Ms"] * scale);
+                    timer.next = at + Math.round(remaining * timer.interval);
+                }
+            }
+        } finally {
+            this._catchingUp = false;
+        }
+        if (this._timerGeneration === generation && this.tickTimer && !this.gameOver && !this.pendingRebirth && !this._paused) {
+            if (restart || limit < now) {
+                const until = Math.min(now, limit);
+                const progress = {};
+                for (const t of timers) progress[t.key] = Math.max(0, 1 - (t.next - until) / t.interval);
+                this.start(progress);
+                if (background) saveGameIfCurrent();
+            } else {
+                const [tick, year, event] = timers.map(t => (t.next - t.interval) / scale);
+                this._lastTickTime = tick;
+                this._lastYearTime = year;
+                this._lastEventTime = event;
+            }
+        }
+        if (this._clockNeedsUpdate) updateUI();
+        else updateTickUI();
+    },
+
     _startVisibilityHandler() {
         if (this._visHandler) return;
         this._visHandler = () => {
-            if (document.hidden || this.gameOver || this._paused || !this.tickTimer) return;
-            const now = Date.now();
-            const totalSpeed = this.getSpeedMultiplier() * (this.debugSpeed || 1);
-            const {tickMs,yearMs,eventMs} = this._getTimerIntervals(totalSpeed);
-
-            // Сохраняем пределы компенсации, но повторяем таймеры в порядке игрового времени.
-            // Иначе все тики проходят до возвращения из царства и медитация после похода теряется.
-            const pending = [];
-            const timers = [
-                { last:this._lastTickTime, interval:tickMs, limit:TICK_RATE * 60, run:() => this.tick() },
-                { last:this._lastYearTime, interval:yearMs, limit:200, run:() => this.passYear() },
-                { last:this._lastEventTime, interval:eventMs, limit:20, run:() => this.triggerEvent() },
-            ];
-            for (const timer of timers) {
-                const last = timer.last || now;
-                const missed = Math.floor((now - last) / timer.interval);
-                if (missed <= 1) continue;
-                for (let i = 1; i <= Math.min(missed,timer.limit); i++) {
-                    pending.push({ time:last + i * timer.interval, run:timer.run });
-                }
-            }
-            pending.sort((a,b) => a.time - b.time);
-            for (const action of pending) {
-                if (this.gameOver || this.pendingRebirth) break;
-                action.run();
-            }
-
-            // Обновить таймстампы
-            this._lastTickTime = now;
-            this._lastYearTime = now;
-            this._lastEventTime = now;
-            updateUI();
+            this._backgrounded = !!document.hidden;
+            if (this.gameOver || this.pendingRebirth || this._paused || !this.tickTimer) return;
+            if (this._backgrounded) saveGameIfCurrent();
+            else this._advanceClock(true);
         };
         document.addEventListener("visibilitychange", this._visHandler);
     },
-
     _stopVisibilityHandler() {
         if (this._visHandler) {
             document.removeEventListener("visibilitychange", this._visHandler);
@@ -398,18 +428,26 @@ Object.assign(game, {
 
     // Пересчитать таймеры если скорость изменилась (прокачка техники и т.д.)
     refreshTimers() {
+        if (this._catchingUp) {
+            this._replaySpeedChanged = true;
+            return;
+        }
         if (this._paused || !this.tickTimer) return;
         const newMult = this.getSpeedMultiplier();
         if (Math.abs(newMult - (this._currentSpeedMult || 1)) < 0.001) return;
         this.start(); // start() сам вызывает stop() первой строкой
     },
 
-    reset(keepPrestige = false) {
+    reset(keepPrestige = false, rememberedGear = null) {
         this.stop();
+        if (keepPrestige) this.commitHiddenTraining?.();
         this._paused = false;
         this._pauseTimerProgress = this._stoppedTimerProgress = this._timerIntervals = null;
         this._lastTickTime = this._lastYearTime = this._lastEventTime = null;
         const savedPrestige = keepPrestige ? JSON.parse(JSON.stringify(this.prestige)) : null;
+        if (!keepPrestige) {
+            this._autoAscendEnabled = this._autoExpeditionEnabled = this._autoRefineEnabled = true;
+        }
         const savedName = keepPrestige ? this.name : "Культиватор";
         // Мировое время: при перерождении мир продолжает жить
         const worldAge = keepPrestige ? (this.prestige.worldAge || 0) : 0;
@@ -433,6 +471,8 @@ Object.assign(game, {
         this.activityXP = { strength: 0, spirit: 0, luck: 0 };
         this.daoProgress = 0;
         this.daoLevel = 0;
+        this.jadeMeditationTicks = 0;
+        this.bodyLegacy = null;
         this.daoEssence = 0;
         this.artifactDust = 0;
         this.refinedPills = 0;
@@ -450,6 +490,8 @@ Object.assign(game, {
         this.practicePlan = null;
         // Экспедиция сбрасывается
         this.expedition = null;
+        this._lastExpeditionId = null;
+        this._lastExpeditionMode = "regular";
         this.lastExpeditionReward = null;
         this.ascendedLocations = {};
         this.expeditionCompletions = {};
@@ -482,27 +524,9 @@ Object.assign(game, {
         for (let i = TECHNIQUES.length - 1; i >= 0; i--) {
             if (TECHNIQUES[i].source === "sect") TECHNIQUES.splice(i, 1);
         }
-        // Артефакты сбрасываются при перерождении
-        // (кармическое улучшение "Память Артефактов" сохраняет N экипированных)
-        const _amPerks = keepPrestige ? this.getActiveBodyPerks() : {};
-        const artMemLevel = keepPrestige ? (this.prestige.karmaUpgrades.artifactMemory || 0) + (_amPerks.freeUpgradeLevel || 0) : 0;
-        if (artMemLevel > 0) {
-            const tierOrder = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, divine: 5 };
-            // Читаем из artifacts (источник правды), фильтруя только экипированные
-            const equippedIds = new Set(ARTIFACT_SLOTS.map(s => this.equippedArtifacts[s]?.id).filter(Boolean));
-            const equipped = this.artifacts
-                .filter(a => equippedIds.has(a.id))
-                .sort((a, b) => (b.transcend || 0) - (a.transcend || 0) || (b.enhance || 0) - (a.enhance || 0) || (tierOrder[b.tier] || 0) - (tierOrder[a.tier] || 0));
-            const kept = equipped.slice(0, artMemLevel);
-            this.artifacts = kept;
-            this.equippedArtifacts = { weapon: null, armor: null, accessory: null, treasure: null };
-            for (const art of kept) {
-                this.equippedArtifacts[art.slot] = art;
-            }
-        } else {
-            this.artifacts = [];
-            this.equippedArtifacts = { weapon: null, armor: null, accessory: null, treasure: null };
-        }
+        this.artifacts = keepPrestige ? (rememberedGear ?? this.getArtifactInheritance(this.prestige.lastBody).worn) : [];
+        this.equippedArtifacts = { weapon: null, armor: null, accessory: null, treasure: null };
+        for (const art of this.artifacts) this.equippedArtifacts[art.slot] = art;
         this.spiritualRoot = null;
         this.milestones = [];
         this.totalMeditations = 0;
@@ -524,11 +548,20 @@ Object.assign(game, {
         this._minRootTier = null;
         this.prestige = savedPrestige || { karma: 0, karmaSpent: 0, totalRebirths: 0, qualifiedRebirths: 0, bodyLives: {}, permanentMilestones: [], karmaUpgrades: {}, lastBody: "peasant", formations: {}, bodyAscensions: {}, worldAge: 0, daoLevels: {}, unlockedFormations: [], heavenlyStats: {} };
         this.prestige.qualifiedRebirths ??= 0;
+        this.prestige.lifetimeBreakthroughs ??= 0;
+        this.prestige.expeditionsCompleted ??= 0;
+        this.prestige.previousLife ??= null;
+        this.prestige.firstAscension ??= null;
+        this.prestige.lastNineSunsYear ??= null;
         this.prestige.bodyLives ||= {};
+        this.prestige.hiddenTechMemory ||= {};
+        this.prestige.moonArmorPriority ??= false;
+        this.daoMemoryRecords = { ...this.prestige.daoLevels };
         this.prestige.heavenlyStats ||= {};
         // Восстановить достижения из перманентных
         this.milestones = [...(this.prestige.permanentMilestones || [])].filter(m => !m.startsWith("visited_sect_"));
-        deleteSave();
+        // До успешной записи новой жизни на диске остаётся выбор перерождения.
+        if (!keepPrestige) deleteSave();
     },
 
     // === ДОХОД КАМНЕЙ ===
@@ -540,7 +573,7 @@ Object.assign(game, {
         // Секта: стипендия (зависит от ранга)
         if (this.sect) {
             const rankIdx = this.getSectRankIndex();
-            const stipends = [1, 2, 4, 8, 15]; // Внешний → Глава Зала
+            const stipends = [1, 2, 4, 8, 15]; // Внешний → Глава Секты
             base += stipends[rankIdx] || 0;
         }
 

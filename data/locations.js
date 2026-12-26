@@ -9,6 +9,9 @@ const LOCATION_ASCEND_COST = { essence: 100, dust: 100, stones: 1000 };
 // cultivationRealm — ступень ценности духовного опыта; minRealm — условие входа.
 const EXPEDITION_CULTIVATION = { qiReturn: 0.8, daoYears: 10 };
 
+// Орден проводит охоту в той же Пещере. Дополнительные годы уходят на выслеживание.
+const CRIMSON_HUNT = { locationId: "beast_cave", sectId: "crimson_flame", duration: 16 };
+
 // Вознесённые имена и описания
 const LOCATION_ASCENDED = {
     spirit_forest:    { name: "Сердце Древнего Леса",          description: "Вы проникли глубже — туда, где деревья помнят начало мира." },

@@ -40,3 +40,10 @@ const DAO_PRESSURE_EVENTS = {
         24: "Вы попытались объяснить ученику свой путь. Слова сложились в предложение. Оно было точным. И поэтому — ложным.",
     },
 };
+
+function getDaoPressureText(g, path, level) {
+    if (path === "alchemy" && level === 20 && Number.isFinite(g.flags._cd_fallen_scroll_soup)) {
+        return "Суп из лотосовых корней опять удался. Поварёнок выскреб котелок до блеска. Вы ещё помните каждую строчку свитка, упавшего с неба. А чем пахнет суп, пришлось спросить у него.";
+    }
+    return DAO_PRESSURE_EVENTS[path]?.[level];
+}

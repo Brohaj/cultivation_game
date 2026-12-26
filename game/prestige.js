@@ -113,8 +113,7 @@ Object.assign(game, {
     },
 
     // Активный перк с учётом вознесения — возвращает объект с параметрами
-    getActiveBodyPerks() {
-        const bodyId = this.prestige.lastBody || "peasant";
+    getActiveBodyPerks(bodyId = this.prestige.lastBody || "peasant") {
         const body = REBIRTH_BODIES.find(b => b.id === bodyId);
         if (!body) return {};
 
@@ -242,6 +241,18 @@ Object.assign(game, {
         return Math.floor(Math.min(2 * this.getSectRankIndex(), 8 * Math.sqrt(progress)));
     },
 
+    // У достижений, открывающих автоматизацию, своя награда вместо кармы.
+    getMilestoneKarma() {
+        let count = 0, percent = 0;
+        for (const id of this.milestones) {
+            const m = MILESTONES.find(item => item.id === id);
+            if (!m || m.unlock) continue;
+            count++;
+            if (this.prestige.totalRebirths >= 1 && ["bronze", "silver", "gold"].includes(m.tier)) percent++;
+        }
+        return { base: Math.floor(count / 5), percent };
+    },
+
     calculateKarma(naturalDeath) {
         // Минимум realm 3 (Золотое Ядро) для получения кармы
         if (this.realmIndex < 3) return 0;
@@ -251,7 +262,8 @@ Object.assign(game, {
         karma += this.realmIndex;
         karma += Math.floor(this.characterAge() / 500);
         karma += Math.floor(this.techniques.length * 0.3);
-        karma += Math.floor(this.milestones.filter(id => MILESTONES.some(m => m.id === id)).length * 0.2);
+        const milestoneKarma = this.getMilestoneKarma();
+        karma += milestoneKarma.base;
         // Прорывы: считаем только с реалма 3+, после Махаяны каждый прорыв ценен
         let btKarma = 0;
         const subLevels = 4; // SUB_LEVELS
@@ -283,17 +295,8 @@ Object.assign(game, {
             karma = Math.floor(karma * sectKarmaMult);
         }
         // Бонус кармы от достижений: +1% за каждое бронзовое/серебряное/золотое (только после первого перерождения)
-        if (this.prestige.totalRebirths >= 1) {
-            let milestoneKarmaBonus = 0;
-            for (const mid of this.milestones) {
-                const m = MILESTONES.find(x => x.id === mid);
-                if (m && (m.tier === "bronze" || m.tier === "silver" || m.tier === "gold")) {
-                    milestoneKarmaBonus += 0.01;
-                }
-            }
-            if (milestoneKarmaBonus > 0) {
-                karma = Math.floor(karma * (1 + milestoneKarmaBonus));
-            }
+        if (milestoneKarma.percent > 0) {
+            karma = Math.floor(karma * (100 + milestoneKarma.percent) / 100);
         }
         // Мудрость Полной Жизни: +50% за естественную смерть
         if (naturalDeath) {
@@ -304,7 +307,21 @@ Object.assign(game, {
         if (this.flags.ancient_tree_seed || this.flags.dao_tree_seed) {
             karma = Math.floor(karma * 1.30);
         }
+        // Плата за принятие демона взимается с итога этой жизни, включая семя и естественную смерть.
+        if (this.flags.abyssDemonChoice === "accepted") karma = Math.floor(karma * 3 / 5);
         return karma;
+    },
+
+    getBodyMilestoneRequirements(body) {
+        return (body.requirement?.milestones || []).map(id => {
+            const milestone = MILESTONES.find(m => m.id === id);
+            const requiredRealm = milestone?.requiredRealm;
+            // Достижения сохраняются, но ступень нужна в конце текущей жизни.
+            const met = requiredRealm != null ? milestone.check(this)
+                : this.prestige.permanentMilestones.includes(id) || this.milestones.includes(id);
+            const label = requiredRealm != null ? REALMS[requiredRealm].name : milestone?.name || id;
+            return { requiredRealm, label, met };
+        });
     },
 
     isBodyUnlocked(bodyId) {
@@ -312,18 +329,7 @@ Object.assign(game, {
         if (!body) return false;
         if (!body.requirement) return true;
         const req = body.requirement;
-        if (req.milestones) {
-            for (const mId of req.milestones) {
-                // Realm-гейты и immortal: проверяем через milestone.check с текущим состоянием
-                const realmMatch = mId.match(/^realm_(\d+)$/);
-                if (realmMatch || mId === "immortal") {
-                    const milestone = MILESTONES.find(m => m.id === mId);
-                    if (!milestone || !milestone.check(this)) return false;
-                } else {
-                    if (!this.prestige.permanentMilestones.includes(mId) && !this.milestones.includes(mId)) return false;
-                }
-            }
-        }
+        if (this.getBodyMilestoneRequirements(body).some(r => !r.met)) return false;
         // Заканчивающаяся зачётная жизнь учитывается один раз: после beginRebirth
         // она уже внесена в счётчик, при прямом вызове пока только прогнозируется.
         if (req.rebirths && this.getQualifiedRebirths(true) < req.rebirths) return false;
@@ -399,6 +405,7 @@ Object.assign(game, {
     },
 
     beginRebirth(naturalDeath) {
+        if (this.flags.abyssDemonChoice === "pending") return null;
         this.stop();
         // Карма начисляется однажды при входе в модалку, а покупки меняют
         // уже зафиксированный баланс. Повторное открытие лишь продолжает её.
@@ -408,6 +415,7 @@ Object.assign(game, {
             return this.pendingRebirth;
         }
         const karmaEarned = this.calculateKarma(naturalDeath);
+        this.rememberMoonLeadership(this.getSectRankIndex());
         this.pendingRebirth = {
             karmaEarned, naturalDeath: !!naturalDeath, bodyId: "peasant",
             peakRealm: this.getLifePeakRealm(), qualifiedLife: this.isCurrentLifeQualified(),
@@ -436,13 +444,14 @@ Object.assign(game, {
     },
 
     rebirth(bodyId, naturalDeath) {
+        if (this.flags.abyssDemonChoice === "pending") return false;
         // Отказ атомарен: неизвестное/закрытое происхождение не начисляет
         // карму, не завершает жизнь и не увеличивает счётчик перерождений.
         if (!this.isBodyUnlocked(bodyId)) return false;
         // Прямой вызов (без модалки) также поддерживается. При продолжении
         // сохранённой модалки сумма уже начислена и не пересчитывается.
         this.beginRebirth(naturalDeath);
-        const inheritedTechniqueId = this.pendingRebirth?.pastLifeTechniqueId || "basic_breathing";
+        const inheritedTechniqueId = this.getSelectedInheritance(bodyId);
         this.prestige.totalRebirths++;
         // Сохранить достижения
         for (const m of this.milestones) {
@@ -451,48 +460,32 @@ Object.assign(game, {
             }
         }
 
-        // Перенос ресурсов Алхимика
-        const oldPerks = this.getActiveBodyPerks();
-        const carryDust = Math.floor((this.artifactDust || 0) * (oldPerks.carryOver || 0));
-        const carryEssence = Math.floor((this.daoEssence || 0) * (oldPerks.carryOver || 0));
-
-        // Перенос артефактов Воина
-        let carryArtifacts = [];
-        if (oldPerks.carryArtifacts && oldPerks.carryArtifacts > 0) {
-            const tierOrder = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, divine: 5 };
-            const sorted = [...this.artifacts].sort((a, b) =>
-                (b.transcend || 0) - (a.transcend || 0) || (b.enhance || 0) - (a.enhance || 0) || (tierOrder[b.tier] || 0) - (tierOrder[a.tier] || 0)
-            );
-            carryArtifacts = sorted.slice(0, oldPerks.carryArtifacts);
-        }
-
-        // Перенос failstacks Кузнеца
-        const carryFailstacks = oldPerks.keepFailstacks ? this.enhanceFailstacks : 0;
-
-        // Тайники содержат только остаток после переноса Алхимика.
+        const transfer = this.getRebirthInheritance(bodyId);
+        // В тайниках остаются только ресурсы, которые герой не забрал с собой.
         this.prestige.lastLifeResources = {
-            stones: this.stones || 0,
-            pills: this.pills || 0,
-            essence: Math.max(0, (this.daoEssence || 0) - carryEssence),
-            dust: Math.max(0, (this.artifactDust || 0) - carryDust),
+            stones: this.stones - transfer.stones,
+            pills: this.pills - transfer.pills,
+            essence: this.daoEssence - transfer.essence,
+            dust: this.artifactDust - transfer.dust,
             realmIndex: this._maxRealmThisLife || this.realmIndex,
             strength: this.strength,
             spirit: this.spirit,
             luck: this.luck
         };
 
+        this.prestige.previousLife = { year: this.years, trace: lifeTrace(this.flags) };
         this.prestige.lastBody = bodyId;
         // Мир продолжает жить
         const reincarnationGap = 20 + Math.floor(Math.random() * 80);
         this.prestige.worldAge = this.years + reincarnationGap;
-        const savedPrestige = JSON.parse(JSON.stringify(this.prestige));
 
         // Сброс
-        this.reset(true);
-        this.prestige = savedPrestige;
+        this.reset(true, transfer.equipment.worn);
+        this.bodyLegacy = transfer.legacy;
 
         // Применить бонусы тела
         const body = REBIRTH_BODIES.find(b => b.id === bodyId);
+        const newPerks = this.getActiveBodyPerks();
         if (body) {
             this.strength += body.bonuses.strength || 0;
             this.spirit += body.bonuses.spirit || 0;
@@ -501,7 +494,6 @@ Object.assign(game, {
             this.pills += body.bonuses.pills || 0;
 
             // Вознесение может переопределить startRealm и minRootTier
-            const newPerks = this.getActiveBodyPerks();
             const startRealm = newPerks.startRealm || body.startRealm || 0;
             if (startRealm) this.realmIndex = startRealm;
 
@@ -520,31 +512,8 @@ Object.assign(game, {
 
             // Стартовые техники
             for (const techId of (body.startTechniques || [])) {
-                if (!TECHNIQUES.find(t => t.id === techId)) {
-                    // Техники тел уже в TECHNIQUES (source: "body")
-                }
                 this.learnTechnique(techId);
             }
-
-            // Бонусная техника от вознесения тела (startTechTier)
-            if (newPerks.startTechTier) {
-                const tierOrder = ["common", "uncommon", "rare", "epic", "legendary", "divine"];
-                const minIdx = tierOrder.indexOf(newPerks.startTechTier);
-                const candidates = TECHNIQUES.filter(t =>
-                    !this.hasTechnique(t.id) &&
-                    t.source !== "sect" && t.source !== "body" && t.source !== "adventure" &&
-                    tierOrder.indexOf(t.tier) >= minIdx &&
-                    (!t.requirement || !t.requirement.realm || this.realmIndex >= t.requirement.realm)
-                );
-                if (candidates.length > 0) {
-                    const tech = candidates[Math.floor(Math.random() * candidates.length)];
-                    this.learnTechnique(tech.id);
-                    addLog(`Наследие прошлой жизни: техника "${tech.name}"!`, "reward");
-                }
-            }
-
-            // Формации Древнего: стартовые уровни применяются при выборе формации (в selectFormation)
-
         }
 
         // Применить кармические улучшения
@@ -553,19 +522,28 @@ Object.assign(game, {
         this._maxRealmThisLife = this.realmIndex;
         this.startingTechniqueId = this.resolveInheritedTechnique(inheritedTechniqueId);
 
-        // Перенос ресурсов Алхимика
-        if (carryDust > 0) this.artifactDust += carryDust;
-        if (carryEssence > 0) this.daoEssence += carryEssence;
-
-        // Перенос артефактов Воина (добавляем к существующим из Памяти Артефактов)
-        for (const art of carryArtifacts) {
-            if (!this.artifacts.find(a => a.id === art.id)) {
-                this.artifacts.push(art);
+        // Отшельник получает обычный свиток даже ниже его ступени.
+        // Выбранную по Книге технику герой изучит отдельно при выборе корня.
+        if (newPerks.startTechTier) {
+            const candidates = TECHNIQUES.filter(t =>
+                t.source === "event" && t.tier === newPerks.startTechTier &&
+                t.id !== this.startingTechniqueId && !this.hasTechnique(t.id)
+            );
+            if (candidates.length) {
+                const tech = candidates[Math.floor(Math.random() * candidates.length)];
+                this.learnTechnique(tech.id);
+                addLog(`Наследие прошлой жизни: техника "${tech.name}"!`, "reward");
             }
         }
 
-        // Перенос failstacks Кузнеца
-        if (carryFailstacks > 0) this.enhanceFailstacks = carryFailstacks;
+        this.stones += transfer.stones;
+        this.pills += transfer.pills;
+        this.luck += transfer.luck;
+        this.daoScrolls += transfer.scrolls;
+        this.artifactDust += transfer.dust;
+        this.daoEssence += transfer.essence;
+        this.enhanceFailstacks = transfer.will;
+        this.artifacts.push(...transfer.equipment.ring);
 
         saveGame();
         return true;

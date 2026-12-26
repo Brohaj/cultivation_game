@@ -155,7 +155,22 @@ button.v2-artifact-slot { cursor: pointer; }
 .ui-v2 #artifacts-list .fusion-victim { font-size: 11px; line-height: 1.5; margin: 7px 0; }
 .ui-v2 #artifacts-list .btn-fuse { width: 100%; white-space: normal; font-size: 12px; min-height: 32px; }
 .ui-v2 #artifacts-list .fusion-no-candidates { display: block; color: var(--v2-muted); font-size: 11px; font-style: normal; line-height: 1.5; margin-top: 7px; }
-.ui-v2 #artifacts-list .disassemble-overlay { text-align: center; font-size: 12px; background: #172422f5; }
+.ui-v2 #artifacts-list .disassemble-overlay { text-align: center; font-size: 12px; background: #172422f5; overflow-y: auto; justify-content: safe center; }
+.ui-v2 #artifacts-list .disassemble-rewards { font-size: 12px; line-height: 1.4; }
+.ui-v2 .disassemble-rewards .v2-resource-dao, .ui-v2 .bulk-reward .v2-resource-dao { color: var(--v2-jade); }
+.ui-v2 .bulk-popup-hint { color: var(--v2-muted); font-size: 12px; line-height: 1.5; margin-bottom: 8px; }
+.ui-v2 .bulk-row { background: #182629; gap: 5px 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+.ui-v2 .bulk-tier { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.ui-v2 .bulk-count { min-width: 0; color: var(--v2-muted); font-size: 12px; }
+.ui-v2 .bulk-reward { display: flex; flex-wrap: wrap; gap: 3px 12px; grid-column: 1 / 3; font-size: 12px; }
+.ui-v2 .bulk-reward span { white-space: nowrap; }
+.ui-v2 .bulk-row .btn { grid-row: 1 / 3; grid-column: 3; min-height: 32px; }
+@media (max-width: 420px) {
+    .ui-v2 .bulk-popup { padding: 12px; }
+    .ui-v2 .bulk-row { grid-template-columns: minmax(0, 1fr) auto; }
+    .ui-v2 .bulk-reward { grid-column: 1; }
+    .ui-v2 .bulk-row .btn { grid-column: 2; grid-row: 2; }
+}
 @media (min-width: 860px) {
     .ui-v2 #tab-artifacts.active { overflow: hidden; }
 }

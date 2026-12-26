@@ -2607,7 +2607,6 @@ header h1 {
 .disciple-controls .btn { padding: 3px 7px; font-size: 0.71em; }
 .disciple-empty { color: #9390a2; font-size: 0.76em; margin-top: 8px; line-height: 1.5; }
 .disciple-unavailable { color: #d4b182; font-size: 0.74em; margin: 6px 0; }
-.disciple-training-offer { margin: 9px 0; padding: 8px; border: 1px solid #6a5740; border-radius: 5px; background: #29251f; }
 
 @media (max-width: 950px) {
     .main-layout { grid-template-columns: 1fr; }

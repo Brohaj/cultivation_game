@@ -60,7 +60,7 @@ const { chromium } = require('playwright');
         assert.equal(await page.evaluate(()=>game.stones),100000-entryCost);
         await page.evaluate(()=>{game.currentActivity='meditation';switchTab('cultivation');updateUI();});
         assert.equal(await page.locator('#qi-rate').textContent(),'0');
-        assert.match(await page.locator('#activity-info-meditation').textContent(),/приостановлена/);
+        assert.match(await page.locator('#activity-info-meditation').textContent(),/приостановлена/i);
         console.log('PASS Тайное царство: один клик запускает поход');
 
         await page.evaluate(()=>{
@@ -79,7 +79,8 @@ const { chromium } = require('playwright');
         console.log('PASS Задание секты: один клик списывает цену и выдаёт одну награду');
 
         await page.evaluate(()=>{game.pills=20;game.refinedPills=2;game.qi=game.qiNeeded()-1;switchTab('cultivation');updateUI();});
-        await clickAcrossRefresh(page.locator('.pill-row').first().locator('.pill-use-btns button').nth(1),'updateTickUI');
+        await page.locator('#v2-pill-amount').selectOption('10');
+        await clickAcrossRefresh(page.locator('.pill-row').first().locator('.pill-use-btns button'),'updateTickUI');
         assert.equal(await page.evaluate(()=>game.pills),19,'Массовый приём останавливается при заполнении ци');
         assert.equal(await page.locator('.pill-row').first().locator('.pill-use-btns button').first().isDisabled(),true);
         await page.evaluate(()=>{game.usePill();game.useRefinedPill();});
@@ -87,10 +88,10 @@ const { chromium } = require('playwright');
         console.log('PASS Пилюли при полной ци не тратятся впустую');
 
         await page.evaluate(()=>{game.pills=100;game.artifactDust=game.getRefineCost(1);updateUI();});
-        const refineTen=page.locator('.pill-row').first().locator('.pill-refine button').nth(1);
+        const refineTen=page.locator('.pill-row').first().locator('.pill-refine button');
         assert.equal(await refineTen.isDisabled(),true);
         const recipe=await page.evaluate(()=>({count:game.getRefineCount()*10,dust:game.getRefineCost(1)*10}));
-        assert.match(await refineTen.getAttribute('title'),new RegExp(`${recipe.count} пилюль \\+ ${recipe.dust} пыли`));
+        assert.match(await refineTen.getAttribute('title'),new RegExp(`${recipe.count} пилюль, ${recipe.dust} пыли`));
         console.log('PASS Переплавка x10 проверяет и показывает полную стоимость');
 
         await page.evaluate(()=>{
@@ -109,7 +110,7 @@ const { chromium } = require('playwright');
         console.log('PASS Озарение при всех максимальных техниках не списывает эссенцию');
 
         await page.evaluate(()=>{game._pendingInsightXP={basic_breathing:1};game._insightTicksLeft=1;renderTechniques();});
-        assert.match(await page.locator('#tech-card-basic_breathing .ascend-locked .stat-tip').textContent(),/Дождитесь завершения озарения/);
+        assert.match(await page.locator('#tech-card-basic_breathing .ascend-locked').textContent(),/Дождитесь начисления оплаченного опыта/);
         await page.evaluate(()=>game._tickInsightXP());
         assert.equal(await page.locator('#tech-card-basic_breathing .btn-ascend').isVisible(),true);
         console.log('PASS Вознесение сообщает о pending XP и открывается по окончании озарения');
@@ -127,7 +128,7 @@ const { chromium } = require('playwright');
         await clickAcrossRefresh(page.locator('#art-card-ui_keep'));
         const fusionCosts=await page.evaluate(()=>({essence:game.daoEssence,dust:game.artifactDust}));
         assert.equal(await page.locator('.btn-fuse').isEnabled(),true);
-        assert.equal(await page.locator('.fusion-cost').textContent(),`Цена: ${fusionCosts.essence} эссенции + ${fusionCosts.dust} пыли`);
+        assert.equal(await page.locator('.fusion-cost').textContent(),`Цена: ✦ ${fusionCosts.essence} эссенции + ◆ ${fusionCosts.dust} пыли`);
         await clickAcrossRefresh(page.locator('.btn-fuse'));
         assert.deepEqual(await page.evaluate(()=>({ids:game.artifacts.map(a=>a.id),transcend:game.artifacts[0].transcend,essence:game.daoEssence,dust:game.artifactDust})),{ids:['ui_keep'],transcend:1,essence:0,dust:0});
         console.log('PASS Слияние применяет скидку кузнеца в цене, доступности и оплате');
@@ -152,13 +153,14 @@ const { chromium } = require('playwright');
             const divine=game.generateArtifact('divine','weapon');divine.id='ui_divine';
             game.artifacts=[common,divine];_selectedArtifactId=null;renderArtifacts();
         });
-        await clickAcrossRefresh(page.locator('.artifact-inventory h3 button'));
+        await clickAcrossRefresh(page.locator('button[onclick="openBulkDisassembleMenu()"]'));
         assert.equal(await page.locator('.bulk-row').first().locator('.bulk-count').textContent(),'1 шт.');
         await clickAcrossRefresh(page.locator('button[onclick="confirmBulkDisassemble(\'common\')"]'));
         assert.deepEqual(await page.evaluate(()=>game.artifacts.map(a=>a.id)),['ui_divine']);
         console.log('PASS Массовый разбор смертных не затрагивает божественный тир');
 
         await page.evaluate(()=>{game.pills=5;game.qi=0;switchTab('cultivation');updateUI();});
+        await page.locator('#v2-pill-amount').selectOption('1');
         const keyboardPill=page.locator('.pill-row').first().locator('.pill-use-btns button').first();
         await keyboardPill.focus();
         await keyboardPill.evaluate(el=>window.pressedControl=el);
@@ -180,7 +182,7 @@ const { chromium } = require('playwright');
             switchTab('adventures');updateUI();
         });
         await clickAcrossRefresh(page.locator('button[onclick="acceptAdventureUI(\'ascend_spirit_forest\')"]'));
-        assert.match(await page.locator('.adventure-choice-btn').first().locator('.adventure-choice-reqs').textContent(),/Дух: 21\/14/);
+        assert.match(await page.locator('.adventure-choice-btn').first().locator('.adventure-choice-reqs').textContent(),/Дух: нужно 14 · у вас 21/);
         assert.equal(await page.locator('.adventure-choice-btn').first().locator('.adventure-check-pass').count(),1);
         await clickAcrossRefresh(page.locator('button[onclick="chooseAdventureUI(0, 0)"]'));
         assert.equal(await page.evaluate(()=>game.activeAdventures[0].flags.invited),true);
@@ -252,8 +254,9 @@ const { chromium } = require('playwright');
         await clickAcrossRefresh(page.locator('button[onclick="chooseAdventureUI(0, 1)"]'));
         await clickAcrossRefresh(page.locator('button[onclick="chooseAdventureUI(0, 2)"]'));
         const trappedLoot=page.locator('button[onclick="chooseAdventureUI(0, 0)"]');
-        assert.match(await trappedLoot.locator('.adventure-choice-reqs').textContent(),/Удача: 1\/12/);
-        assert.equal(await trappedLoot.locator('.adventure-check-fail').count(),1,'Обход стража не снимает защиту наследия');
+        assert.match(await trappedLoot.locator('.adventure-choice-reqs').textContent(),/Удача: нужно 12 · у вас 1/);
+        assert.equal(await trappedLoot.locator('.adventure-choice-reqs .adventure-check-fail').count(),1,'Обход стража не снимает защиту наследия');
+        assert.match(await trappedLoot.textContent(),/приведёт к неудаче/);
 
         await openContentAdventure('abandoned_temple',30);
         await clickAcrossRefresh(page.locator('button[onclick="chooseAdventureUI(0, 2)"]'));
@@ -287,11 +290,12 @@ const { chromium } = require('playwright');
         for (const id of ['sect_secret_realm','heavenly_auction','spirit_forest']) assert.equal(await realmCard(id).count(),1);
         assert.equal(await realmCard('sect_secret_realm').locator('.expedition-ascend-ready,.expedition-ascend-progress').count(),0);
         assert.equal(await realmCard('heavenly_auction').locator('.expedition-ascend-ready,.expedition-ascend-progress').count(),0);
-        assert.match(await realmCard('spirit_forest').innerText(),/14\/20 общих походов/);
-        await page.evaluate(()=>{game.expeditionCompletions.spirit_forest=20;renderExpeditions();});
-        assert.match(await realmCard('spirit_forest').innerText(),/Доступно высшее испытание/);
+        assert.match(await realmCard('spirit_forest').innerText(),/14\/20 успешных походов/);
+        assert.equal(await realmCard('spirit_forest').locator('.expedition-ascend-ready').count(),0);
+        await page.evaluate(()=>{game.expeditionCompletions.spirit_forest=20;game.rememberEarnedDepth('spirit_forest');renderExpeditions();});
+        assert.match(await realmCard('spirit_forest').innerText(),/Высшее испытание доступно/);
         assert.doesNotMatch(await realmCard('spirit_forest').innerText(),/Опасность значительно вырастет/);
-        console.log('PASS показаны только существующие испытания локаций и 20 общих походов');
+        console.log('PASS Показаны только существующие испытания локаций и 20 успешных походов');
 
         await page.evaluate(()=>{
             game.reset();game.stop();game.selectSpiritualRoot('common');game.realmIndex=7;
@@ -310,7 +314,8 @@ const { chromium } = require('playwright');
         assert.doesNotMatch(await closedForge.innerText(),/\+10 МАКС|PEN.*АБСОЛЮТ/);
         assert.equal(await closedForge.locator('.btn-enhance').isDisabled(),true);
         assert.equal(await closedForge.locator('.btn-unequip').isDisabled(),true);
-        assert.equal(await page.locator('.btn-scroll').count(),0);
+        assert.equal(await page.locator('.btn-scroll').isDisabled(),true);
+        assert.ok(await page.locator('#pill-table button.btn-pill').count()>0);
         for(const button of await page.locator('#pill-table button.btn-pill').all())assert.equal(await button.isDisabled(),true);
         console.log('PASS Закрытая жизнь блокирует снаряжение и пилюли, не выдавая +0 артефакт за +10');
 
@@ -320,8 +325,10 @@ const { chromium } = require('playwright');
         }
         assert.ok(await page.locator('#formations-list button[data-cost]').count()>0);
         await page.evaluate(()=>{switchTab('techniques');renderTechniques();});
-        assert.match(await page.locator('.ascend-locked .stat-tip').first().textContent(),/Жизнь завершена/);
-        for(const button of await page.locator('#techniques-list .btn-equip,#techniques-list .btn-unequip').all())assert.equal(await button.isDisabled(),true);
+        assert.match(await page.locator('.ascend-locked').first().textContent(),/Жизнь завершена/);
+        const techButtons=page.locator('#techniques-list .btn-equip,#techniques-list .btn-unequip');
+        assert.ok(await techButtons.count()>0);
+        for(const button of await techButtons.all())assert.equal(await button.isDisabled(),true);
         console.log('PASS Превью формаций и техник объясняет запрет закрытой жизни, лёгкий тик его сохраняет');
 
         assert.deepEqual(errors,[]);

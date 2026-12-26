@@ -28,8 +28,7 @@ EVENTS.push(
             g.flags._cd_rain_on_tiles = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао. Иногда покой — лучший учитель.`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Иногда покой — лучший учитель.`;
             }
             return "Иногда покой — лучший учитель.";
         }
@@ -45,8 +44,7 @@ EVENTS.push(
             g.flags._cd_drunk_cultivator = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао. Мудрость приходит из неожиданных мест.`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Мудрость приходит из неожиданных мест.`;
             }
             return "Мудрость приходит из неожиданных мест.";
         }
@@ -76,8 +74,7 @@ EVENTS.push(
             g.flags._cd_cranes_south = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.03);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
             const bonus = eventQiBonus(g,0.03);
             g.qi = Math.min(g.qi + bonus, g.qiNeeded());
@@ -88,12 +85,12 @@ EVENTS.push(
     // --- 6. Неудачный алхимик ---
     {
         id: "failed_alchemist",
-        text: "Юноша рыдал над котлом с зелёной жижей. «ЭТО ДОЛЖНА БЫЛА БЫТЬ ПИЛЮЛЯ БЕССМЕРТИЯ!» Жижа булькнула и взорвалась ему в лицо. Вы ушли, пока не прилетело.",
+        text: "Юноша рыдал над котлом с зелёной жижей. «Это должна была быть пилюля бессмертия!» Жижа булькнула и выплеснулась ему в лицо.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 5 && g.years - (g.flags._cd_failed_alchemist || 0) >= 50,
         effect: (g) => {
             g.flags._cd_failed_alchemist = g.years;
-            return "Алхимия — опасное ремесло.";
+            return "Вы подали ему платок. Он поблагодарил и на всякий случай отжал платок обратно в котёл.";
         }
     },
 
@@ -114,12 +111,12 @@ EVENTS.push(
     // --- 8. Спор торговцев ---
     {
         id: "merchant_argument",
-        text: "Два торговца орали друг на друга из-за цены на обычный булыжник. «Это духовный камень!» — «Это КАМЕНЬ!» Вы обошли их стороной. Камень остался при них. Истина — тоже.",
+        text: "Два торговца спорили о цене булыжника. «Да ты приглядись, он же духовный!» — «Он у меня десять лет дверь подпирал!»",
         type: "event",
         condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 6 && g.years - (g.flags._cd_merchant_argument || 0) >= 50,
         effect: (g) => {
             g.flags._cd_merchant_argument = g.years;
-            return "Некоторые споры не стоят вашего времени.";
+            return "Пока они спорили, дверь захлопнулась.";
         }
     },
 
@@ -133,8 +130,7 @@ EVENTS.push(
             g.flags._cd_old_teahouse = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
             return "Хороший чай.";
         }

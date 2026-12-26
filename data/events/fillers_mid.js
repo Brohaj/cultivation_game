@@ -28,8 +28,7 @@ EVENTS.push(
             g.flags._cd_ancient_obelisk = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
             return "Что-то вот-вот станет понятным. Но не сегодня.";
         }
@@ -57,8 +56,7 @@ EVENTS.push(
             g.flags._cd_petals = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
             return "Красота, которую нельзя объяснить.";
         }
@@ -86,8 +84,7 @@ EVENTS.push(
             g.flags._cd_lake_reflection = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.03);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао. Может, отражение знало больше вас.`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Может, отражение знало больше вас.`;
             }
             return "Может, отражение знало больше вас.";
         }
@@ -96,12 +93,17 @@ EVENTS.push(
     // --- 19. Упавший свиток ---
     {
         id: "fallen_scroll_soup",
-        text: "Свиток упал с неба и развернулся у ваших ног. Вы с трепетом прочитали... рецепт супа. Из лотосовых корней. Впрочем, суп оказался потрясающим.",
+        text: "Свиток упал с неба и развернулся у ваших ног. Золотой тушью, на тончайшем шёлке — рецепт супа из лотосовых корней.",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 8 && g.years - (g.flags._cd_fallen_scroll_soup || 0) >= 50,
         effect: (g) => {
+            const known = Number.isFinite(g.flags._cd_fallen_scroll_soup);
             g.flags._cd_fallen_scroll_soup = g.years;
-            return "Не всякий свиток содержит технику. Но этот суп вы запомните.";
+            if (g.sect?.id === "moon_lake" && g.daoLevel >= 20) {
+                return "Пока суп варился, под окном собралась очередь. Пришлось поверить на слово, что пахнет восхитительно.";
+            }
+            if (known) return "В этот раз на полях приписано мелким почерком «Солить в самом конце». Вы так и сделали. Стало лучше.";
+            return "К вечеру вы выскребли котелок до блеска. Не всякий свиток содержит технику. Но этот суп вы запомните.";
         }
     },
 
@@ -115,8 +117,7 @@ EVENTS.push(
             g.flags._cd_two_clouds = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                g.daoProgress += bonus;
-                return `+${bonus} постижение Дао. Может, это и есть ответ.`;
+                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Может, это и есть ответ.`;
             }
             return "Может, это и есть ответ.";
         }

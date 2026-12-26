@@ -75,12 +75,34 @@
         }
     }
 
+    let displayedAscension;
+    function showAscensionStory(expanded) {
+        byId("ascension-story").hidden = !expanded;
+        byId("ascension-toggle").setAttribute("aria-expanded", String(expanded));
+        byId("first-ascension").scrollTop = 0;
+    }
+
+    function updateAscensionStory() {
+        const panel = byId("first-ascension");
+        const entry = game.prestige.firstAscension;
+        if (!panel || displayedAscension === entry) return;
+        const justEarned = displayedAscension === null && entry && entry.year === game.years;
+        displayedAscension = entry;
+        panel.hidden = !entry;
+        showAscensionStory(!!justEarned);
+        if (!entry) return;
+        setText("ascension-date", `Год мира ${entry.year} · Жизнь ${entry.life}`);
+        setText("ascension-keepsake", entry.keepsake);
+        setText("ascension-ending", window.v2GetBreakthroughLore(10, 1).text);
+    }
+
     window.updateV2Summary = function() {
         if (!byId("v2-goal-title")) return;
+        updateAscensionStory();
         const top = game.realmIndex >= REALMS.length - 1;
         const nextRealm = game.subLevel === SUB_LEVELS ? game.realmIndex + 1 : game.realmIndex;
         const qiNeeded = game.qiNeeded();
-        const requiredDao = game.realmIndex >= 3 ? (game.realmIndex - 3) * SUB_LEVELS + game.subLevel : 0;
+        const requiredDao = game.getRequiredDaoLevel();
         const daoReady = !requiredDao || (game.sect && game.daoLevel >= requiredDao);
         const barrierReady = game.subLevel !== SUB_LEVELS || game.meetsRealmRequirement(nextRealm);
         const checks = [];
@@ -88,9 +110,14 @@
         const title = lifeEnded ? "Следующая жизнь" : top ? "Золотой Бессмертный · вершина пути" : `${REALMS[game.realmIndex].name} · ${SUB_LEVEL_NAMES[game.subLevel - 1].toLowerCase()}`;
         setText("v2-goal-title", title);
         const scene = window.v2GetBreakthroughLore?.(game.realmIndex, game.subLevel);
-        const description = scene ? scene.text.match(/^.*?[.!?](?:\s|$)/)?.[0].trim() || scene.text
+        const origin = REBIRTH_BODIES.find(body => body.id === game.prestige.lastBody);
+        const story = game.totalBreakthroughs === 0 && game.prestige.totalRebirths && origin
+            ? origin.opening : scene?.text;
+        const description = story ? story.match(/^.*?[.!?](?:\s|$)/)?.[0].trim() || story
             : game.realmIndex === 0 ? "Старый свиток открыт перед вами. За привычным дыханием едва угадывается движение ци." : REALMS[game.realmIndex].desc;
         setText("v2-next-step", lifeEnded ? "Пламя этой жизни угасло. Впереди — новое рождение." : description);
+        const readEnding = byId("read-ascension");
+        if (readEnding) readEnding.hidden = lifeEnded || scene?.kind !== "ascension" || !game.prestige.firstAscension;
         if (!top && !lifeEnded) {
             if (requiredDao) checks.push({ ready: !!daoReady, text: game.sect ? `Путь секты ${game.daoLevel} / ${requiredDao}` : "Нужна секта" });
             if (!barrierReady) {
@@ -136,8 +163,9 @@
         }
         const activityHelp = byId("v2-activity-help");
         if (activityHelp) {
-            activityHelp.hidden = !game.expedition || game.currentActivity !== "meditation" || lifeEnded;
-            setText("v2-activity-help", "Медитация приостановлена на время похода.");
+            activityHelp.hidden = !game.expedition || lifeEnded ||
+                (!game.expedition.autoPractice && game.currentActivity !== "meditation");
+            if (!activityHelp.hidden) setText("v2-activity-help", expeditionPracticeHint());
         }
         const purposes = { meditation: "Накапливает ци", body: "Повышает силу", dao: "Повышает дух", fate: "Повышает удачу" };
         const sect = game.sect && SECTS.find(item => item.id === game.sect.id);
@@ -145,15 +173,20 @@
             : Array.isArray(sect?.daoActivity) ? sect.daoActivity : [sect?.daoActivity];
         for (const [key, purpose] of Object.entries(purposes)) {
             const row = document.querySelector(`.activity-row[data-activity="${key}"]`);
-            const developsSect = !!sect && sectActivities.includes(key);
+            const matchesPath = !!sect && sectActivities.includes(key);
+            const developsSect = matchesPath && game.getDaoProgressRoom() > 0;
             row?.setAttribute("aria-pressed", String(game.currentActivity === key));
             if (row) {
                 row.classList.toggle('active', game.currentActivity === key);
                 row.disabled = lifeEnded;
                 row.classList.toggle("activity-sect-path", developsSect);
-                if (developsSect) row.title = `${purpose}. Развивает путь секты${game.realmIndex < 3 ? " с Золотого Ядра" : ""}.`;
+                if (matchesPath) row.title = `${purpose}. ${developsSect ? "Развивает путь секты." : game.realmIndex < 3 ? "Развивает путь секты с Золотого Ядра." : "Достигнут предел Дао этой ступени."}`;
+                else if (key !== "meditation") row.title = purpose;
             }
-            setText(`activity-info-${key}`, developsSect ? `${game.currentActivity === key ? "✓ " : "☯ "}Путь секты` : game.currentActivity === key ? "✓ Выбрано" : purpose);
+            const meditation = key === "meditation";
+            setText(`activity-info-${key}`, meditation && game.expedition ? "Приостановлена"
+                : meditation && game.getAdventureMeditationMultiplier() > 1 ? "×2 · Записи Юнь"
+                : developsSect ? `${game.currentActivity === key ? "✓ " : "☯ "}Путь секты` : game.currentActivity === key ? "✓ Выбрано" : purpose);
         }
         const supplies = byId("v2-supplies");
         if (supplies) supplies.hidden = !(game.pills || game.refinedPills || game.spiritualPills || game.heavenlyPills || game.prestige.totalRebirths);
@@ -163,9 +196,6 @@
         setText("v2-tip-dust", window.V2_TERMS?.dust?.text || "Материал из походов и разбора артефактов. Нужен для заточки, слияния и очистки пилюль.");
         setText("v2-tip-scrolls", "Свитки Воли Дао увеличивают шанс заточки на 2 процентных пункта каждый. До 10 свитков на попытку; бонус расходуется при успехе.");
         setText("tip-pills-all", "Пилюли дают ци сразу. Духовные также помогают пути секты и следующему прорыву; небесные повышают наименьшую характеристику.");
-        for (const id of ["pills-row", "essence-row", "dust-row", "scrolls-row"]) {
-            if (byId(id)) byId(id).style.display = "";
-        }
         for (const [kind, amount] of [["refined", game.refinedPills], ["spiritual", game.spiritualPills], ["heavenly", game.heavenlyPills]]) {
             setText(`v2-${kind}-stock`, amount || 0);
             if (byId(`v2-${kind}-stock-row`)) byId(`v2-${kind}-stock-row`).hidden = !amount;
@@ -181,6 +211,12 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
+        byId("ascension-toggle")?.addEventListener("click", () => showAscensionStory(byId("ascension-story").hidden));
+        byId("read-ascension")?.addEventListener("click", () => {
+            showAscensionStory(true);
+            byId("ascension-toggle").focus({ preventScroll: true });
+            byId("first-ascension").scrollIntoView({ block: "center" });
+        });
         const glossary = byId("v2-glossary");
         if (glossary) {
             for (const term of Object.values(window.V2_TERMS || {})) {

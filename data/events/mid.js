@@ -6,7 +6,7 @@ EVENTS.push(
     // === Филлер: тень демона ===
     {
         id: "demon_shadow_flicker",
-        text: "Во время медитации — холод в груди. Тень шевельнулась за закрытыми веками. Чужой голос шепнул ваше имя. Вы открыли глаза — ничего. Тишина. Сердце колотится.",
+        text: "За закрытыми веками шевельнулась тень. Чужой голос шепнул ваше имя. Вы открыли глаза. Вокруг никого.",
         type: "event",
         condition: (g) => g.getEffectiveDemonChance() > 0,
         effect: () => "Просто тень. Пока — просто тень."
@@ -19,16 +19,15 @@ EVENTS.push(
         type: "danger",
         condition: (g) => g.sect && g.realmIndex >= 4 && g.realmIndex <= 7,
         effect: (g) => {
-            const sectName = g.sect ? (SECTS.find(s => s.id === g.sect.id)?.name || "секты") : "секты";
             if (g.getCombatPower() >= 15 + g.realmIndex * 5) {
                 const reward = 10 + g.realmIndex * 5;
                 g.stones += reward;
                 g.flags.wonCombat = true;
-                return `Вы отразили вторжение на территорию ${sectName}! +${reward} камней`;
+                return `Вы удержали печать, пока ученики замыкали круг. За воротами стихли удары. ${formatCountedReward(reward, "stones")}`;
             }
             const loss = Math.floor(g.qi * 0.15);
             g.qi = Math.max(0, g.qi - loss);
-            return `Враг прорвался сквозь барьер ${sectName}. Вы получили ранения. -${loss} ци`;
+            return `Печать разлетелась у вас в руках. Враг прорвался за ворота. −${loss} ци`;
         }
     },
     {
@@ -54,7 +53,7 @@ EVENTS.push(
                 g.stones += reward;
                 g.pills += 2;
                 g.flags.wonCombat = true;
-                return `Вы сразили зверя! +${reward} камней, +2 пилюли из его ядра`;
+                return `Вы сразили зверя! ${formatCountedReward(reward, "stones")}, +2 пилюли из его ядра`;
             }
             const loss = Math.floor(g.qi * 0.25);
             g.qi = Math.max(0, g.qi - loss);
@@ -73,9 +72,9 @@ EVENTS.push(
             g.stones += stones;
             if (g.sect && g.sect.id === "moon_lake") {
                 g.daoEssence = (g.daoEssence || 0) + 10;
-                return `Символы на стенах знакомы — это записи алхимиков, предшественников Лунного Озера. +${bonus} ци, +${stones} камней, +10 эссенции`;
+                return `Символы на стенах знакомы — это записи алхимиков, предшественников Лунного Озера. +${bonus} ци, ${formatCountedReward(stones, "stones")}, +10 эссенции`;
             }
-            return `+${bonus} ци из остаточных формаций, +${stones} камней среди руин`;
+            return `+${bonus} ци из остаточных формаций, ${formatCountedReward(stones, "stones")} среди руин`;
         }
     },
     {
@@ -112,14 +111,14 @@ EVENTS.push(
     },
     {
         id: "rogue_cultivator_trade",
-        text: "Бродячий культиватор предложил обмен: его редкие минералы за ваши пилюли.",
+        text: "Странствующий культиватор высыпал на ладонь пригоршню духовных камней. «Три пилюли за всё. До перевала как раз хватит».",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 8 && g.pills >= 3,
         effect: (g) => {
             g.pills -= 3;
             const stones = 15 + Math.floor(Math.min(100, Math.max(0, g.luck)) * 2);
             g.stones += stones;
-            return `-3 пилюли, +${stones} камней. Справедливый обмен.`;
+            return `-3 пилюли, ${formatCountedReward(stones, "stones")}. Справедливый обмен.`;
         }
     },
     {
@@ -142,7 +141,7 @@ EVENTS.push(
             // Культ Бездны — демон узнаёт своего
             if (g.sect && g.sect.id === "abyss_cult") {
                 g.stones += 8;
-                if (g.sect.contribution) g.sect.contribution += 5;
+                g.sect.contribution = (g.sect.contribution || 0) + 5;
                 return `Демонический культиватор остановился. «Адепт Бездны...» Он склонил голову и предложил дань. +8 камней, +5 вклада`;
             }
             const power = 18 + g.realmIndex * 6;
@@ -151,7 +150,7 @@ EVENTS.push(
                 g.stones += reward;
                 g.strength += 1;
                 g.flags.wonCombat = true;
-                return `Вы очистили мир от скверны! +${reward} камней, +1 сила`;
+                return `Вы очистили мир от скверны! ${formatCountedReward(reward, "stones")}, +1 сила`;
             }
             const loss = Math.floor(g.qi * 0.2);
             g.qi = Math.max(0, g.qi - loss);
@@ -172,18 +171,18 @@ EVENTS.push(
     },
     {
         id: "pill_tribulation",
-        text: "Вы нашли пилюлю в заброшенной печи. Она фонит остаточной энергией Небесной Кары — рискнуть?",
+        text: "В золе заброшенной печи поблёскивают три пилюли. Между ними то и дело проскакивает синяя искра. Эхо Небесной Кары.",
         type: "danger",
         condition: (g) => g.realmIndex >= 5 && g.realmIndex <= 9,
         effect: (g) => {
             if (g.spirit >= 10 + g.realmIndex * 2) {
                 g.pills += 3;
                 g.strength += 1;
-                return "+3 пилюли, +1 сила. Риск окупился!";
+                return "Вы отвели молнию через ладонь в землю. На коже остался тонкий узор из синих ветвей. +3 пилюли, +1 сила";
             }
             const loss = Math.floor(g.qi * 0.15);
             g.qi = Math.max(0, g.qi - loss);
-            return `-${loss} ци. Пилюля оказалась слишком нестабильной!`;
+            return `Молния ударила в пальцы. Когда вы снова заглянули в печь, там осталась одна зола. −${loss} ци`;
         }
     },
 

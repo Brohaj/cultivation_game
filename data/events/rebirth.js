@@ -8,19 +8,33 @@ EVENTS.push(
     // --- 1+ перерождение ---
     {
         id: "rebirth_dejavu",
-        text: "Странное чувство дежавю. Вы точно были здесь раньше... Обрывок воспоминания подсказывает, где искать.",
+        text: "У развилки ноги сами сворачивают с тропы. На старом дереве над дуплом вы различаете четыре точки, вырезанные в ряд.",
         type: "reward",
         condition: (g) => g.prestige.totalRebirths >= 1 && !g.flags.rebirth_dejavu,
         effect: (g) => {
             g.flags.rebirth_dejavu = true;
             g.spirit += 1;
-            return "+1 дух (вспышка памяти прошлой жизни)";
+            const trace = g.prestige.previousLife?.trace;
+            const memories = {
+                true_name: "В дупле спит лисёнок. Вы уже приоткрыли рот, чтобы позвать его по имени, но решили дать ему поспать.",
+                gift: "В дупле лежит круглый камешек, бережно завёрнутый в рыжий мех. Словно кто-то вернул вам давний подарок.",
+                fight: "На коре тянутся четыре глубокие борозды от когтей. На этот раз вы оставляете оружие в покое.",
+                escaped: "Рыжий хвост мелькнул на двух тропах разом. Теперь вы замечаете, под какими лапами примялась трава.",
+                waited: "Дети пускают по ручью повозки из коры. Последнюю, тридцатую, с берега подталкивает носом лис.",
+                prisoner: "Трижды стучите по стволу. После паузы из дупла раздаются три удара. Там, где некогда лежал свиток, гнездится дятел.",
+                letter: "В дупле свёрнут листок. Кто-то учит детей вести ци по кругу. До чего же знаком у первой буквы этот кривой хвостик.",
+                merchant: "Ветками шевелит ветер. На одной завязан узел с двумя петлями. Потянув за короткий конец, вы вспоминаете лавку и мальчика в белом.",
+                lotus: "Из дупла тянется молодой побег. На просвет в каждом листе видны золотые жилки.",
+                golem: "В развилке ветвей застрял осколок нефрита. Тонкий корешок раздвинул камень надвое.",
+            };
+            const memory = memories[trace] || "Из дупла торчит обрывок выцветшей красной нити. Пальцы нащупывают его так же легко, как в то утро, когда вы пришли за хворостом.";
+            return `${memory} +1 дух`;
         }
     },
     // --- 2+ перерождения ---
     {
         id: "rebirth_body_memory",
-        text: "Ваше тело помнит то, что разум забыл. Руки сами принимают боевую стойку. Мышечная память пробуждается.",
+        text: "Вы поскользнулись на мокром камне и вдруг оказались в безупречной боевой стойке. В этой жизни вас ей никто не учил.",
         type: "reward",
         condition: (g) => g.prestige.totalRebirths >= 2 && !g.flags.rebirth_body_memory && g.realmIndex >= 2,
         effect: (g) => {
@@ -42,7 +56,7 @@ EVENTS.push(
         effect: (g) => {
             g.flags.rebirth_old_stash = true;
             const res = g.prestige.lastLifeResources;
-            if (!res) return "+0 (тайник пуст)";
+            if (!res) return "В тайнике остался только отпечаток сундука на земле.";
 
             const rebirths = g.prestige.totalRebirths;
             // 5% базово, +2% за каждое перерождение, макс 25%
@@ -54,15 +68,15 @@ EVENTS.push(
             if (res.pills > 1) available.push("pills");
             if (res.essence > 10) available.push("essence");
             if (res.dust > 5) available.push("dust");
-            if (available.length === 0) return "+0 (тайник пуст)";
+            if (available.length === 0) return "Крышка рассыпается в пальцах. Из припасов ничего не уцелело.";
 
             const pick = available[Math.floor(Math.random() * available.length)];
-            const names = { stones: "камней", pills: "пилюль", essence: "эссенции", dust: "пыли" };
             const props = { stones: "stones", pills: "pills", essence: "daoEssence", dust: "artifactDust" };
 
             const amount = Math.max(1, Math.floor((res[pick] || 0) * pct));
             g[props[pick]] += amount;
-            return `+${amount} ${names[pick]} (${Math.round(pct * 100)}% из тайника прошлой жизни)`;
+            const amountText = formatCountedReward(amount, pick);
+            return `${amountText} (${Math.round(pct * 100)}% из тайника прошлой жизни)`;
         }
     },
     // --- 3+ перерождения ---
@@ -78,11 +92,11 @@ EVENTS.push(
                 g.stones -= cost;
                 const essReward = Math.floor(cost * 1.5);
                 g.daoEssence += essReward;
-                return `-${cost} камней → +${essReward} эссенции (долг погашен, дух-кредитор отдал эссенцию)`;
+                return `Дух рвёт долговую расписку. Пепел на ладони густеет, обращаясь в эссенцию. ${formatCountedReward(-cost, "stones")}, +${essReward} эссенции`;
             } else {
                 const qiLoss = Math.floor(g.qi * 0.15);
                 g.qi -= qiLoss;
-                return `-${qiLoss} ци (кармический долг взыскан силой)`;
+                return qiLoss > 0 ? `Расписка истлела вместе с частью вашей ци. −${qiLoss} ци` : "Дух оглядел пустой кошель и с досадой скомкал расписку.";
             }
         }
     },
@@ -98,7 +112,7 @@ EVENTS.push(
             if (power >= needed) {
                 g.strength += 1;
                 g.luck += 1;
-                return `Победа! +1 сила, +1 удача (месть свершилась)`;
+                return "Вы отбили удар прежде, чем узнали приём. Соперник опустил меч. «Так вот у кого я этому научился». +1 сила, +1 удача";
             } else {
                 g.qi -= Math.floor(g.qi * 0.20);
                 return "Поражение... Он всё ещё сильнее. -20% ци";
@@ -117,7 +131,7 @@ EVENTS.push(
 
             // Свиток Дао
             const scrolls = g.addDaoScroll(1);
-            if (scrolls > 0) results.push("+1 Свиток Воли Дао");
+            if (scrolls > 0) results.push(formatCountedReward(scrolls, "scrolls") + " Воли Дао");
 
             // Шанс на технику (до epic включительно)
             const maxTiers = ["common", "uncommon", "rare", "epic"];
@@ -134,7 +148,7 @@ EVENTS.push(
     // --- 7+ перерождений: тайник побольше + техника ---
     {
         id: "rebirth_master",
-        text: "Старый отшельник заглянул вам в глаза и побледнел. «Семь жизней... Ты — Перерождённый Мастер. Прими этот свиток и знания, что принадлежали тебе в первой жизни.»",
+        text: "Отшельник следит за тем, как вы сворачиваете карту. «Опять загибаешь уголок. Сколько жизней прошло, а привычка осталась». Он достаёт из рукава потёртый футляр.",
         type: "reward",
         condition: (g) => g.prestige.totalRebirths >= 7 && !g.flags.rebirth_master && g.realmIndex >= 8,
         effect: (g) => {
@@ -143,7 +157,7 @@ EVENTS.push(
 
             // Свиток Дао
             const scrolls = g.addDaoScroll(2);
-            if (scrolls > 0) results.push(`+${scrolls} Свиток Воли Дао`);
+            if (scrolls > 0) results.push(formatCountedReward(scrolls, "scrolls") + " Воли Дао");
 
             // Техника (гарантированная, до epic)
             const maxTiers = ["common", "uncommon", "rare", "epic"];
@@ -160,7 +174,7 @@ EVENTS.push(
                 const pct = 0.15;
                 if (res.stones > 0) {
                     const amt = Math.floor(res.stones * pct);
-                    if (amt > 0) { g.stones += amt; results.push(`+${amt} камней`); }
+                    if (amt > 0) { g.stones += amt; results.push(formatCountedReward(amt, "stones")); }
                 }
                 if (res.essence > 0) {
                     const amt = Math.floor(res.essence * pct);
@@ -168,13 +182,13 @@ EVENTS.push(
                 }
             }
 
-            return results.join(", ") + " (дар Перерождённого Мастера)";
+            return results.length ? "«Теперь моя очередь тебя учить». " + results.join(", ") : "Футляр пуст. Старик смеётся. «Значит, я уже отдал тебе всё, что знал».";
         }
     },
     // --- 10+ перерождений: 2 техники + большой тайник ---
     {
         id: "rebirth_forgotten",
-        text: "Вы нашли древнюю пещеру. Внутри — ваши собственные записи тысячелетней давности. Два свитка техник и сундук ресурсов, спрятанные вами десять жизней назад.",
+        text: "На стене пещеры тесно от записей. Менялся почерк, менялись имена. В конце каждой строки кисть оставляла один и тот же крючок. Вы обмакнули кисть в тушь и дописали ещё одну строку.",
         type: "reward",
         condition: (g) => g.prestige.totalRebirths >= 10 && !g.flags.rebirth_forgotten && g.realmIndex >= 9,
         effect: (g) => {
@@ -193,7 +207,7 @@ EVENTS.push(
 
             // Свитки
             const scrolls = g.addDaoScroll(2);
-            if (scrolls > 0) results.push(`+${scrolls} Свиток Воли Дао`);
+            if (scrolls > 0) results.push(formatCountedReward(scrolls, "scrolls") + " Воли Дао");
 
             // Тайник 20% ресурсов
             const res = g.prestige.lastLifeResources;
@@ -203,13 +217,12 @@ EVENTS.push(
                     const amt = Math.floor((res[key] || 0) * pct);
                     if (amt > 0) {
                         g[prop] += amt;
-                        const names = { stones: "камней", pills: "пилюль", essence: "эссенции", dust: "пыли" };
-                        results.push(`+${amt} ${names[key]}`);
+                        results.push(formatCountedReward(amt, key));
                     }
                 }
             }
 
-            return results.join(", ") + " (наследие десяти жизней)";
+            return results.length ? "За каменной плитой нашлось наследство прежних жизней. " + results.join(", ") : "Вы оставили кисть следующему путнику. Вдруг ещё пригодится.";
         }
     }
 );

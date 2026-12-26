@@ -7,10 +7,17 @@ EVENTS.push(
     // --- Награды ---
     {
         id: "herbalist_gift",
-        text: "Старый травник на рынке узнал в вас культиватора и бесплатно отдал пучок духовных трав.",
+        text: "У лавки лекарственных трав на рынке вам протянули крошечный свёрток. Внутри пахло мятой.",
         type: "reward",
         condition: (g) => g.realmIndex <= 3,
-        effect: (g) => { g.pills += 1; return "+1 пилюля"; }
+        effect: (g) => {
+            g.pills += 1;
+            if (!g.flags.apothecary_knot && g.flags.mortal_funeral_year == null) {
+                g.flags.apothecary_knot = true;
+                return "«Потяни за короткий конец. Так и одной рукой развяжешь», — показал старый торговец. Платы он не взял. +1 пилюля";
+            }
+            return "Подарок от лавки. +1 пилюля";
+        }
     },
     {
         id: "caravan_guard",
@@ -27,11 +34,11 @@ EVENTS.push(
                 g.flags.caravan_ally = true;
                 g.flags.caravan_ally_year = g.years;
                 g.flags.caravan_ally_name = name;
-                return `Караван доставлен! Торговец ${name} пожал вам руку: «Я вас запомню.» +${amount} камней`;
+                return `Караван доставлен! Торговец ${name} пожал вам руку: «Я вас запомню.» ${formatCountedReward(amount, "stones")}`;
             }
             const amount = 2 + Math.floor(Math.random() * 3);
             g.stones += amount;
-            return `Бандиты растащили часть груза, но вы спасли остальное. +${amount} камней. Торговец ${name} вздохнул и заплатил.`;
+            return `Бандиты растащили часть груза, но вы спасли остальное. ${formatCountedReward(amount, "stones")}. Торговец ${name} вздохнул и заплатил.`;
         }
     },
     {
@@ -46,13 +53,13 @@ EVENTS.push(
                 g.pills += 3;
                 const stones = 5 + Math.floor(Math.random() * 6);
                 g.stones += stones;
-                return `${name} выложил на стол редкие пилюли и камни. «Половина цены для друга.» +3 пилюли, +${stones} камней`;
+                return `${name} отсчитал вам долю с прибыли и положил сверху три пилюли. «С того рейса всё и началось». +3 пилюли, ${formatCountedReward(stones, "stones")}`;
             }
             const stones = 15 + Math.floor(Math.random() * 11);
             const dust = 5 + Math.floor(Math.random() * 6);
             g.stones += stones;
             g.artifactDust += dust;
-            return `${name} развернул карту: «Тайник моего деда — координаты внутри.» +${stones} камней, +${dust} пыли`;
+            return `${name} развернул старую карту. К вечеру вы вдвоём откопали дедовский тайник и разделили находку. ${formatCountedReward(stones, "stones")}, +${dust} пыли`;
         }
     },
     {
@@ -63,7 +70,7 @@ EVENTS.push(
         effect: (g) => {
             const amount = 5 + Math.floor(Math.min(100, Math.max(0, g.luck)) * 2 * Math.random());
             g.stones += amount;
-            return `+${amount} духовных камней`;
+            return formatCountedReward(amount, "stones");
         }
     },
     {
@@ -97,10 +104,10 @@ EVENTS.push(
                     const needed = g.techXpNeeded(techId);
                     g.techXP[techId] = (g.techXP[techId] || 0) + needed * 0.10;
                 }
-                return `${elderName} усмехнулся: «Единственный, кто помог. Остальные прошли мимо.» Он коснулся вашего лба — знания хлынули потоком. +1 дух, +${essence} эссенции, +10% XP ко всем техникам`;
+                return `${elderName} усмехнулся. «Единственный, кто помог. Остальные прошли мимо». Он коснулся вашего лба, и вы снова ощутили на плечах тяжесть тех мешков. +1 дух, +${essence} эссенции${g.techniques.length ? ", +10% опыта каждой изученной технике" : ""}`;
             }
             g.spirit += 1;
-            return `${elderName} кивнул вам издалека и ушёл. Связь не раскрыта. Но +1 дух от осознания, кому вы помогали.`;
+            return `${elderName} кивнул вам издалека. Заметив ваш поклон, он на миг ссутулился, словно опять нёс мешки. +1 дух`;
         }
     },
     {
@@ -213,7 +220,7 @@ EVENTS.push(
         effect: (g) => {
             const amount = 15 + Math.floor(Math.min(100, Math.max(0, g.luck)) * 3);
             g.stones += amount;
-            return `+${amount} духовных камней`;
+            return formatCountedReward(amount, "stones");
         }
     },
     {
@@ -259,10 +266,10 @@ EVENTS.push(
                     g.flags.star_prophecy = true;
                     g.flags.star_prophecy_era = nextEra.id;
                     g.spirit += 1;
-                    return `+${stones} камней. В осколке вы увидели будущее: звёзды шепчут о грядущей эпохе — «${nextEra.name}». +1 дух`;
+                    return `${formatCountedReward(stones, "stones")}. В осколке вы увидели будущее: звёзды шепчут о грядущей эпохе — «${nextEra.name}». +1 дух`;
                 }
             }
-            return `+${stones} духовных камней из осколка небесного тела`;
+            return `${formatCountedReward(stones, "stones")} из осколка небесного тела`;
         }
     },
     {
@@ -282,7 +289,7 @@ EVENTS.push(
             g.stones += stones;
             const essence = 10 + g.realmIndex * 3;
             g.daoEssence += essence;
-            return `Пророчество сбылось! Вы были готовы. +2 удача, +1 дух, +${stones} камней, +${essence} эссенции`;
+            return `Пророчество сбылось! Вы были готовы. +2 удача, +1 дух, ${formatCountedReward(stones, "stones")}, +${essence} эссенции`;
         }
     },
     {
@@ -307,7 +314,7 @@ EVENTS.push(
             g.stones += stones;
             g.spirit += 1;
             const name = _rname();
-            return `Записка: «Я, ${name}, не дошёл. Дойди ты.» +${stones} камней, +1 дух`;
+            return `Записка: «Я, ${name}, не дошёл. Дойди ты.» ${formatCountedReward(stones, "stones")}, +1 дух`;
         }
     },
     {
@@ -375,7 +382,7 @@ EVENTS.push(
                 const stones = 8 + Math.floor(Math.random() * 8);
                 g.stones += stones;
                 g.flags.wonCombat = true;
-                return `Вы вышли на арену — и победили! Толпа скандирует! +2 сила, +1 удача, +${stones} камней (призовой фонд)`;
+                return `Вы вышли на арену — и победили! Толпа скандирует! +2 сила, +1 удача, ${formatCountedReward(stones, "stones")} (призовой фонд)`;
             }
             if (_eventCheck(g.getCombatPower(), threshold * 0.6)) {
                 g.strength += 1;
@@ -411,7 +418,7 @@ EVENTS.push(
     },
     {
         id: "torn_scroll_2",
-        text: "В лавке старьёвщика вы заметили обрывок свитка с знакомыми иероглифами. Сердце ёкнуло — это вторая часть!",
+        text: "В лавке старьёвщика вы заметили обрывок свитка со знакомыми иероглифами. Рваный край точно совпал с тем, что вы нашли на дне колодца.",
         type: "event",
         condition: (g) => g.flags.scroll_fragment_1 && !g.flags.scroll_fragment_2 && g.years - (g.flags.scroll_fragment_1_year || 0) >= 50,
         effect: (g) => {
@@ -451,14 +458,42 @@ EVENTS.push(
             return "+1 удача. Красиво, но смысл ускользнул.";
         }
     },
+    // У лавки всегда одно место среди доступных сцен. После похорон жизнь на рынке продолжается.
     {
         id: "mortal_funeral",
-        text: "Похоронная процессия. Белые одежды, плач. Вы узнали лицо в гробу — торговец, у которого вы покупали первые пилюли. Он выглядел старым. Вы не изменились.",
+        text: "На рынке провожали в последний путь старого торговца пилюлями. У закрытой лавки мальчик в белом перевязывал свёртки для тех, кто пришёл проститься. Две петли, один конец короче другого.",
         type: "event",
-        condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 7,
+        condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 7 && g.flags.mortal_funeral_year == null,
+        effect: (g) => {
+            g.flags.mortal_funeral_year = g.years;
+            g.spirit += 1;
+            return g.flags.apothecary_knot
+                ? "«Потяни за короткий конец», — сказали вы вместе с мальчиком. На миг вам послышался голос старика. +1 дух"
+                : "«Дедушка так вязал. Чтобы и раненый мог развязать одной рукой». Вы присели рядом и помогли мальчику закончить. +1 дух";
+        }
+    },
+    {
+        id: "apothecary_return",
+        text: "С рыночной площади доносится стук аптекарского пестика. Вы сворачиваете к знакомой лавке пилюль.",
+        type: "event",
+        condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 7 && g.flags.mortal_funeral_year != null,
         effect: (g) => {
             g.spirit += 1;
-            return "+1 дух. Смертные живут так быстро. Или это вы живёте так медленно?";
+            if (!g.flags.apothecary_returned && g.years - g.flags.mortal_funeral_year >= 10) {
+                g.flags.apothecary_returned = true;
+                return g.years - g.flags.mortal_funeral_year <= 50
+                    ? "Две петли, один конец короче другого. «Дедушка велел учить этому каждого, кто войдёт в лавку». Внук поднял глаза и улыбнулся. «А вы уже умеете». +1 дух"
+                    : "«Так у нас в семье вяжут, сколько себя помню». Лица за прилавком вы не узнали. Зато руки сами повторили знакомый узел. +1 дух";
+            }
+            const scenes = [
+                "У дверей сушат травы. Вы успели занести последнюю связку под навес как раз перед дождём. +1 дух",
+                "На прилавке дремлет кот. За всё утро ни один покупатель не решился вытащить из-под него книгу долгов. +1 дух",
+                "Подмастерье учится держать весы. Вы дышите с ним в такт, пока дрожь в его руках не утихает. +1 дух",
+                "Сегодня за пилюлями пришли до рассвета. Кто-то принёс скамью, кто-то поставил чайник. Вы ушли, когда очередь разошлась. +1 дух",
+            ];
+            const visit = g.flags.apothecary_visits || 0;
+            g.flags.apothecary_visits = (visit + 1) % scenes.length;
+            return scenes[visit];
         }
     },
     {
@@ -473,7 +508,7 @@ EVENTS.push(
                 g.strength += 1;
                 const stones = 3 + Math.floor(Math.random() * 3);
                 g.stones += stones;
-                return `Вы замерли. Стойка была безупречна — интуитивная, необъяснимая. Дети разбежались, но образ остался. Ваше тело вспомнило то, что знало всегда. +1 сила, +1 удача, +${stones} камней`;
+                return `Вы замерли. Стойка была безупречна — интуитивная, необъяснимая. Дети разбежались, но образ остался. Ваше тело вспомнило то, что знало всегда. +1 сила, +1 удача, ${formatCountedReward(stones, "stones")}`;
             }
             // XP бонус к случайной технике
             if (g.techniques.length > 0) {
@@ -481,7 +516,7 @@ EVENTS.push(
                 const needed = g.techXpNeeded(tid);
                 g.techXP[tid] = (g.techXP[tid] || 0) + needed * 0.05;
                 const tech = TECHNIQUES.find(t => t.id === tid);
-                return `Глядя на ребёнка, выполняющего движение без единой мысли, вы осознали нечто о собственной практике. Пустой разум — начало мастерства. +1 удача, +5% XP к ${tech ? tech.name : "технике"}`;
+                return `Вы повторили движение, на этот раз не думая, куда поставить ногу. Получилось сразу. +1 удача, +5% опыта технике${tech ? ` «${tech.name}»` : ""}`;
             }
             return "+1 удача. Невинность — тоже форма Дао.";
         }
@@ -533,20 +568,25 @@ EVENTS.push(
         text: "Купеческий караван из восточных провинций остановился у чайного дома. Торговцы наперебой делятся новостями и предлагают товар.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 6,
+        weight: (g) => _zhouWeiWithMerchants(g) ? 3 : 1,
         effect: (g) => {
+            // Если ранняя встреча уже прошла или герой вырос из неё, алхимик приезжает с купцами.
+            if (_zhouWeiWithMerchants(g)) {
+                addLog(_zhouWeiGreeting(g), "event");
+            }
             // Если есть мировое событие — новости о нём
             if (g.worldEvent) {
                 const stones = 3 + Math.floor(Math.random() * 5);
                 g.stones += stones;
                 g.luck += 1;
-                return `Караван принёс вести о «${g.worldEvent.name}». Слухи ценны! +${stones} камней, +1 удача`;
+                return `Последняя весть с востока — «${g.worldEvent.name}». Соседи заплатили за пересказ. ${formatCountedReward(stones, "stones")}, +1 удача`;
             }
             // Иначе — торговый обмен
             if (g.pills >= 3 && g.stones < 50) {
                 g.pills -= 2;
                 const stones = 12 + Math.floor(Math.random() * 8);
                 g.stones += stones;
-                return `Торговец предложил хороший курс: -2 пилюли → +${stones} камней. «На востоке камни дороже!»`;
+                return `Торговец предложил хороший курс: -2 пилюли → ${formatCountedReward(stones, "stones")}. «На востоке камни дороже!»`;
             }
             if (g.stones >= 20) {
                 g.stones -= 15;
@@ -589,7 +629,7 @@ EVENTS.push(
                 const reward = 2 + g.realmIndex * 2;
                 g.stones += reward;
                 g.flags.wonCombat = true;
-                return `Вы отбились! +${reward} камней`;
+                return `Вы отбились! ${formatCountedReward(reward, "stones")}`;
             } else {
                 const loss = Math.floor(g.qi * 0.2);
                 g.qi = Math.max(0, g.qi - loss);
@@ -600,7 +640,7 @@ EVENTS.push(
     },
     {
         id: "bandit_attack",
-        text: "Бандиты-культиваторы потребовали духовные камни!",
+        text: "Бандиты-культиваторы перегородили тропу. Главарь постучал по вашему кошелю ножом с обломанным кончиком. «За проход».",
         type: "danger",
         condition: (g) => g.realmIndex <= 5 && !g.flags.paid_bandits,
         effect: (g) => {
@@ -610,45 +650,50 @@ EVENTS.push(
                 const reward = 4 + g.realmIndex;
                 g.stones += reward;
                 g.flags.wonCombat = true;
-                return `Вы дали отпор! +${reward} камней, +1 сила`;
+                return `Вы дали отпор! ${formatCountedReward(reward, "stones")}, +1 сила`;
             } else if (g.stones > 3) {
                 const lost = Math.min(g.stones, 3 + Math.floor(Math.random() * 5));
                 g.stones -= lost;
                 g.flags.paid_bandits = true;
+                g.flags.bandit_toll = lost;
                 g.flags.paid_bandits_year = g.years;
-                return `Пришлось откупиться. -${lost} камней. Главарь ухмыльнулся: «Мы ещё вернёмся.»`;
+                return `Главарь пересчитал камни. «До следующей встречи». ${formatCountedReward(-lost, "stones")}`;
             } else {
                 const loss = Math.floor(g.qi * 0.15);
                 g.qi = Math.max(0, g.qi - loss);
                 g.flags.paid_bandits = true;
+                g.flags.bandit_toll = 0;
                 g.flags.paid_bandits_year = g.years;
-                return `Вас побили. -${loss} ци. «Мы ещё вернёмся,» — бросил главарь.`;
+                return `Вас избили и бросили у дороги. «В следующий раз захвати камни», — посоветовал главарь.${loss ? ` −${loss} ци` : ""}`;
             }
         }
     },
     {
         id: "bandit_revenge",
-        text: "Знакомые рожи! Те самые бандиты вернулись: «Помнишь нас? Плати снова, или будет хуже!» Их главарь ощерился, поигрывая ножом.",
+        text: "На тропе блеснул нож с обломанным кончиком. «Помнишь нас?» За плечом главаря мелькнули знакомые лица.",
         type: "danger",
         condition: (g) => g.flags.paid_bandits && !g.flags.bandit_revenge_done && g.years - (g.flags.paid_bandits_year || 0) >= 30,
         effect: (g) => {
             g.flags.bandit_revenge_done = true;
+            // Старые сохранения отмечали встречу, но не способ, которым она закончилась.
+            const demand = g.flags.bandit_toll > 0 ? "«За проход теперь берём вдвое больше»."
+                : g.flags.bandit_toll === 0 ? "«Ну что, на этот раз камни захватил?»" : "«Плати за проход».";
             const power = 5 + g.realmIndex * 3;
             if (_eventCheck(g.getCombatPower(), power)) {
                 const reward = 10 + g.realmIndex * 3;
                 g.stones += reward;
                 g.luck += 1;
                 g.flags.wonCombat = true;
-                return `«Помню. Очень хорошо помню.» Один удар — и банда разбежалась. +${reward} камней (с процентами), +1 удача. Судьба любит терпеливых.`;
+                return `${demand} Вы сломали нож двумя пальцами. Бандиты бросили кошель и разбежались. ${formatCountedReward(reward, "stones")}, +1 удача`;
             }
             const lost = Math.min(g.stones, 5 + Math.floor(Math.random() * 8));
-            if (g.stones >= lost) {
+            if (lost > 0) {
                 g.stones -= lost;
-                return `Они всё ещё сильнее. -${lost} камней. Но теперь — в последний раз.`;
+                return `${demand} Главарь выбил у вас из руки кошель. Вы успели подхватить только оборванный шнурок. ${formatCountedReward(-lost, "stones")}`;
             }
             const loss = Math.floor(g.qi * 0.15);
             g.qi = Math.max(0, g.qi - loss);
-            return `Они избили вас снова. -${loss} ци. Но теперь — в последний раз.`;
+            return `${demand} Кошель оказался пуст. Удар рукоятью сбил вам дыхание, но вы успели скатиться с тропы в заросли.${loss ? ` −${loss} ци` : ""}`;
         }
     },
     {
@@ -696,7 +741,7 @@ EVENTS.push(
                 const stones = 5 + g.realmIndex * 2;
                 g.stones += stones;
                 g.spirit += 1;
-                return `Вы стабилизировали ци и собрали осколки. +${stones} камней, +1 дух (уроки чужого боя)`;
+                return `Вы стабилизировали ци и собрали осколки. ${formatCountedReward(stones, "stones")}, +1 дух (уроки чужого боя)`;
             }
             const loss = Math.floor(g.qi * 0.12);
             g.qi = Math.max(0, g.qi - loss);
@@ -770,15 +815,37 @@ EVENTS.push(
     // --- Алхимик Чжоу Вэй (сеет NPC для приключения lost_caravan) ---
     {
         id: "zhou_wei_caravan",
-        text: "По дороге прошёл караван из трёх повозок, гружённых пузатыми глиняными кувшинами. Впереди шагал худой мужчина в прожжённом халате — алхимик Чжоу Вэй, известный тем, что снабжает травами три секты сразу. Он кивнул вам и прошёл мимо.",
+        text: "На повороте застучали друг о друга глиняные кувшины. На бортах трёх повозок выжжено клеймо алхимика Чжоу Вэя.",
         type: "event",
-        weight: 0.5,
-        condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 3 && !g.flags.zhou_wei_seen
-            && (g.years - (g.flags.zhou_wei_cd || 0)) >= 100,
+        condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 3 && !g.flags.zhou_wei_seen,
+        weight: (g) => _zhouWeiReturning(g) ? 3 : 1,
         effect: (g) => {
             g.flags.zhou_wei_seen = true;
-            g.flags.zhou_wei_cd = g.years;
-            return "Запах целебных трав повис в воздухе ещё долго после того, как караван скрылся за холмом.";
+            if (g.activeAdventures.some(a => a.id === "lost_caravan") || g.adventureRumors.some(r => r.id === "lost_caravan")) {
+                return "На козлах сидят ученики алхимика. «Везём последние запасы со склада. О самом мастере с Пути Белого Змея так и нет вестей».";
+            }
+            if (_zhouWeiReturning(g)) return _zhouWeiGreeting(g);
+            return "Впереди шагает худой человек в прожжённом у локтя халате. «Сам мастер, — шепнул возница. — Опять на три секты везёт». За повозками тянется запах целебных трав.";
         }
     },
 );
+
+function _zhouWeiReturning(g) {
+    return !g.flags.zhou_wei_returned && g.completedAdventures.includes("lost_caravan");
+}
+
+function _zhouWeiWithMerchants(g) {
+    return (g.flags.zhou_wei_seen || g.realmIndex > 3) && _zhouWeiReturning(g);
+}
+
+function _zhouWeiGreeting(g) {
+    g.flags.zhou_wei_returned = true;
+    switch (g.flags.fox_caravan_outcome) {
+        case "true_name": return "Узнав вас, Чжоу Вэй наклонился к самому уху. «До сих пор гадаю, что вы тогда шепнули лису. Впрочем, не говорите. Вдруг он и сейчас подслушивает?»";
+        case "gift": return "Чжоу Вэй помахал вам с дороги и потряс тугим кошельком. «На этот раз сам за проезд заплачу. Если лис цену не поднял».";
+        case "fight": return "Чжоу Вэй узнал вас и подозвал молодого возницу. «Вот кто одним ударом развеял морок. А ты говоришь, я всё выдумал!»";
+        case "escaped": return "Чжоу Вэй узнал вас и махнул рукой возницам. «Видите? Никто после той истории не бросил ремесла. А тех пилюль я уже вдвое больше сварил».";
+        case "waited": return "Узнав вас, Чжоу Вэй показал на потемневшую плетёнку у себя под локтем. «Последняя корзина из-за водопада. Всё рука не поднимается выбросить».";
+        default: return "Чжоу Вэй узнал вас и остановил повозки. «С тех пор как вы отыскали наш караван, я вожу груз малыми партиями. Чаю?»";
+    }
+}

@@ -184,10 +184,19 @@ test('Карточки походов показывают пороги испы
 
     ctx.run(`game.ascendedLocations.spirit_forest=1;
         game.expeditionCompletions.spirit_forest=game.getLocationAscensionRequirement('spirit_forest',2);
+        game.syncEarnedDepths();
         renderExpeditions();`);
     const higherForest = ctx.run(`cards.filter(card=>card.dataset?.location==='spirit_forest').at(-1).innerHTML`);
     assert.ok(higherForest.includes(`${secondRequirement}/${secondRequirement} успешных походов`));
     assert.match(higherForest, /Высшее испытание доступно/);
+});
+
+test('Без испытания царство секты не списывает ресурсы за вознесение', () => {
+    const ctx = createContext();
+    ctx.run(`game.expeditionCompletions.sect_secret_realm=50;
+        game.stones=game.daoEssence=game.artifactDust=99999;`);
+    assert.equal(ctx.run("game.ascendLocation('sect_secret_realm')"),false);
+    assert.equal(ctx.run('game.stones'),99999);
 });
 
 test('Воин и Алое Пламя сокращают число успешных походов до глубины царства', () => {

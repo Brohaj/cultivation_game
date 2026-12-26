@@ -6,27 +6,34 @@ EVENTS.push(
     // --- Секта (общие) ---
     {
         id: "sect_recruitment",
-        text: "Странствующий старейшина заметил вашу одарённость и вручил рекомендательную печать секты.",
+        text: "В дороге вы разделили трапезу со странствующим старейшиной. На прощание он оттиснул на клочке бумаги свою печать.",
         type: "reward",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 3 && !g.flags.sectRecommendation,
         effect: (g) => {
             g.flags.sectRecommendation = true;
             g.spirit += 1; g.stones += 20;
-            return "Вы получили рекомендацию для вступления в секту! +1 дух, +20 камней";
+            const note = g.getCurrentEra().id === "desolation"
+                ? "«Нашего зала больше нет. Если встретишь кого-нибудь с такой же печатью, передай, что мы по-прежнему учим»."
+                : g.sect ? "«Передай привет вашим старейшинам. Они узнают этот знак»."
+                    : "«Покажи её у ворот школы. Скажи, что мы вместе ели из одной миски».";
+            return `${note} +1 дух, +20 камней.`;
         }
     },
 
     // == Секта Нефритовой Чистоты (jade_purity) ==
     {
         id: "jade_herb_garden",
-        text: "Старшие ученики допустили вас в Нефритовый Сад секты. Среди изумрудных растений витает густая духовная энергия.",
+        text: "На тропе к Нефритовому Саду вы уловили знакомый запах целебных трав.",
         type: "reward",
         condition: (g) => g.sect && g.sect.id === "jade_purity" && g.realmIndex >= 2,
         effect: (g) => {
             const bonus = eventQiBonus(g,0.1);
             g.qi += bonus;
             g.pills += 2;
-            return `+${bonus} ци от нефритовой энергии сада, +2 пилюли из редких трав`;
+            const garden = g.getCurrentEra().id === "desolation"
+                ? "Под обгоревшей оградой показались зелёные побеги. У родника дежурят двое учеников."
+                : "Старшие ученики раздвинули ветви и проводили вас к грядкам редких трав.";
+            return `${garden} +${bonus} ци, +2 пилюли.`;
         }
     },
     {
@@ -56,30 +63,35 @@ EVENTS.push(
     // == Орден Алого Пламени (crimson_flame) ==
     {
         id: "crimson_arena",
-        text: "В Ордене начался ежегодный Турнир Пламени! Горячая кровь кипит, трибуны ревут!",
+        text: "Три удара молота. Орден открывает Турнир Пламени!",
         type: "danger",
         condition: (g) => g.sect && g.sect.id === "crimson_flame" && g.realmIndex >= 3,
         effect: (g) => {
             const power = 10 + g.realmIndex * 5;
+            const arena = g.getCurrentEra().id === "desolation"
+                ? "Круг очертили в золе на месте сгоревшего зала. Зрителей хватило ровно на один ряд."
+                : "Трибуны ревут. По каменным плитам пляшут искры.";
             if (g.getCombatPower() >= power) {
                 const reward = 10 + g.realmIndex * 5;
                 g.stones += reward;
                 g.strength += 1;
                 g.flags.wonCombat = true;
-                return `Победа в турнире! +${reward} камней, +1 сила. Орден гордится вами!`;
+                return `${arena} Победа в турнире! ${formatCountedReward(reward, "stones")}, +1 сила.`;
             }
             g.strength += 1;
-            return "+1 сила. Поражение, но каждый бой — урок.";
+            return `${arena} Вы за чертой. Соперник подаёт вам руку. +1 сила.`;
         }
     },
     {
         id: "crimson_forge_access",
-        text: "Кузнец Ордена разрешил вам использовать Пламенную Печь для закалки тела. Жар невыносимый!",
+        text: "Кузнец Ордена машет вам рукой. «Сегодня закаляем кости. Подходи ближе!»",
         type: "reward",
         condition: (g) => g.sect && g.sect.id === "crimson_flame" && g.realmIndex >= 4,
         effect: (g) => {
             g.strength += 1;
-            return "+1 сила. Огонь Ордена укрепил каждую кость.";
+            return g.getCurrentEra().id === "desolation"
+                ? "Мехи сшили из старых плащей. Огонь под открытым небом всё такой же жаркий. +1 сила."
+                : "Пламенная Печь гудит. Каждая кость отзывается на гул. +1 сила.";
         }
     },
     {
@@ -94,7 +106,9 @@ EVENTS.push(
                 g.stones += stones;
                 g.pills += 1;
                 g.flags.wonCombat = true;
-                return `Удачная охота! +${stones} камней, +1 пилюля из ядра зверя`;
+                const hunt = g.getCurrentEra().id === "desolation"
+                    ? "Мяса хватит до весны. Шкурой накрыли прохудившийся шатёр Ордена." : "Удачная охота!";
+                return `${hunt} ${formatCountedReward(stones, "stones")}, +1 пилюля из ядра зверя.`;
             }
             const loss = Math.floor(g.qi * 0.1);
             g.qi = Math.max(0, g.qi - loss);
@@ -193,7 +207,7 @@ EVENTS.push(
     },
     {
         id: "hermit_secret_cave",
-        text: "Вам доверили координаты тайной пещеры для уединённой медитации. Внутри — идеальная тишина и концентрация ци.",
+        text: "Отшельник указал на раздвоенную сосну. За ней нашлась тропа в пещеру. Даже шум водопада там стихает.",
         type: "reward",
         condition: (g) => g.sect && g.sect.id === "hidden_hermit" && g.realmIndex >= 8,
         effect: (g) => {
@@ -285,10 +299,10 @@ EVENTS.push(
             && (!g.flags.patrol_cd || g.years - g.flags.patrol_cd >= 60),
         effect: (g) => {
             g.flags.patrol_cd = g.years;
-            const sectLoc = { jade_purity: "Лес Духовных Трав", crimson_flame: "Пещера Древнего Зверя",
-                              moon_lake: "Руины Забытой Секты", abyss_cult: "Бездна Демонов",
-                              hidden_hermit: "Вершина Ветров" };
-            const loc = sectLoc[g.sect.id] || "священные земли";
+            const sectLoc = { jade_purity: "Леса Духовных Трав", crimson_flame: "Пещеры Древнего Зверя",
+                              moon_lake: "Руин Забытой Секты", abyss_cult: "Бездны Демонов",
+                              hidden_hermit: "Вершины Ветров" };
+            const loc = sectLoc[g.sect.id] || "священных земель";
             g.stones += 5;
             const bonus = eventQiBonus(g, 0.05);
             g.qi += bonus;

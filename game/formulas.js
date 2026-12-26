@@ -24,7 +24,50 @@ function eventQiBonus(game, pct) {
     return Math.min(raw, Math.max(cap, raw * 0.1)); // минимум 10% от raw чтобы не обнулить
 }
 
+// В игровом году пять секунд. Подготовку считаем по времени именно в медитации.
+const JADE_PREPARATION = { yearsPerPoint: 5, maxPoints: 10 };
+
 Object.assign(game, {
+    // В течение жизни учитывается только рекорд, зафиксированный при её начале.
+    getDaoMemoryLimit(sectId = this.sect?.id) {
+        const record = this.daoMemoryRecords?.[sectId] || 0;
+        return Math.min(8, Math.floor(record / 2));
+    },
+
+    // Та же формула используется в подсказке и при тренировке. Остальные
+    // источники опыта по-прежнему используют общий getDaoSpeedMultiplier().
+    getDaoTrainingPerYear(includeMemory = true) {
+        if (!this.sect || this.realmIndex < 3) return 0;
+        const training = 1 + this.getTechBonus("techXpSpeed") + this.getArtifactBonus("techXpSpeed") * 0.01
+            + this.getFormationBonus("techXpSpeed");
+        const base = 3 * training * this.getDaoSpeedMultiplier();
+        return includeMemory && this.daoLevel < this.getDaoMemoryLimit() ? base * 1.5 : base;
+    },
+
+    getDaoTrainingGain(years) {
+        const base = this.getDaoTrainingPerYear(false) * years;
+        const limit = this.getDaoMemoryLimit();
+        if (this.daoLevel >= limit) return base;
+        let remaining = this.daoNeeded() - this.daoProgress;
+        if (remaining >= base * 1.5) return base * 1.5;
+        // Если граница пришлась на середину тика, остальное время идёт без ускорения.
+        for (let level = this.daoLevel + 1; level < limit && remaining < base * 1.5; level++) {
+            remaining += this.daoNeeded(level);
+        }
+        return base + Math.min(base * .5, Math.max(0, remaining) / 3);
+    },
+
+    getJadePreparation() {
+        const available = this.sect?.id === "jade_purity" && this.realmIndex >= 3 && this.realmIndex < REALMS.length - 1;
+        const ticksPerYear = 5 * TICK_RATE;
+        const ticksPerPoint = JADE_PREPARATION.yearsPerPoint * ticksPerYear;
+        const maxTicks = ticksPerPoint * JADE_PREPARATION.maxPoints;
+        const ticks = available ? Math.min(maxTicks, this.jadeMeditationTicks || 0) : 0;
+        const points = Math.floor(ticks / ticksPerPoint);
+        const yearsLeft = ticks >= maxTicks ? 0 : Math.ceil((ticksPerPoint - ticks % ticksPerPoint) / ticksPerYear);
+        return { available, points, ticks, ticksPerPoint, maxTicks, yearsLeft };
+    },
+
     // Полный множитель скорости Дао (техники + достижения)
     getDaoSpeedMultiplier() {
         const techBonus = this.getTechBonus("daoSpeed");
@@ -43,6 +86,11 @@ Object.assign(game, {
     qiNeeded() {
         const realm = REALMS[this.realmIndex];
         return Math.floor(realm.baseQi * (1 + (this.subLevel - 1) * 0.6));
+    },
+
+    // Начиная с Золотого Ядра каждый подуровень требует ещё один уровень Дао.
+    getRequiredDaoLevel() {
+        return this.realmIndex < 3 ? 0 : (this.realmIndex - 3) * SUB_LEVELS + this.subLevel;
     },
 
     // Единый множитель ци (корень * эпоха * мировое событие * карма)
@@ -144,7 +192,14 @@ Object.assign(game, {
 
     qiPerSec() {
         if (this.currentActivity !== "meditation") return 0;
-        return this.getMeditationQiPerSec();
+        return this.getMeditationQiPerSec() * this.getAdventureMeditationMultiplier();
+    },
+
+    // Записи Юнь усиливают только практику, без повторного умножения наград и пилюль.
+    getAdventureMeditationMultiplier() {
+        return this.activeAdventures.some(a => a.id === "crane_peak" && a.flags?.studied
+            && !a.awaitingChoice && a._finalStep && a.stepStartYear <= this.years
+            && this.years < a.stepStartYear + a.stepDuration) ? 2 : 1;
     },
 
     getMeditationQiPerSec() {
@@ -207,7 +262,7 @@ Object.assign(game, {
         const freeLevel = techPerks.freeUpgradeLevel || 0;
         const talent = (this.prestige.karmaUpgrades.talent || 0) + freeLevel;
         if (talent > 0) speed *= (1 + talent * 0.10);
-        return speed;
+        return speed * this.getTechniqueMemoryMultiplier(techId);
     },
 
     // Свиток Озарения: % от XP нужного для уровня
@@ -239,13 +294,12 @@ Object.assign(game, {
 
     // Максимальный возраст персонажа (не мировой год!)
     // Подуровень определяет долю возраста: sub1=25%, sub2=50%, sub3=75%, sub4=100%
-    maxAge() {
+    maxAge(lifespanBonus = this.getTechBonus("lifespan") + this.getArtifactBonus("lifespan") * 0.01) {
         const cur = REALMS[this.realmIndex].maxAge;
         if (cur === Infinity) return Infinity;
         const prev = this.realmIndex > 0 ? REALMS[this.realmIndex - 1].maxAge : cur;
         const subFraction = this.subLevel / SUB_LEVELS; // 1/4, 2/4, 3/4, 4/4
         const base = prev + (cur - prev) * subFraction;
-        const lifespanBonus = this.getTechBonus("lifespan") + this.getArtifactBonus("lifespan") * 0.01;
         return Math.floor(base * (1 + lifespanBonus));
     },
 
@@ -260,7 +314,7 @@ Object.assign(game, {
         if (perks.combatMult) {
             power *= perks.combatMult;
         }
-        return Math.floor(power);
+        return Math.floor(power) + (this.bodyLegacy?.combatPower || 0);
     },
 
     getCombatPowerBreakdown() {
@@ -281,6 +335,7 @@ Object.assign(game, {
         const formCp = this.getFormationBonus("combatPower");
         if (formCp > 0) parts.push(`Формация: +${(formCp * 100).toFixed(0)}%`);
         if (combatMult > 0) parts.push(`Тело: ×${combatMult.toFixed(1)}`);
+        if (this.bodyLegacy?.combatPower) parts.push(`Наследие Сосуда: +${this.bodyLegacy.combatPower}`);
         return parts;
     },
 
@@ -298,7 +353,7 @@ Object.assign(game, {
 
     // === ПРОРЫВ ===
 
-    getBreakthroughChance(includePill = true) {
+    getBreakthroughChance(includeTemporary = true) {
         if (this.realmIndex < 3) return 1.0;
 
         // Штраф: -2.5% за подуровень внутри реалма, -10% за полный смертный реалм (3-9), -15% за бессмертный (10+)
@@ -329,36 +384,43 @@ Object.assign(game, {
         const dreamBonus = this.flags.prophetic_dream ? 0.05 : 0;
 
         // Бонус от духовной пилюли (расходуется при попытке)
-        const pillBonus = includePill ? (this.flags._pillBreakthroughBonus || 0) : 0;
+        const pillBonus = includeTemporary ? (this.flags._pillBreakthroughBonus || 0) : 0;
+        const jadeBonus = includeTemporary && this.jadeMeditationTicks ? this.getJadePreparation().points * 0.01 : 0;
 
         const chance = baseChance + luckBonus
             + techBonus + artifactBonus + sectBonus + techLuckBonus + formationBonus + bodyBonus + dreamBonus + pillBonus;
 
-        return Math.max(0.01, Math.min(chance, this.getEraBreakthroughCap()));
+        // У Нефрита каждые пять лет дают целый процентный пункт даже при
+        // исходном шансе 1%. Общий предел эпохи по-прежнему действует.
+        return Math.min(this.getEraBreakthroughCap(), Math.max(0.01, chance) + jadeBonus);
     },
 
     // === ВНУТРЕННИЙ ДЕМОН ===
 
-    // Шанс встречи с внутренним демоном при провале: бонус пилюли уже израсходован.
-    getDemonChance() {
-        const btChance = this.getBreakthroughChance(false);
-        // Давление Дао повышает порог (65% → 70/75/80%).
-        const daoLevel = this.daoLevel || 0;
-        let threshold = 0.65;
-        if (daoLevel >= 25) threshold = 0.80;
-        else if (daoLevel >= 17) threshold = 0.75;
-        else if (daoLevel >= 9) threshold = 0.70;
-        if (btChance >= threshold) return 0;
-        return Math.min(0.80, (threshold - btChance) / threshold);
+    getDemonThreshold() {
+        if (this.daoLevel >= 25) return 0.80;
+        if (this.daoLevel >= 17) return 0.75;
+        if (this.daoLevel >= 9) return 0.70;
+        return 0.65;
     },
 
-    // Реальный шанс демона с учётом flat снижения (тело + формация)
-    getEffectiveDemonChance() {
-        let chance = this.getDemonChance();
+    // После неудачной попытки пилюля и подготовка Нефрита уже потрачены.
+    getDemonChance() {
+        const btChance = this.getBreakthroughChance(false);
+        const threshold = this.getDemonThreshold();
+        if (btChance >= threshold) return 0;
+        const legacyRisk = this.bodyLegacy?.combatPower ? 0.05 : 0;
+        return Math.min(0.80, (threshold - btChance) / threshold + legacyRisk);
+    },
+
+    getDemonProtection() {
         const bodyPerks = this.getActiveBodyPerks();
-        const flatReduction = (bodyPerks.demonReduction || 0) + this.getFormationBonus("demonReduction") + this.getArtifactBonus("demonReduction") * 0.01;
-        if (flatReduction > 0) chance = Math.max(0, chance - flatReduction);
-        return chance;
+        return (bodyPerks.demonReduction || 0) + this.getFormationBonus("demonReduction") + this.getArtifactBonus("demonReduction") * 0.01;
+    },
+
+    getEffectiveDemonChance(protection = this.getDemonProtection(), pact = this.flags.abyssDemonChoice === "accepted") {
+        const remaining = Math.max(0, this.getDemonChance() - protection);
+        return pact ? remaining / 2 : remaining;
     },
 
     // Сколько реалмов теряется при встрече с демоном

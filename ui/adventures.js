@@ -4,6 +4,17 @@
 
 let _v2AdventureHelpOpen = false;
 
+function showAdventureCard(id) {
+    switchTab("adventures");
+    // Удержанный клик откладывает рендер списка. Переходим к нужной карточке после него.
+    const reveal = () => {
+        const card = document.getElementById(`adventure-card-${id}`);
+        card?.scrollIntoView({block:"nearest"});
+        card?.focus({preventScroll:true});
+    };
+    if (!deferUIRender(reveal)) reveal();
+}
+
 // Показать мощь босса (только для приключений с showBossPower — игрок уже проиграл боссу в цепочке)
 function _getAdventureBossPower(adv) {
     if (!adv.showBossPower) return "";
@@ -39,7 +50,7 @@ function renderAdventures() {
     const hasLastReward = game.lastAdventureReward && !hasActive;
 
     if (!hasRumors && !hasActive && !hasLastReward) {
-        container.innerHTML += '<div class="adventure-empty">Пока нет доступных приключений. Слухи появляются со временем по мере роста персонажа. После завершения приключения новые слухи не появляются 50 лет.</div>';
+        container.innerHTML += '<div class="adventure-empty">Пока нет доступных приключений. После завершения истории случайные слухи возвращаются не раньше чем через 50 лет. Сюжетные встречи и испытания царств могут открыться раньше.</div>';
         return;
     }
 
@@ -48,10 +59,15 @@ function renderAdventures() {
         const lr = game.lastAdventureReward;
         const lastDiv = document.createElement("div");
         lastDiv.className = "adventure-last-reward";
-        lastDiv.innerHTML = `
-            <div class="adventure-last-header">Последнее приключение: ${lr.name} (год ${lr.year})</div>
-            <div class="adventure-last-items">${lr.rewards.join(", ")}</div>
-        `;
+        const appendLine = (className, text) => {
+            const line = document.createElement("div");
+            line.className = className;
+            line.textContent = text;
+            lastDiv.appendChild(line);
+        };
+        appendLine("adventure-last-header", `Последнее приключение: ${lr.name} (год ${lr.year})`);
+        if (lr.ending) appendLine("adventure-last-ending", lr.ending);
+        appendLine("adventure-last-items", lr.rewards.join(", "));
         container.appendChild(lastDiv);
     }
 
@@ -67,6 +83,8 @@ function renderAdventures() {
 
             const card = document.createElement("div");
             card.className = "adventure-card adventure-active";
+            card.id = `adventure-card-${adv.id}`;
+            card.tabIndex = -1;
 
             // История шагов
             let historyHtml = "";
@@ -97,7 +115,7 @@ function renderAdventures() {
                     if (cost) {
                         if (cost.stones) {
                             const has = game.stones >= cost.stones;
-                            reqParts.push(`<span class="${has ? 'adventure-req-met' : 'adventure-req-unmet'}">Цена: ${cost.stones} камней</span>`);
+                            reqParts.push(`<span class="${has ? 'adventure-req-met' : 'adventure-req-unmet'}">Цена: ${countedResource(cost.stones, "stones")}</span>`);
                             if (!has) canChoose = false;
                         }
                         if (cost.essence) {
@@ -107,7 +125,7 @@ function renderAdventures() {
                         }
                         if (cost.pills) {
                             const has = game.pills >= cost.pills;
-                            reqParts.push(`<span class="${has ? 'adventure-req-met' : 'adventure-req-unmet'}">Цена: ${cost.pills} пилюль</span>`);
+                            reqParts.push(`<span class="${has ? 'adventure-req-met' : 'adventure-req-unmet'}">Цена: ${countedResource(cost.pills, "pills")}</span>`);
                             if (!has) canChoose = false;
                         }
                         if (cost.dust) {
@@ -164,7 +182,7 @@ function renderAdventures() {
                     // Провал не блокирует, но показывает что check не пройден
                     const reqHtml = reqParts.length > 0 ? `<div class="adventure-choice-reqs">${reqParts.join(" | ")}</div>` : "";
                     const failureHint = failedCheck && choice.fail ? `<div class="adventure-check-fail">Условие не выполнено: этот выбор приведёт к неудаче.${cost ? " Цена всё равно будет списана." : ""}</div>` : "";
-                    const durationText = years => years > 0 ? `${years} ${_plural(years, "год", "года", "лет")}` : "сразу";
+                    const durationText = years => years > 0 ? countedResource(years, "years") : "сразу";
                     const successDuration = game.getAdventureChoiceDuration(adv,choice,choice.success);
                     const failDuration = choice.fail ? game.getAdventureChoiceDuration(adv,choice,choice.fail) : successDuration;
                     const duration = failedCheck ? failDuration : successDuration;
@@ -239,6 +257,8 @@ function renderAdventures() {
 
             const card = document.createElement("div");
             card.className = "adventure-card adventure-rumor";
+            card.id = `adventure-card-${adv.id}`;
+            card.tabIndex = -1;
             card.innerHTML = `
                 <div class="adventure-card-header">
                     <span class="adventure-name">${adv.name}</span>
@@ -247,7 +267,7 @@ function renderAdventures() {
                 <div class="adventure-desc">${adv.description}</div>
                 ${bossPower ? `<div class="adventure-reqs-summary">${bossPower}</div>` : ""}
                 ${adv.ascendCost ? `<div class="adventure-reqs-summary" style="color:#cc7a3a">\u2728 Стоимость: ${adv.ascendCost.stones ? adv.ascendCost.stones + " камней" : ""}${adv.ascendCost.essence ? ", " + adv.ascendCost.essence + " эссенции" : ""}${adv.ascendCost.dust ? ", " + adv.ascendCost.dust + " пыли" : ""}</div>` : ""}
-                ${game.realmIndex >= 3 && game.sect ? `<div class="adventure-reqs-summary">Завершение продвигает путь секты (Дао)</div>` : ""}
+                ${game.realmIndex >= 3 && game.sect ? `<div class="adventure-reqs-summary">${game.getDaoProgressRoom() > 0 ? "Завершение продвигает путь секты (Дао)" : "Дао уже на пределе этой ступени"}</div>` : ""}
                 <div class="adventure-actions">
                     ${canAccept
                         ? `<button class="btn btn-small btn-primary" onclick="acceptAdventureUI('${adv.id}')">Начать приключение</button>`

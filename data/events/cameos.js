@@ -2,6 +2,7 @@
 // EVENTS/CAMEOS.JS — Пасхалки из сянься-новелл + артефактные события
 // ============================================================
 
+// Сначала проходит общая проверка редкой встречи. Среди доступных вариантов шансы равны.
 MANHUA_ENCOUNTERS.push(
     // --- Secretly Cultivate for a Thousand Years ---
     {
@@ -9,7 +10,6 @@ MANHUA_ENCOUNTERS.push(
         text: "Вдалеке вы заметили человека, медитирующего у обрыва. Его аура... невозможно мощная. Давление пригнуло вас к земле. Он даже не повернул головы.",
         type: "event",
         condition: (g) => g.realmIndex >= 2 && !g.flags.met_dark_lord,
-        weight: 0.02,
         effect: (g) => {
             g.flags.met_dark_lord = true;
             const bonus = eventQiBonus(g,0.25);
@@ -22,7 +22,6 @@ MANHUA_ENCOUNTERS.push(
         text: "В таверне шепчутся о Тёмном Запретном Владыке — существе, которого боятся даже Бессмертные. Говорят, он никогда не покидает свою гору...",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && !g.flags.heard_dark_lord,
-        weight: 0.04,
         effect: (g) => {
             g.flags.heard_dark_lord = true;
             g.luck += 1;
@@ -33,10 +32,9 @@ MANHUA_ENCOUNTERS.push(
     // --- I Shall Seal the Heavens (Мэн Хао) ---
     {
         id: "pill_merchant",
-        text: "На рынке к вам подбежал юноша с безумным блеском в глазах. «Купите медицинские пилюли! Отличного качества! Почти не просрочены!» Он торговался так отчаянно, что было проще купить.",
+        text: "На рынке к вам подбежал юноша с безумным блеском в глазах. «Купите целебные пилюли! Свежие! Почти вчерашние!» С каждым вашим шагом он сбавлял цену.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 6 && g.stones >= 5 && !g.flags.met_pill_merchant,
-        weight: 0.03,
         effect: (g) => {
             g.flags.met_pill_merchant = true;
             g.stones -= 5;
@@ -49,16 +47,15 @@ MANHUA_ENCOUNTERS.push(
     // --- A Will Eternal (Бай Сяочунь) ---
     {
         id: "alchemy_explosion",
-        text: "БАБАХ! Алхимическая печь в соседней хижине взорвалась! Из дыма вылетел перепуганный юноша, вопя: «Я не виноват! Она сама!» Весь район затянуло зелёным облаком.",
+        text: "Сначала с крыши соседней хижины слетела черепица. Потом сквозь крышу вылетела крышка алхимической печи. Из зелёного дыма донеслось отчаянное «Я не виноват! Она сама!»",
         type: "danger",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 5 && !g.flags.saw_explosion,
-        weight: 0.03,
         effect: (g) => {
             g.flags.saw_explosion = true;
             const loss = Math.floor(g.qi * 0.05);
             g.qi = Math.max(0, g.qi - loss);
             g.spirit += 1;
-            return `-${loss} ци от токсичного облака, но +1 дух — вы поклялись никогда не заниматься алхимией рядом с таким соседом.`;
+            return `Вы задержали дыхание. Увы, на один вдох позже, чем следовало. ${loss ? `−${loss} ци, ` : ""}+1 дух`;
         }
     },
 
@@ -68,7 +65,6 @@ MANHUA_ENCOUNTERS.push(
         text: "Молчаливый культиватор в потрёпанных одеждах прошёл мимо. На мгновение ваши глаза встретились — и вы ощутили волю, способную разрушить горы. Он отвёл взгляд, словно вы — пустое место.",
         type: "event",
         condition: (g) => g.realmIndex >= 3 && !g.flags.met_cold_gaze,
-        weight: 0.02,
         effect: (g) => {
             g.flags.met_cold_gaze = true;
             g.spirit += 1;
@@ -83,7 +79,6 @@ MANHUA_ENCOUNTERS.push(
         text: "Местные обсуждают юношу, который упал с обрыва, был отравлен, предан невестой и атакован старейшинами секты. Он выжил. Снова. И стал сильнее. Снова.",
         type: "event",
         condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 7 && !g.flags.heard_survivor,
-        weight: 0.03,
         effect: (g) => {
             g.flags.heard_survivor = true;
             g.luck += 1;
@@ -97,7 +92,6 @@ MANHUA_ENCOUNTERS.push(
         text: "В парке пожилой скульптор вырезает статую из цельной скалы. Каждое движение резца — как удар меча. В каменной крошке вы ощущаете... понимание Закона Земли?",
         type: "event",
         condition: (g) => g.realmIndex >= 3 && !g.flags.met_sculptor,
-        weight: 0.02,
         effect: (g) => {
             g.flags.met_sculptor = true;
             g.spirit += 1;
@@ -113,7 +107,6 @@ MANHUA_ENCOUNTERS.push(
         text: "На стене постоялого двора кто-то нацарапал: «Через три года, на этом самом месте, я верну тебе этот позор!» Рядом на полу валяется сломанное кольцо. Внутри — слабый отголосок чужого сознания.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 5 && !g.flags.found_ring,
-        weight: 0.03,
         effect: (g) => {
             g.flags.found_ring = true;
             g.strength += 1;
@@ -127,7 +120,6 @@ MANHUA_ENCOUNTERS.push(
         text: "У горного озера вы увидели мечника в белом. Один взмах — и вода расступилась от берега до берега. Озеро не смыкалось целый час. Мечник ушёл, даже не оглянувшись.",
         type: "event",
         condition: (g) => g.realmIndex >= 5 && !g.flags.saw_swordsman,
-        weight: 0.02,
         effect: (g) => {
             g.flags.saw_swordsman = true;
             g.strength += 1;
@@ -144,7 +136,6 @@ MANHUA_ENCOUNTERS.push(
         text: "Мальчишка лет тринадцати скупает «мусорные» артефакты на аукционе. Торговцы смеются. Старики качают головой. А у мальчишки в глазах — уверенность того, кто уже знает ответ.",
         type: "event",
         condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 6 && !g.flags.met_junk_buyer,
-        weight: 0.03,
         effect: (g) => {
             g.flags.met_junk_buyer = true;
             g.luck += 1;
@@ -159,7 +150,6 @@ MANHUA_ENCOUNTERS.push(
         text: "На арене юноша с травинкой во рту победил культиватора на две ступени выше. Никто не заметил, как он это сделал — только блеск чего-то крошечного и смертоносного в его руке.",
         type: "event",
         condition: (g) => g.flags.joinedSect && g.realmIndex >= 2 && !g.flags.met_weapon_boy,
-        weight: 0.03,
         effect: (g) => {
             g.flags.met_weapon_boy = true;
             g.strength += 1;
@@ -174,7 +164,6 @@ MANHUA_ENCOUNTERS.push(
         text: "Ночью вы встретили юношу, который часами смотрел на звёзды. «Мой путь — не ци», — сказал он. «Мой путь — звёздный свет». Безумие? Но его тело излучало силу, невозможную для его ступени.",
         type: "event",
         condition: (g) => g.realmIndex >= 3 && !g.flags.met_stargazer,
-        weight: 0.02,
         effect: (g) => {
             g.flags.met_stargazer = true;
             g.spirit += 1;
@@ -201,14 +190,13 @@ MANHUA_ENCOUNTERS.push(
         id: "artifact_merchant",
         text: "Странствующий торговец предложил вам необычный предмет за 30 камней.",
         type: "event",
-        condition: (g) => g.realmIndex >= 3 && g.stones >= 30,
+        condition: (g) => g.realmIndex >= 3 && g.stones >= 30 && g.hasArtifactSpace(),
         effect: (g) => {
-            g.stones -= 30;
+            if (g.stones < 30 || !g.hasArtifactSpace()) return "Сделка не состоялась. Камни остались у вас.";
             const art = g.generateArtifact("uncommon");
-            if (g.addArtifact(art)) {
-                return `-30 камней. Куплен: ${art.name}!`;
-            }
-            return "-30 камней. Инвентарь полон, предмет рассыпался.";
+            if (!art || !g.addArtifact(art)) return "Сделка не состоялась. Камни остались у вас.";
+            g.stones -= 30;
+            return "Торговец спрятал камни в рукав и свернул циновку. −30 камней";
         }
     },
     {
@@ -228,7 +216,7 @@ MANHUA_ENCOUNTERS.push(
     },
     {
         id: "artifact_trial_reward",
-        text: "За успешное прохождение секретного испытания вам вручили ценный артефакт!",
+        text: "На вершине безымянной горы вы нашли колодец. Вода стояла так глубоко, что пришлось спустить ведро на нити ци. Обратно оно поднялось сухим, с тяжёлым свёртком на дне.",
         type: "reward",
         condition: (g) => g.realmIndex >= 6 && !g.flags.trial_artifact,
         effect: (g) => {
@@ -237,7 +225,7 @@ MANHUA_ENCOUNTERS.push(
             if (g.addArtifact(art)) {
                 return `Награда: ${art.name}!`;
             }
-            return "Инвентарь полон!";
+            return "Для свёртка не нашлось места. Вы опустили ведро обратно.";
         }
     },
     {

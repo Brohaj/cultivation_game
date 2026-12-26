@@ -1,10 +1,49 @@
+// Обе покупки сохраняют свою цену и предел. Прошлая экипировка не предсказывает
+// скорость в следующей жизни, поэтому основной вариант выбираем по цене.
+function getQiKarmaCard() {
+    const choices = ["enlightenment", "statSpeed"].map(id => {
+        const upgrade = KARMA_UPGRADES.find(u => u.id === id);
+        return { ...upgrade, level: game.prestige.karmaUpgrades[id] || 0, cost: game.getUpgradeCost(id) };
+    });
+    const [next, other] = choices.slice().sort((a,b) => a.cost - b.cost);
+    const level = choices.reduce((sum,u) => sum + u.level, 0);
+    const maxLevel = choices.reduce((sum,u) => sum + u.maxLevel, 0);
+    const maxed = level >= maxLevel;
+    function purchase(u) {
+        const disabled = u.level >= u.maxLevel || u.cost > game.prestige.karma;
+        return `<button class="btn btn-small btn-secondary" onclick="buyKarmaUpgradeUI('${u.id}')" ${disabled ? "disabled" : ""}>${u.level >= u.maxLevel ? "МАКС" : `Купить (${u.cost} кармы)`}</button>`;
+    }
+    const label = u => `${u.name} · ${u.level}/${u.maxLevel}`;
+    return {
+        maxed,
+        html: `<div id="karma-qi" class="karma-upgrade ${maxed ? "maxed" : next.cost > game.prestige.karma ? "cant-afford" : ""}">
+            <div class="ku-name">Накопление ци</div>
+            <div class="ku-desc">${maxed ? "Обе практики освоены." : `${next.name} · +5% к ${next.id === "statSpeed" ? "бонусу медитации" : "множителю ци"}`}</div>
+            <div class="ku-level">Уровень ${level}/${maxLevel}</div>
+            ${purchase(next)}
+            <details data-rebirth-detail="qi-upgrades">
+                <summary>Обе практики</summary>
+                <p>${label(choices[0])}. Отдельный множитель ци.</p>
+                <p>${label(choices[1])}. Складывается с бонусами медитации от снаряжения и техник.</p>
+                ${other.level < other.maxLevel ? `<div>Вместо этого — ${other.name}</div>${purchase(other)}` : ""}
+            </details>
+        </div>`
+    };
+}
+
 // Настройки кармических разрешений общего интерфейса.
 function renderInheritedTechniqueChoice() {
     if (!(game.prestige.karmaUpgrades.pastLifeBook >= 1) || !game.pendingRebirth) return '';
     const options = game.getInheritedTechniqueOptions(selectedRebirthBody).filter(t => t.id !== 'basic_breathing');
-    const selected = game.pendingRebirth.pastLifeTechniqueId || 'basic_breathing';
+    const selected = game.getSelectedInheritance(selectedRebirthBody);
+    const familiar = game.pendingRebirth.closingBodyId === 'dao_hermit'
+        && game.getRebirthInheritance(selectedRebirthBody).legacy?.familiarId === selected;
+    const level = familiar ? 'второй уровень благодаря Отшельнику' : 'первый уровень';
+    const worldRoot = !game.hasWorldRootPage() ? '' : options.some(t => t.id === 'wood_rejuvenation')
+        ? '«Корень Мира» навсегда открыл выбор Восстановления Древесной Ци.'
+        : 'Страница «Корня Мира» сохранена. Для Восстановления Древесной Ци начните жизнь с Золотого Ядра или выше.';
     return `<div class="karma-path-tool"><b>Книга прошлых жизней</b>
-        <p class="empty-msg">Одна обычная техника вместо Дыхания. Начинает с уровня 1 и исходного качества; требует подходящей стартовой ступени.</p>
+        <p class="empty-msg">Одна техника вместо Дыхания. Исходное качество, ${level}. Для практики нужно свободное место. ${worldRoot}</p>
         <select id="inherited-technique-choice" onchange="game.chooseInheritedTechnique(this.value, selectedRebirthBody); renderRebirthContent();">
             <option value="basic_breathing">Дыхание — работает Наследие Предков</option>
             ${options.map(t => `<option value="${t.id}" ${selected === t.id ? 'selected' : ''}>${t.name} (${ARTIFACT_TIERS[t.tier]?.name || t.tier})</option>`).join('')}

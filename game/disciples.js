@@ -189,8 +189,8 @@ Object.assign(game, {
         state.roster.push({ id: this._newDiscipleId("disciple_"), name: candidate.name, quality: candidate.quality,
             birthYear: candidate.birthYear, maxAge: candidate.maxAge, level: 1, xp: 0, learningXpThisYear: 0, hiredYear: this.years });
         bucket.candidates[index] = null; // Дедлайн места сохраняется; покупка не бросает следующего кандидата.
-        addLog((automatic ? "Автонаём: " : "Вы поддержали обучение: ") + candidate.name
-            + " становится вашим учеником. −" + candidate.cost + " камней.", "reward");
+        addLog((automatic ? "Автонаём: " : "") + candidate.name
+            + " начинает учиться у вас. " + formatCountedReward(-candidate.cost, "stones") + ".", "reward");
         if (refresh) this._refreshDiscipleUI();
         return true;
     },
@@ -225,8 +225,9 @@ Object.assign(game, {
         const index = state.roster.findIndex(item => item.id === discipleId);
         if (index < 0) return false;
         const [disciple] = state.roster.splice(index, 1);
-        if (this.flags.discipleTrainingOffer?.discipleId === discipleId) this.flags.discipleTrainingOffer = null;
-        addLog(disciple.name + " остаётся учиться в секте. Вложения не возвращаются.", "system");
+        const parting = this.flags.discipleHelpTargetId === disciple.id
+            ? "У склада вы ещё раз поднимаете тяжёлую связку в два дыхания. " : "";
+        addLog(parting + disciple.name + " остаётся учиться в секте без вашего наставничества. Камни за найм не возвращаются.", "system");
         this._refreshDiscipleUI();
         return true;
     },
@@ -234,7 +235,6 @@ Object.assign(game, {
     _clearDiscipleRoster() {
         const state = this._getDiscipleState();
         state.roster = []; state.householdCarry = 0; state.sectId = null; state.missionReadyYears = [null, null, null];
-        this.flags.discipleTrainingOffer = null;
         // Предложения, вакансии, их сроки и отметки выплат сохраняются до новой жизни.
     },
 
@@ -337,7 +337,7 @@ Object.assign(game, {
             autoMissionStatus: !unlocked ? "Ученики доступны с ранга Внутреннего ученика."
                 : !active ? "Обучение остановлено вместе с этой жизнью."
                 : !disciples.length ? "Нанятые ученики будут сами помогать с обычными заданиями секты."
-                : "До трёх обычных заданий в год. Требования героя и кулдаун сохраняются.",
+                : "До трёх обычных заданий в год. Условия для героя и время ожидания сохраняются.",
             autoMissionPolicy: { maxMissionsPerYear: DISCIPLE_CONFIG.slots, attemptsPerDisciple: 1,
                 requiresHeroChecks: true, respectsCooldown: true, excludesResourceCosts: true } };
     },
@@ -350,8 +350,11 @@ Object.assign(game, {
         let deaths = 0;
         state.roster = state.roster.filter(disciple => {
             if (this._isDiscipleAlive(disciple)) return true;
-            if (this.flags.discipleTrainingOffer?.discipleId === disciple.id) this.flags.discipleTrainingOffer = null;
-            addLog(disciple.name + " скончался от старости (" + disciple.maxAge + " лет).", "system");
+            const memory = this.flags.discipleLetterAuthorId === disciple.id
+                ? " Вы разворачиваете старое письмо. На сгибе уже не разобрать двух слов."
+                : this.flags.discipleHelpTargetId === disciple.id
+                    ? " Во дворе, у склада, вы по привычке ждёте второго выдоха." : "";
+            addLog(`На поминальной табличке новое имя — ${disciple.name}. Срок жизни — ${countedResource(disciple.maxAge, "years")}.${memory}`, "system");
             deaths++; return false;
         });
         if (!this.getDiscipleCapacity()) {
@@ -386,7 +389,18 @@ Object.assign(game, {
             if (!next) break;
             state.slotAttemptYears[next.slot] = this.years; attempts++;
             const chance = DISCIPLE_CONFIG.errandBaseChance + DISCIPLE_CONFIG.errandSkillChance * this.getDiscipleSkill(disciple);
-            if (Math.random() < chance && this.completeSectMission(next.slot, "disciple")) completed++;
+            if (Math.random() < chance && this.completeSectMission(next.slot, "disciple")) {
+                completed++;
+                if (!this.flags.discipleLetterEventSeen) {
+                    this.flags.discipleLetterEventSeen = true;
+                    this.flags.discipleLetterAuthorId = disciple.id;
+                    this.flags.discipleLetterAuthorName = disciple.name;
+                    const news = this.flags.discipleHelpTargetId === disciple.id
+                        ? "Помните тот канат у склада? Сегодня мы с новичками подняли груз на одном выдохе. Кажется, у меня тоже появились ученики"
+                        : "На обратном пути ци впервые обошла полный круг в такт моим шагам. Мне так хотелось, чтобы вы шли рядом";
+                    addLog(`Письмо от ${disciple.name}. «Наставник, поручение выполнено. ${news}».`, "event");
+                }
+            }
         }
         if (completed) this.checkMilestones();
         this._refreshDiscipleUI();

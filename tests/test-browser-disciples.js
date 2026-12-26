@@ -157,49 +157,55 @@ const {chromium} = require('playwright');
             assert.equal(sizes.cards.length,6);assert.ok(sizes.page<=sizes.viewport);
             for(const card of sizes.cards)assert.ok(card.content<=card.width);
             assert.equal(await page.locator('.disciple-roster .disciple-dismiss').count(),6);
+            if (!process.argv.includes('--screenshots')) return;
             await page.screenshot({path:path.join(PROJECT_ROOT,'docs','screenshots','prototype-disciples-six-1100.png'),fullPage:true});
             await page.locator('#disciples-section').screenshot({path:path.join(PROJECT_ROOT,'docs','screenshots','prototype-disciples-six-cards.png')});
         });
-        await check('Неоплаченное письмо сохраняется; один клик тратит эссенцию только на XP ученика',async () => {
-            await setup(1);await hireFirst();const target=(await view()).disciples[0],before=await xpLedger(target.id);
-            await page.evaluate(id => {game.daoEssence=0;game.triggerDiscipleLetterEvent(id);renderSects();},target.id);
-            const offer=await page.evaluate(() => game.getDiscipleTrainingOffer());assert.ok(offer);
-            assert.equal(await discipleCard(target.id).locator('.disciple-training-offer button.btn-primary').isDisabled(),true);
-            await reloadSect();assert.deepEqual(await page.evaluate(() => game.getDiscipleTrainingOffer()),offer);
-            assert.equal(await xpLedger(target.id),before);
-            const hero=await page.evaluate(() => JSON.stringify({qi:game.qi,spirit:game.spirit,strength:game.strength,techXP:game.techXP}));
-            await page.evaluate(() => {game.daoEssence=25;renderSects();});
-            await clickAcrossRefresh(discipleCard(target.id).locator('.disciple-training-offer button.btn-primary'));
-            assert.equal(await page.evaluate(() => game.daoEssence),5);assert.equal(await xpLedger(target.id),before+30);
-            assert.equal(await page.evaluate(id => game.acceptDiscipleTrainingOffer(id),offer.id),false);
-            assert.equal(await page.evaluate(() => JSON.stringify({qi:game.qi,spirit:game.spirit,strength:game.strength,techXP:game.techXP})),hero);
-            await reloadSect();assert.equal(await xpLedger(target.id),before+30);assert.equal(await page.locator('.disciple-training-offer').count(),0);
+        await check('Первое поручение даёт одно письмо в хронике без оплаты и отдельного действия',async () => {
+            await setup(1); await hireFirst();
+            const target=(await view()).disciples[0],before=await xpLedger(target.id);
+            const letters=page.locator('#event-log .log-event').filter({hasText:'Письмо от '});
+            await page.evaluate(() => {
+                document.getElementById('event-log').replaceChildren();
+                game.daoEssence=25;
+                game.sectMissions[0]={templateId:'prove_spirit',check:{spirit:1},reward:{stones:7},cooldown:0};
+                game.years++;game.tickDisciples();renderSects();saveGame();
+            });
+            assert.equal(await letters.count(),1);
+            assert.ok((await letters.textContent()).includes(target.name));
+            assert.equal(await xpLedger(target.id),before+6);
+            await reloadSect();
+            assert.equal(await page.evaluate(() => game.daoEssence),25);
+            assert.equal(await xpLedger(target.id),before+6);
+            assert.equal(await page.locator('.disciple-training-offer').count(),0);
+            assert.equal(await page.evaluate(()=>game.flags.discipleLetterEventSeen),true);
+            assert.equal(await letters.count(),1);
         });
-        await check('Смерть и подтверждённый отпуск убирают ученика и устаревшее письмо без оплаты',async () => {
-            async function newLetter() {
-                await setup(1);await hireFirst();const id=(await view()).disciples[0].id;
-                await page.evaluate(id => {game.daoEssence=25;game.triggerDiscipleLetterEvent(id);renderSects();},id);
-                return page.evaluate(() => game.getDiscipleTrainingOffer());
+        await check('Смерть, отпуск и уход из школы прекращают работу ученика без повторных выплат',async () => {
+            async function hire() {
+                await setup(1);await hireFirst();
+                await page.evaluate(()=>{game.daoEssence=25;});
+                return (await view()).disciples[0].id;
             }
-            let offer=await newLetter();
+            let id=await hire();
             await page.evaluate(id => {const d=game.disciplesState.roster.find(d=>d.id===id);game.years=d.birthYear+d.maxAge;
-                game.tickDisciples();renderSects();},offer.discipleId);
-            assert.equal(await discipleCard(offer.discipleId).count(),0);assert.equal(await page.locator('.disciple-training-offer').count(),0);
-            assert.equal(await page.evaluate(id => game.acceptDiscipleTrainingOffer(id),offer.id),false);
+                game.tickDisciples();renderSects();saveGame();},id);
+            assert.equal(await discipleCard(id).count(),0);
             assert.equal(await page.evaluate(() => game.daoEssence),25);
-            await page.evaluate(() => saveGame());await reloadSect();assert.equal(await discipleCard(offer.discipleId).count(),0);
-            offer=await newLetter();const before=await page.evaluate(() => game.stones),remaining=(await view()).candidates;
-            await clickAcrossRefresh(discipleCard(offer.discipleId).locator('.disciple-dismiss'));
+            await reloadSect();assert.equal(await discipleCard(id).count(),0);
+            id=await hire();const before=await page.evaluate(() => game.stones),remaining=(await view()).candidates;
+            await clickAcrossRefresh(discipleCard(id).locator('.disciple-dismiss'));
             assert.equal((await view()).disciples.length,1);assert.match(await page.locator('.disciple-dismiss-confirm').innerText(),/не возвращаются/);
-            await clickAcrossRefresh(discipleCard(offer.discipleId).locator('.disciple-dismiss-confirm .btn-danger-btn'));
+            await clickAcrossRefresh(discipleCard(id).locator('.disciple-dismiss-confirm .btn-danger-btn'));
             assert.equal((await view()).disciples.length,0);assert.equal(await page.evaluate(() => game.stones),before);
-            assert.deepEqual((await view()).candidates,remaining);assert.equal(await page.evaluate(id => game.acceptDiscipleTrainingOffer(id),offer.id),false);
+            assert.deepEqual((await view()).candidates,remaining);
             assert.equal(await page.evaluate(() => game.daoEssence),25);
-            offer=await newLetter();
+            await hire();
             await clickAcrossRefresh(page.locator('#btn-leave-sect'));assert.match(await page.locator('#leave-sect-confirm').innerText(),/ученик/i);
             await clickAcrossRefresh(page.locator('#leave-sect-confirm button[onclick="confirmLeaveSect()"]'));
-            assert.equal(await page.evaluate(() => game.sect),null);assert.equal(await page.evaluate(id => game.acceptDiscipleTrainingOffer(id),offer.id),false);
+            assert.equal(await page.evaluate(() => game.sect),null);
             assert.equal(await page.evaluate(() => game.daoEssence),25);
+            assert.equal((await view()).disciples.length,0);
         });
         await check('Реальные дробные XP двигают прежний DOM и плавный бар; rollover и reload сохраняют годовой бюджет',async () => {
             await setup(1);await hireFirst();const id=(await view()).disciples[0].id;

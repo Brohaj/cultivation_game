@@ -42,24 +42,36 @@ const { chromium } = require('playwright');
             // Рендер продукта откладывается до окончания исходного click.
             await page.evaluate(() => new Promise(resolve => setTimeout(resolve,0)));
         }
-        const donate5 = () => page.locator('button[onclick="game.donatePills(5); renderSects();"]');
-        const donate1 = () => page.locator('button[onclick="game.donatePills(1); renderSects();"]').first();
+        const donationPanel = page.locator('.sect-donations');
+        const resource = donationPanel.locator('select');
+        const amount = donationPanel.locator('input');
+        const submit = donationPanel.locator('.sect-donate-submit');
+        const preview = donationPanel.locator('#sect-donation-preview');
+        const target = donationPanel.locator('.sect-donate-target');
+        const mission = page.locator('.sect-mission-card[data-index="0"]');
+        const missionAction = mission.locator('.sect-mission-action button');
 
-        assert.match(await page.locator('.sect-mission-card[data-index="0"]').textContent(), /Награда автоматически при сдаче пилюль/);
+        assert.equal(await missionAction.innerText(),'Пожертвовать 6');
+        assert.match(await missionAction.getAttribute('title'),/Сдать 6 пилюль и сразу получить награду за поручение/);
         assert.equal(await page.locator('button[onclick="completeSectMissionUI(0)"]').count(),0);
-        await click(donate5());
+        assert.equal(await resource.inputValue(),'pills');
+        await amount.fill('5');
+        await click(submit);
         assert.deepEqual(await page.evaluate(() => ({
             pills:game.pills,contribution:game.sect.contribution,stones:game.stones,cooldown:game.sectMissions[0].cooldown
         })),{pills:95,contribution:25,stones:0,cooldown:0});
-        assert.match(await page.locator('.sect-mission-card[data-index="0"] .sect-mission-desc').textContent(),/5\/6 пожертвовано/);
-        await click(donate1());
+        assert.match(await mission.locator('.sect-mission-desc').textContent(),/Пожертвовано пилюль 5 \/ 6/);
+        assert.equal(await missionAction.innerText(),'Пожертвовать 1');
+        await amount.fill('1');
+        assert.match(await preview.textContent(), /Вклад \+48.*\+19 камней/);
+        await click(submit);
         const donation = await page.evaluate(() => ({
             pills:game.pills,contribution:game.sect.contribution,stones:game.stones,
             cooldown:game.sectMissions[0].cooldown,completed:game.flags.sectMissionsCompleted
         }));
         assert.deepEqual(donation,{pills:94,contribution:73,stones:19,cooldown:20,completed:1});
         assert.deepEqual(await page.evaluate(() => donationCalls),[5,1]);
-        assert.match(await page.locator('.sect-mission-card[data-index="0"]').textContent(),/через 20/);
+        assert.match(await mission.textContent(),/Через 20 лет/);
         assert.equal(await page.locator('button[onclick="completeSectMissionUI(1)"]').isEnabled(),true);
         assert.equal(await page.evaluate(() => game.canCompleteSectMission(1)),true);
         console.log('PASS Одиночные клики сдачи 5 и 1 сохраняют обе награды и закрывают только квест пожертвования');
@@ -72,7 +84,7 @@ const { chromium } = require('playwright');
                 cooldown:game.sectMissions[0].cooldown,completed:game.flags.sectMissionsCompleted};
         }),donation);
         assert.equal(await page.evaluate(() => game.completeSectMission(0)),false);
-        await click(donate1());
+        await click(submit);
         assert.deepEqual(await page.evaluate(() => ({
             pills:game.pills,contribution:game.sect.contribution,stones:game.stones,
             cooldown:game.sectMissions[0].cooldown,completed:game.flags.sectMissionsCompleted
@@ -82,6 +94,94 @@ const { chromium } = require('playwright');
         assert.equal(await page.evaluate(() => game.stones),119);
         assert.equal(await page.evaluate(() => game.flags.sectMissionsCompleted),2);
         console.log('PASS Reload не дублирует автоматическую выплату; обычное готовое задание требует своего клика');
+
+        await page.reload();
+        await page.evaluate(() => {
+            game.stop();game._paused=true;game.stones=200;game.pills=100;game.daoEssence=20;game.artifactDust=20;
+            game.sect.contribution=148;game.sectMissions=[];switchTab('sect');updateUI();
+        });
+        await resource.selectOption('stones');
+        assert.equal(await amount.inputValue(),'100');
+        await amount.fill('25');
+        await page.evaluate(() => {updateUI();renderSects();});
+        assert.equal(await amount.evaluate(el=>document.activeElement===el),true);
+        assert.equal(await amount.inputValue(),'25');
+        assert.match(await preview.textContent(),/До ранга хватит 20/);
+        await click(target);
+        assert.equal(await amount.inputValue(),'20');
+        assert.equal(await page.evaluate(()=>game.stones),200);
+        await page.evaluate(() => { game.sect.contribution++;updateUI(); });
+        assert.equal(await amount.inputValue(),'10');
+        await click(submit);
+        assert.deepEqual(await page.evaluate(()=>[game.stones,game.sect.contribution,game.sect.rank,game._paused]),[190,150,1,true]);
+        assert.equal(await amount.inputValue(),'');
+        assert.equal(await submit.isEnabled(),false);
+        assert.equal(await target.isEnabled(),false);
+        assert.match(await preview.textContent(),/Для повышения нужна ступень/);
+        await resource.selectOption('essence');
+        assert.equal(await amount.inputValue(),'10');
+        await amount.fill('21');
+        assert.match(await preview.textContent(),/2 × 25%/);
+        assert.equal(await submit.isEnabled(),false);
+        await amount.fill('9');
+        assert.match(await preview.textContent(),/без свитка/);
+        await amount.fill('10.5');
+        assert.equal(await submit.isEnabled(),false);
+        await resource.selectOption('stones');
+        await page.evaluate(()=>{game.realmIndex=7;game.sect.contribution=12000;game._syncSectRank(false);updateUI();});
+        assert.equal(await resource.locator('[value="stones"]').count(),0);
+        assert.equal(await submit.isEnabled(),false);
+        assert.equal(await target.isVisible(),false);
+        await resource.selectOption('dust');
+        assert.match(await preview.textContent(),/1 × 10%/);
+        await amount.fill('19');
+        assert.equal(await submit.isEnabled(),false);
+        await amount.fill('10');
+        await click(submit);
+        assert.equal(await page.evaluate(()=>game.artifactDust),10);
+        for(const width of [320,390,1150,1280]){
+            await page.setViewportSize({width,height:900});
+            await page.evaluate(()=>{renderSects();updateUI();});
+            assert.ok(await donationPanel.evaluate(el=>el.scrollWidth<=el.clientWidth
+                && el.getBoundingClientRect().right<=innerWidth && el.getBoundingClientRect().left>=0));
+        }
+        await page.setViewportSize({width:1500,height:1100});
+        await page.evaluate(()=>{game._paused=false;});
+        console.log('PASS Сумма до ранга, ручной ввод, пауза, предел вклада и четыре ширины экрана');
+
+        for (const [realm,rank,initial,payment,paid,earned,total,result] of [
+            [3,0,120,6,'Вклад +30','+53 вклада · +19 камней','Вклад +83, +19 камней',[203,19,94,1]],
+            [7,3,11990,12,'Вклад +192, +48 камней','+87 камней · +1 пилюля','Вклад +192, +135 камней, +1 пилюля',[12182,135,89,4]]
+        ]) {
+            await page.evaluate(({realm,rank,initial})=>{
+                game.stop();game._paused=true;game.realmIndex=realm;game.subLevel=1;game.stones=0;game.pills=100;
+                game.years++;game.sect={id:'moon_lake',rank,contribution:initial};
+                game.daoLevel=game.getDaoLevelCap();game.daoProgress=game.daoNeeded()-2;
+                const excludes=SECTS.find(s=>s.id==='moon_lake').missions.filter(id=>id!=='donate_pills_sect');
+                game.sectMissions=[game._generateOneMission(excludes),
+                    {templateId:'prove_spirit',check:{spirit:1},reward:{stones:1},cooldown:0}];
+                switchTab('sect');updateUI();
+            },{realm,rank,initial});
+            await amount.fill(String(payment));
+            const reward = mission.locator('.sect-mission-reward');
+            assert.equal(await missionAction.innerText(),'Пожертвовать '+payment);
+            assert.equal(await reward.innerText(),'За сдачу · '+paid+'\nЗа поручение · '+earned+' · +опыт Дао');
+            assert.match(await preview.textContent(),/опыт Дао/);
+            await page.evaluate(()=>{game.addDaoProgress(1);updateTickUI();});
+            assert.equal(await reward.innerText(),'За сдачу · '+paid+'\nЗа поручение · '+earned);
+            assert.equal(await page.locator('.sect-mission-reward .v2-resource-dao').count(),0);
+            const text=await preview.textContent();
+            assert.doesNotMatch(text,/опыт Дао/);
+            const summary='−'+payment+' пилюль → '+total;
+            assert.equal(text.split('\n')[0],summary);
+            assert.ok((await missionAction.getAttribute('title')).endsWith(summary));
+            await click(missionAction);
+            assert.deepEqual(await page.evaluate(()=>[game.sect.contribution,game.stones,game.pills,game.sect.rank]),result);
+            assert.equal(await page.evaluate(()=>game.getDaoProgressRoom()),0);
+            assert.equal(await page.evaluate(()=>game.donatePillsForMission(0)),false);
+        }
+        await page.evaluate(()=>{game._paused=false;});
+        console.log('PASS Обе подсказки учитывают повышение до Внутреннего и Главы, полную шкалу Дао и фактическую выдачу');
 
         await page.evaluate(() => {
             game.stop();
@@ -176,7 +276,7 @@ const { chromium } = require('playwright');
         console.log('PASS Минимум epic скрывает и отвергает common; принятие Духовного Тела даёт статы один раз');
 
         assert.deepEqual(errors,[]);
-        console.log('5 браузерных сценариев прошли, 0 ошибок страницы');
+        console.log('7 браузерных сценариев прошли, 0 ошибок страницы');
     } finally {
         await browser.close();
     }

@@ -67,6 +67,57 @@ const {chromium}=require('playwright');
             assert.equal(await page.locator('#btn-breakthrough').isDisabled(),true);
             assert.equal(await page.locator('#v2-breakthrough-risk').isVisible(),false);
         });
+        await check('Отшельник видит потерю лет и может отменить опасное вознесение',async()=>{
+            await fresh();
+            await page.evaluate(()=>{
+                game.prestige.lastBody='dao_hermit';game.prestige.bodyAscensions.dao_hermit=3;
+                game.realmIndex=7;game.subLevel=2;game.years=2800;game.birthYear=0;game.daoEssence=160;
+                game.learnTechnique('wood_rejuvenation');game.techLevels.wood_rejuvenation=10;
+                switchTab('techniques');updateUI();
+            });
+            const card=page.locator('#tech-card-wood_rejuvenation');
+            assert.match(await card.innerText(),/3480 → 2529/);
+            let warning='';
+            page.once('dialog',async dialog=>{warning=dialog.message();await dialog.dismiss();});
+            await card.locator('.btn-ascend').click();await page.clock.runFor(1);
+            assert.match(warning,/2800.*3480.*2529/);
+            assert.equal(await page.evaluate(()=>game.daoEssence),160);
+            await page.locator('#btn-auto-ascend').click();await page.clock.runFor(1);
+            assert.equal(await page.evaluate(()=>game._autoAscendEnabled),false);
+            await page.reload();
+            assert.equal(await page.evaluate(()=>game._autoAscendEnabled),false);
+            await page.evaluate(()=>switchTab('cultivation'));
+        });
+        await check('Метки походов, пути секты, наград и Круга следуют текущим условиям',async()=>{
+            await fresh();
+            await page.evaluate(()=>{game.realmIndex=2;updateUI();});
+            assert.equal(await page.locator('.activity-sect-path').count(),0);
+            await page.evaluate(()=>{game.realmIndex=3;game.spiritualPills=1;game.stones=0;updateUI();});
+            assert.ok(await page.locator('.activity-sect-path').count()>0);
+            assert.equal(await page.locator('#expedition-badge').isVisible(),false);
+            await page.evaluate(()=>{
+                game.daoLevel=game.getDaoLevelCap();game.daoProgress=game.daoNeeded()-1;
+                game.qi=game.qiNeeded();game.flags._pillBreakthroughBonus=.25;
+                game.selectedFormations=['wardCircle'];game.formations.wardCircle=2;updateUI();
+            });
+            assert.equal(await page.locator('.activity-sect-path').count(),0);
+            assert.equal(await page.locator('.btn-pill.pill-t3').isDisabled(),true);
+            assert.match(await page.locator('[data-formation-card="wardCircle"]').innerText(),/Запас защиты/);
+            await page.evaluate(()=>{game.stones=100;switchTab('expeditions');updateUI();});
+            const forest=page.locator('.expedition-card[data-location="spirit_forest"]');
+            assert.match(await forest.innerText(),/Дао на пределе/);
+            assert.match(await forest.innerText(),/% медитации/);
+            assert.match(await forest.innerText(),/Риск за поход/);
+            await page.evaluate(()=>{game.sect=null;game.realmIndex=0;game.expeditionCompletions.spirit_forest=10;
+                game.syncEarnedDepths();updateUI();});
+            assert.equal(await page.locator('#expedition-badge').isVisible(),true);
+            await forest.getByRole('button',{name:/испытание доступно/}).click();await page.clock.runFor(1);
+            assert.equal(await page.locator('#tab-adventures').isVisible(),true);
+            assert.equal(await page.evaluate(()=>document.activeElement.id),'adventure-card-ascend_spirit_forest');
+            await page.evaluate(()=>{game.startExpedition('spirit_forest');switchTab('cultivation');updateUI();});
+            assert.match(await page.locator('#activity-info-meditation').innerText(),/приостановлена/i);
+            assert.equal(await page.locator('#expedition-badge').isVisible(),false);
+        });
         await check('Звезда тела и множители ци отображаются без устаревшего дублирования',async()=>{
             await fresh();
             await page.evaluate(()=>{
@@ -80,6 +131,7 @@ const {chromium}=require('playwright');
             const bodyTip=await page.locator('#tip-body').textContent();
             assert.match(bodyTip,/25% меньше успешных походов/);
             assert.match(bodyTip,/Пространственное Кольцо: 30 артефактов/);
+            assert.match(bodyTip,/лучший из 4 бросков/);
             assert.match(await page.locator('#tip-qi-rate').textContent(),/Усиление медитации: ×1\.20/);
             assert.doesNotMatch(await page.locator('#tip-spirit').textContent(),/Усиление медитации/);
             assert.equal(await page.locator('#perfection-row').count(),0);

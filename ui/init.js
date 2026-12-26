@@ -242,8 +242,11 @@ function debugSkipYears() {
 
 // === СОХРАНЕНИЕ UI ===
 function onSaveClick() {
+    const warning = _saveWarning;
     if (saveGame()) {
         addLog("Игра сохранена.", "system");
+    } else if (warning && warning === _saveWarning) {
+        addLog(warning, "danger");
     }
 }
 
@@ -299,16 +302,19 @@ function initGame() {
     document.getElementById("btn-log-time-toggle").addEventListener("click", toggleLogTimeMode);
 
     // Проверяем сейв
-    if (hasSave()) {
-        const data = loadGame();
-        if (data && applyLoadedState(data)) {
+    const data = loadGame();
+    if (data) {
+        try {
+            _activateProfile(data);
             addLog("Игра загружена.", "system");
-            resumeLoadedGame();
+            if (_saveWarning) addLog(_saveWarning, "danger");
             if (game.gameOver && !game.pendingRebirth) {
                 // Персонаж мёртв — не запускаем тики, показываем баннер смерти
                 addLog("Ваш персонаж мёртв. Переродитесь для продолжения.", "danger");
             }
             return;
+        } catch (error) {
+            _blockDamagedSave(error);
         }
     }
 
@@ -321,4 +327,4 @@ function initGame() {
 document.addEventListener("DOMContentLoaded", initGame);
 
 // Сохранение при закрытии/обновлении страницы
-window.addEventListener("beforeunload", () => { if (!game.gameOver) saveGame(); });
+window.addEventListener("beforeunload", saveGameIfCurrent);

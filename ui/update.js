@@ -74,13 +74,22 @@ function switchTab(tabId) {
     if (tabId === "adventures") renderAdventures();
 }
 
+function _jadeProgressText(prep) {
+    if (!prep.yearsLeft) return `Подготовка завершена · +${prep.points} п.п.`;
+    const years = `${prep.yearsLeft} ${_plural(prep.yearsLeft, "год", "года", "лет")}`;
+    return prep.points ? `Подготовка +${prep.points} п.п. · ещё ${years} до +${prep.points + 1}`
+        : `Подготовка · ещё ${years} до +1 п.п.`;
+}
+
 // === ЛЁГКОЕ ОБНОВЛЕНИЕ (каждый тик, 200ms) ===
 // Только то, что реально меняется каждый тик: ци, прогресс-бары, экспедиция
 function updateTickUI() {
+    if (game._catchingUp) return;
     if (typeof _syncPauseButton === 'function') _syncPauseButton();
     if (typeof updatePracticePlanStatus === 'function') updatePracticePlanStatus();
     if (deferUIRender(updateTickUI)) return;
     if (typeof updateDisciplesProgress === 'function') updateDisciplesProgress();
+    if (typeof updateDisassemblePreviews === 'function') updateDisassemblePreviews();
     const isMeditation = game.currentActivity === "meditation";
     const statMap = { body: "strength", dao: "spirit", fate: "luck" };
     const statNameMap = { strength: "Сила", spirit: "Дух", luck: "Удача" };
@@ -96,7 +105,9 @@ function updateTickUI() {
         // Режим ци
         const needed = game.qiNeeded();
         const pct = needed === Infinity ? 0 : Math.min(100, (game.qi / needed) * 100);
-        if (titleEl) titleEl.textContent = game.expedition ? "Ци — медитация приостановлена" : "Ци для прорыва";
+        const prep = game.getJadePreparation();
+        if (titleEl) titleEl.textContent = game.expedition ? "Ци — медитация приостановлена"
+            : prep.available && pct >= 100 ? _jadeProgressText(prep) : "Ци для прорыва";
         qiBar.style.width = pct + "%";
         qiBar.className = "qi-bar";
         qiText.textContent = needed === Infinity ? `${Math.floor(game.qi)}` : `${Math.floor(game.qi)} / ${needed}`;
@@ -169,22 +180,22 @@ function updateTickUI() {
                 const daoLabel = sect ? (sect.daoDisplayName || "Дао") : "Дао";
                 const daoPath = sect ? sect.daoPath : null;
                 const rankNames = daoPath && typeof DAO_RANK_NAMES !== "undefined" && DAO_RANK_NAMES[daoPath] ? DAO_RANK_NAMES[daoPath] : null;
-                const rankName = rankNames && game.daoLevel > 0 ? rankNames[Math.min(game.daoLevel - 1, rankNames.length - 1)] : null;
-                const breakthroughsSinceDao = (game.realmIndex - 3) * SUB_LEVELS + (game.subLevel - 1);
-                const requiredDao = breakthroughsSinceDao + 1;
-                const daoReady = game.daoLevel >= requiredDao;
-                const reqText = daoReady ? "" : ` | Для прорыва: уровень ${requiredDao}`;
+                const rankName = rankNames?.[game.daoLevel - 1];
+                const requiredDao = game.getRequiredDaoLevel();
                 const rankText = rankName ? ` «${rankName}»` : "";
-                daoText.textContent = `Путь секты · уровень ${game.daoLevel} · ${Math.floor(game.daoProgress)} / ${daoNeeded}`;
-                daoText.title = `${daoLabel}${rankText}. Дао — развитие пути вашей секты. С Золотого Ядра для каждого прорыва нужен следующий уровень Дао.`;
+                const memoryLimit = game.getDaoMemoryLimit();
+                const remembers = game.daoLevel < memoryLimit && game.getDaoProgressRoom() > 0;
+                daoText.textContent = `Путь секты · уровень ${game.daoLevel} · ${Math.floor(game.daoProgress)} / ${daoNeeded}${remembers ? " · ×1,5" : ""}`;
+                daoText.title = `${daoLabel}${rankText}. Для прорыва нужен уровень Дао ${requiredDao}.`;
 
                 // Описание уровня Дао под баром
                 const daoDescEl = document.getElementById("dao-desc");
                 if (daoDescEl) {
                     const levelDescsUI = daoPath && typeof DAO_LEVEL_DESCRIPTIONS !== "undefined" && DAO_LEVEL_DESCRIPTIONS[daoPath] ? DAO_LEVEL_DESCRIPTIONS[daoPath] : null;
-                    if (game.daoLevel > 0 && levelDescsUI) {
-                        daoDescEl.textContent = levelDescsUI[Math.min(game.daoLevel - 1, levelDescsUI.length - 1)];
-                        daoDescEl.title = levelDescsUI[Math.min(game.daoLevel - 1, levelDescsUI.length - 1)];
+                    const description = levelDescsUI?.[game.daoLevel - 1];
+                    if (description) {
+                        daoDescEl.textContent = description;
+                        daoDescEl.title = description;
                         daoDescEl.style.display = "";
                     } else {
                         daoDescEl.textContent = sect.description;
@@ -205,14 +216,14 @@ function updateTickUI() {
                     actText = activityNames[daoAct] || daoAct;
                 }
                 const daoSpeedMult = game.getDaoSpeedMultiplier();
-                const trainingMult = 1 + game.getTechBonus("techXpSpeed") + game.getArtifactBonus("techXpSpeed") * 0.01 + game.getFormationBonus("techXpSpeed");
-                const daoPerYear = (3 * trainingMult * daoSpeedMult).toFixed(1);
-                const daoDesc = document.getElementById("dao-desc");
+                const daoPerYear = game.getDaoTrainingPerYear().toFixed(1);
 
                 const tipDaoBar = document.getElementById("tip-dao-bar");
                 if (tipDaoBar) {
                     let tip = `Дао развивает путь вашей секты. С Золотого Ядра для каждого прорыва нужен следующий уровень. Подходящая тренировка: ${actText} (+${daoPerYear} опыта пути/год)`;
                     if (daoSpeedMult > 1) tip += ` | Скорость: ×${daoSpeedMult.toFixed(2)}`;
+                    if (remembers) tip += ` | Память Дао · рекорд прошлых жизней ${game.daoMemoryRecords[sect.id]}. Тренировка даёт на 50% больше опыта пути до уровня ${memoryLimit}. Бонус уже учтён.`;
+                    if (sect.id === "moon_lake") tip += ` | Разбор артефакта даёт от ${DISASSEMBLE_DAO.common} до ${DISASSEMBLE_DAO.divine} опыта Дао по исходному качеству, пока есть место на шкале.`;
                     tipDaoBar.textContent = tip;
                 }
             }
@@ -238,8 +249,7 @@ function updateTickUI() {
             btBtn.disabled = true;
             if (tipBt) { tipBt.textContent = "С Золотого Ядра для прорыва нужен путь секты (Дао). Вступите в секту."; tipBt.style.display = ""; }
         } else {
-            const breakthroughsSinceDao = (game.realmIndex - 3) * SUB_LEVELS + (game.subLevel - 1);
-            const requiredDao = breakthroughsSinceDao + 1;
+            const requiredDao = game.getRequiredDaoLevel();
             if (game.daoLevel < requiredDao) {
                 btBtn.disabled = true;
                 if (tipBt) { tipBt.textContent = `Для прорыва развейте путь секты (Дао) до уровня ${requiredDao}. Сейчас: ${game.daoLevel}.`; tipBt.style.display = ""; }
@@ -259,7 +269,7 @@ function updateTickUI() {
         let autoRefineHtml = "";
         if (autoRefinePerks.autoRefine) {
             const on = game._autoRefineEnabled !== false;
-            autoRefineHtml = `<button class="btn btn-tiny ${on ? "btn-primary" : "btn-secondary"}" onclick="game._autoRefineEnabled = ${!on}; updateTickUI();" ${game.gameOver || game.pendingRebirth ? 'disabled' : ''} title="Каждый год автоматически превращает пилюли в более сильные. Расходует пилюли и пыль.">${on ? "\u2699 Автоочистка: включена" : "\u2699 Автоочистка: выключена"}</button>`;
+            autoRefineHtml = `<button class="btn btn-tiny ${on ? "btn-primary" : "btn-secondary"}" onclick="game._autoRefineEnabled = ${!on}; saveGame(); updateTickUI();" ${game.gameOver || game.pendingRebirth ? 'disabled' : ''} title="Каждый год автоматически превращает пилюли в более сильные. Расходует пилюли и пыль.">${on ? "\u2699 Автоочистка: включена" : "\u2699 Автоочистка: выключена"}</button>`;
         }
 
         const r2 = game.refinedPills || 0;
@@ -270,18 +280,22 @@ function updateTickUI() {
         window.v2PillAmount = amount;
 
         // Эффекты одной пилюли. Бонусы и ограничения остаются в подробностях.
-        const daoGain = game.realmIndex >= 3 && game.sect ? Math.floor(game.daoNeeded() * 0.08) : 0;
+        const spiritual = game.getSpiritualPillEffect();
+        const pillEffects = [];
+        if (spiritual.qi > 0) pillEffects.push(`+${spiritual.qi} ци`);
+        if (spiritual.dao > 0) pillEffects.push(game.formatDaoGain(spiritual.dao));
+        if (spiritual.breakthroughBonus > 0) pillEffects.push(`+${Math.round(spiritual.breakthroughBonus * 100)} п.п. к шансу следующего прорыва (до +25)`);
         const tips = {
             1: `+${game.getPillQi(1)} ци. Излишек рассеивается.`,
             2: `+${game.getPillQi(2)} ци. Излишек рассеивается.`,
-            3: `+${game.getPillQi(3)} ци${daoGain ? `, +${daoGain} опыта пути секты` : ""}. Шанс следующего прорыва +5 процентных пунктов (до +25).`,
+            3: spiritual.useful ? pillEffects.join(", ") + "." : "Ци, Дао и бонус к прорыву уже на пределе.",
             4: `+1 к наименьшей характеристике в этой жизни. +${game.getPillQi(4)} ци.`
         };
 
         const tiers = [
             { count: game.pills, tier: 1, name: "Пилюля ци", cls: "", qi: game.getPillQi(1), extra: "", refTier: 1 },
             { count: r2, tier: 2, name: "Очищенная", cls: "pill-t2", qi: game.getPillQi(2), extra: "", refTier: 2 },
-            { count: r3, tier: 3, name: "Духовная", cls: "pill-t3", qi: game.getPillQi(3), extra: "+Дао и шанс", refTier: 3 },
+            { count: r3, tier: 3, name: "Духовная", cls: "pill-t3", qi: spiritual.qi, extra: [spiritual.dao && "+Дао", spiritual.breakthroughBonus && "+шанс"].filter(Boolean).join(" ") || (spiritual.useful ? "" : "Предел"), refTier: 3 },
             { count: r4, tier: 4, name: "Небесная", cls: "pill-t4", qi: game.getPillQi(4), extra: "+характеристика", refTier: 0 }
         ];
 
@@ -291,7 +305,7 @@ function updateTickUI() {
             const tip = tips[t.tier] || "";
             const qiFull = t.tier <= 2 && game.qi >= game.qiNeeded();
             const closedLife = !!(game.gameOver || game.pendingRebirth);
-            const canUse = !closedLife && !qiFull && t.count >= amount;
+            const canUse = !closedLife && !qiFull && t.count >= amount && (t.tier !== 3 || spiritual.useful);
             const useLimit = closedLife ? "Жизнь завершена. "
                 : qiFull ? "Ци полна. "
                 : t.count < amount ? "Недостаточно пилюль. " : "";
@@ -372,7 +386,7 @@ function _updateInsightButtons() {
         const purchase = game.getInsightPurchaseInfo(10);
         btnBulk.disabled = !game.canBuyInsight(10);
         btnBulk.textContent = `До 10 раз (${purchase.cost} эссенции)`;
-        btnBulk.title = `Провести до ${purchase.count} ${_plural(purchase.count, 'занятия', 'занятий', 'занятий')}. Расход: ${purchase.cost} эссенции.`;
+        btnBulk.title = insightPurchaseTip(purchase);
     }
 }
 
@@ -397,6 +411,14 @@ function _updateTechXpBars() {
         const lvlEl = card.querySelector(".tech-level");
         if (lvlEl) lvlEl.textContent = `Уровень ${level}/${tech.maxLevel}`;
         // Скорость XP + тултип
+        const memoryEl = card.querySelector(".tech-memory");
+        if (memoryEl) {
+            const memory = _techMemoryText(techId);
+            if (memoryEl.textContent !== memory) {
+                memoryEl.textContent = memory;
+                memoryEl.hidden = !memory;
+            }
+        }
         const speedEl = card.querySelector(".tech-xp-speed");
         if (speedEl && !atMax && game.isTechEquipped(techId)) {
             const tipEl = speedEl.querySelector(".tech-speed-tip");
@@ -423,6 +445,10 @@ function _updateTechXpBars() {
 
 // === ПОЛНОЕ ОБНОВЛЕНИЕ (вызывается из событий, НЕ из тика) ===
 function updateUI() {
+    if (game._catchingUp) {
+        game._clockNeedsUpdate = true;
+        return;
+    }
     if (typeof renderPracticePlan === 'function') renderPracticePlan();
     if (deferUIRender(updateUI)) return;
     const realm = REALMS[game.realmIndex];
@@ -690,7 +716,9 @@ function updateUI() {
             const ascendedPerk = ascension
                 ? ` | ★${ascLevel}: ${_v2UpdateCopy(ascension.desc)}. Указанные значения заменяют базовые.`
                 : "";
-            tipBody.textContent = `Тело задаёт особенности этой жизни. ${_v2UpdateCopy(body.description)}${basePerk}${ascendedPerk}`;
+            const gift = game.bodyLegacy?.trainingId && game.getLegacyTrainingMultiplier(game.bodyLegacy.trainingId) === 1
+                ? "" : describeBodyLegacy(game.bodyLegacy);
+            tipBody.textContent = `Тело задаёт особенности этой жизни. ${_v2UpdateCopy(body.description)}${basePerk}${ascendedPerk}${gift ? ` Наследство. ${gift}` : ""}`;
         }
     }
 
@@ -737,7 +765,7 @@ function updateUI() {
                 return el ? `<span style="color:${el.color}">${el.icon} ${el.name}</span>` : eid;
             });
             const resonance = game.getElementalResonance();
-            let html = `<div class="tip-flavor" style="border-color:#888">Стихии определяют совместимость с техниками и сектами. Одинаковые элементы у техник дают бонус к эффекту.</div>`;
+            let html = `<div class="tip-flavor" style="border-color:#888">Если стихия техники совпадает со стихией корня, её эффект усиливается на 25%, а обучение ускоряется на 50%.</div>`;
             html += `<div class="tip-mods">${elemParts.join(" ")}`;
             if (resonance > 0) html += ` <span class="tip-mod tip-mod-good">Резонанс: +${resonance * 12}% ци</span>`;
             html += `</div>`;
@@ -757,6 +785,7 @@ function updateUI() {
         if (spiMult > 1) parts.push(`Дух: ×${spiMult.toFixed(2)}`);
         const meditationMult = game.getMeditationBoostMultiplier();
         if (meditationMult > 1) parts.push(`Усиление медитации: ×${meditationMult.toFixed(2)}`);
+        if (!game.expedition && game.getAdventureMeditationMultiplier() > 1) parts.push("Чтение записей Юнь: ×2");
         const strMult = game.getStrengthMultiplier();
         if (strMult > 1) parts.push(`Сила: ×${strMult.toFixed(2)}`);
         const qiMult = game.getQiMultiplier();
@@ -773,7 +802,7 @@ function updateUI() {
         if (karmaMult > 1) parts.push(`Карма: ×${karmaMult.toFixed(2)}`);
         const elemMult = game.getElementalMultiplier();
         if (elemMult > 1) parts.push(`Совпадение стихий: ×${elemMult.toFixed(2)}`);
-        tipQiRate.textContent = game.expedition ? "В экспедиции ци не накапливается. Медитация возобновится после возвращения; характеристики и техники продолжают тренироваться." : "Скорость пополнения ци при медитации. Множители перемножаются. " + parts.join(" | ");
+        tipQiRate.textContent = game.expedition ? "Медитация в походе не даёт ци. " + expeditionPracticeHint() : "Скорость пополнения ци при медитации. Множители перемножаются. " + parts.join(" | ");
     } else if (tipQiRate) {
         tipQiRate.textContent = "";
     }
@@ -786,7 +815,8 @@ function updateUI() {
     if (btChanceText) {
         if (game.realmIndex >= 3) {
             const chance = game.getBreakthroughChance();
-            btChanceText.textContent = `Успех прорыва: ${(chance * 100).toFixed(0)}%`;
+            const prep = game.getJadePreparation();
+            btChanceText.textContent = `Успех прорыва: ${(chance * 100).toFixed(0)}%${prep.points ? " · Нефрит +" + prep.points + " п.п." : ""}`;
             btChanceText.style.color = chance >= 0.7 ? "#6aea8a" : chance >= 0.5 ? "#eebb44" : "#ee7a7a";
 
             const demonChance = game.getEffectiveDemonChance();
@@ -795,13 +825,13 @@ function updateUI() {
                 const realmLoss = game.getDemonRealmLoss();
                 const rawChance = game.getDemonChance();
                 const bodyPerks = game.getActiveBodyPerks();
-                const flatRed = (bodyPerks.demonReduction || 0) + game.getFormationBonus("demonReduction") + game.getArtifactBonus("demonReduction") * 0.01;
+                const flatRed = game.getDemonProtection();
                 const demonPctLoss = bodyPerks.demonStatPct || 0;
                 const statLoss = demonPctLoss > 0
                     ? `${Math.round(demonPctLoss * 100)}% силы, духа и удачи`
                     : `до ${Math.min(Math.floor(realmLoss * 1.5) + 1, 6)} силы, духа и удачи`;
-                const daoPressure = game.daoLevel >= 25 ? 15 : game.daoLevel >= 17 ? 10 : game.daoLevel >= 9 ? 5 : 0;
-                const threshold = 0.65 + daoPressure / 100;
+                const threshold = game.getDemonThreshold();
+                const daoPressure = Math.round(threshold * 100) - 65;
                 const fmt = value => value > 0 && value < 0.001 ? "<0,1" : (Math.round(value * 1000) / 10).toLocaleString("ru-RU");
                 const daoLoss = Math.min(game.daoLevel || 0, Math.max(0, realmLoss - 1));
                 const realmWord = realmLoss === 1 ? "ступень" : "ступени";
@@ -814,6 +844,13 @@ function updateUI() {
                     `После защиты демон отбрасывает на ${realmLoss} ${realmWord}, обнуляет ци и возвращает на первый подуровень; потери характеристик: ${statLoss}.${daoLoss ? ` Дао: −${daoLoss} ур.` : ""} Откат может сократить предел жизни и снять лишние экипированные техники.`
                 ];
                 if (game.flags._pillBreakthroughBonus) parts.splice(2, 0, "Духовная пилюля повышает шанс успешного прорыва, но при провале уже израсходована и риск демона не снижает.");
+                if (prep.points > 0) parts.push("Подготовка Нефрита помогает самому прорыву. Для проверки демона её бонус уже израсходован.");
+                if (game.bodyLegacy?.combatPower > 0) parts.push("Когда риск демона появляется, наследие Сосуда добавляет к нему 5 п.п. до применения защиты и в пределах 80%.");
+                if (game.flags.abyssDemonChoice === "accepted") {
+                    parts.push("Демон принят. Риск после защиты снижен вдвое. Итоговая карма этой жизни уменьшится на 40%, даже после ухода из Культа.");
+                } else if (game.sect?.id === "abyss_cult" && !game.flags.abyssDemonChoice) {
+                    parts.push("После первой защиты Культ позволит один раз принять демона. Это отменит откат и вдвое снизит дальнейший риск ценой 40% кармы за жизнь.");
+                }
                 tipDemon.textContent = parts.join(" | ");
             } else if (demonEl) {
                 demonEl.style.display = "none";
@@ -836,6 +873,7 @@ function updateUI() {
             if (mortalSteps > 0) realmPenalty += mortalSteps * 0.10;
             const immortalSteps = Math.max(0, game.realmIndex - 10);
             if (immortalSteps > 0) realmPenalty += immortalSteps * 0.15;
+            realmPenalty += (game.subLevel - 1) * 0.025;
             const baseChance = 0.70 - realmPenalty;
             parts.push(`База: ${(baseChance * 100).toFixed(0)}%`);
             const totalLuck = game.luck + game.getFormationBonus("luck") + game.getArtifactBonus("luck");
@@ -854,6 +892,10 @@ function updateUI() {
             if (bodyB > 0) parts.push(`Тело: +${(bodyB * 100).toFixed(1)}%`);
             const pillB = game.flags._pillBreakthroughBonus || 0;
             if (pillB > 0) parts.push(`Духовная пилюля: +${(pillB * 100).toFixed(0)} процентных пунктов на эту попытку`);
+            const prep = game.getJadePreparation();
+            if (prep.available) {
+                parts.push(`Нефритовая Чистота · +${prep.points} п.п. за подготовку. Медитация с полной ци даёт +1 п.п. каждые 5 лет, до +10 п.п. Подготовка расходуется при попытке и пропадает при выходе из секты.`);
+            }
             const techLuckB = game.getTechBonus("luck") * 0.01;
             if (techLuckB > 0) parts.push(`Удача техник: +${(techLuckB * 100).toFixed(2)}%`);
             if (game.flags.prophetic_dream) parts.push("Пророческий сон: +5%");
@@ -951,6 +993,11 @@ function updateUI() {
         const realMileCount = game.milestones.filter(id => MILESTONES.some(m => m.id === id)).length;
         mileBadge.textContent = `${realMileCount}/${MILESTONES.length}`;
     }
+    if (document.getElementById("tab-milestones")?.classList.contains("active")) {
+        const shown = document.getElementById("milestones-list")?.dataset;
+        if (shown?.milestones !== String(game.milestones.length) ||
+            shown?.expeditions !== String(game.prestige.expeditionsCompleted)) renderMilestones();
+    }
 
     // Артефакты badge
     const artBadge = document.getElementById("art-count");
@@ -1003,8 +1050,9 @@ function updateUI() {
             expInfoEl.style.display = "";
             const expNameEl = document.getElementById("expedition-name");
             const expTimeEl = document.getElementById("expedition-time");
-            if (expNameEl && loc) { expNameEl.textContent = game.getLocationName(loc.id); expNameEl.style.color = loc.color; }
-            if (expTimeEl) expTimeEl.textContent = `${game.getExpeditionTimeLeft()} лет`;
+            if (expNameEl && loc) { expNameEl.textContent = game.getExpeditionName(loc.id, game.expedition.mode); expNameEl.style.color = loc.color; }
+            const yearsLeft = game.getExpeditionTimeLeft();
+            if (expTimeEl) expTimeEl.textContent = `${yearsLeft} ${_plural(yearsLeft, "год", "года", "лет")}`;
         } else {
             expInfoEl.style.display = "none";
         }
@@ -1049,11 +1097,7 @@ function updateUI() {
                 parts.push(`Множитель ци: ×${karmaMult.toFixed(2)}`);
                 // Бонус кармы от ачивок
                 if (game.prestige.totalRebirths >= 1) {
-                    let achBonus = 0;
-                    for (const mid of game.milestones) {
-                        const m = MILESTONES.find(x => x.id === mid);
-                        if (m && (m.tier === "bronze" || m.tier === "silver" || m.tier === "gold")) achBonus++;
-                    }
+                    const achBonus = game.getMilestoneKarma().percent;
                     if (achBonus > 0) parts.push(`Достижения: +${achBonus}% карма`);
                 }
                 tipKarma.textContent = "Карма сохраняется между жизнями. Ею покупают постоянные улучшения; вся накопленная карма также ускоряет медитацию. " + parts.join(" | ");
@@ -1071,7 +1115,7 @@ function updateUI() {
 
     // Табы
     const sectTabBtn = document.getElementById("tab-btn-sect");
-    if (sectTabBtn) sectTabBtn.style.display = r >= 1 ? "" : "none";
+    if (sectTabBtn) sectTabBtn.style.display = r >= 1 || game.sect || game.getActiveBodyPerks().sectFromRealm0 ? "" : "none";
     const sectMissionBadge = document.getElementById("sect-mission-badge");
     if (sectMissionBadge && game.sect) {
         const completable = game.sectMissions.filter((m, i) => m?.templateId && game.canCompleteSectMission(i)).length;
@@ -1087,10 +1131,11 @@ function updateUI() {
         sectMissionBadge.style.display = "none";
     }
     const expTabBtn = document.getElementById("tab-btn-expeditions");
-    if (expTabBtn) expTabBtn.style.display = r >= 1 ? "" : "none";
+    const canDepart = LOCATIONS.some(loc => game.canStartExpedition(loc.id));
+    if (expTabBtn) expTabBtn.style.display = r >= 1 || canDepart || game.expedition || game.lastExpeditionReward ? "" : "none";
     const expBadge = document.getElementById("expedition-badge");
     if (expBadge) {
-        if (!game.expedition && game.sect) {
+        if (canDepart) {
             expBadge.textContent = "!";
             expBadge.style.display = "";
             expBadge.style.color = "#6aea8a";
@@ -1128,7 +1173,7 @@ function updateUI() {
     const pillsRow = document.getElementById("pills-row");
     if (pillsRow) pillsRow.style.display = (game.pills > 0 || r >= 1 || hasReborn) ? "" : "none";
     const essenceRow = document.getElementById("essence-row");
-    if (essenceRow) essenceRow.style.display = (game.daoEssence > 0 || r >= 1 || game.techniques.length > 0) ? "" : "none";
+    if (essenceRow) essenceRow.style.display = (game.daoEssence > 0 || r >= 1 || hasReborn) ? "" : "none";
     const dustRow = document.getElementById("dust-row");
     if (dustRow) dustRow.style.display = (game.artifactDust > 0 || r >= 3) ? "" : "none";
     const scrollsRow = document.getElementById("scrolls-row");
@@ -1202,6 +1247,12 @@ function _updateDeathBanner() {
 
 function _updateSectMissionProgress() {
     if (!game.sectMissions || game.sectMissions.length === 0) return;
+    // Между годовыми обновлениями тренировка может заполнить шкалу Дао.
+    const missions = document.querySelector("#tab-sect.active .sect-missions");
+    if (missions && missions.dataset.daoRoom !== String(game.getDaoProgressRoom() > 0)) {
+        renderSects();
+        return;
+    }
 
     const cards = document.querySelectorAll(".sect-mission-card[data-index]");
     cards.forEach(card => {
@@ -1269,7 +1320,7 @@ function _updateExpeditionProgress() {
     const pct = (progress * 100).toFixed(0);
 
     if (bar) bar.style.width = pct + "%";
-    if (text) text.textContent = `${pct}% — осталось ${timeLeft} лет`;
+    if (text) text.textContent = `${pct}% — осталось ${timeLeft} ${_plural(timeLeft, "год", "года", "лет")}`;
 }
 
 function _updateAdventureProgress() {
@@ -1313,8 +1364,12 @@ function updateActivityBars() {
         medBar.style.width = pct + "%";
         const medRow = medBar.closest(".activity-row");
         medInfo.textContent = game.expedition ? "Приостановлена" : `Ци ${pct.toFixed(0)}%`;
-        medInfo.title = game.expedition ? "В экспедиции медитация не даёт ци; после возвращения она возобновится." : `Накоплено ${Math.floor(game.qi)} из ${needed} ци. Скорость: +${game.qiPerSec()} ци/сек.`;
-        if (medRow) medRow.title = game.expedition ? "Возобновится после похода." : "Накапливает ци для прорыва.";
+        medInfo.title = game.expedition ? "Медитация в походе не даёт ци. " + expeditionPracticeHint() : `Накоплено ${Math.floor(game.qi)} из ${needed} ци. Скорость: +${game.qiPerSec()} ци/сек.`;
+        if (medRow) medRow.title = game.expedition ? medInfo.title : "Накапливает ци для прорыва.";
+        if (!game.expedition && game.getJadePreparation().available) {
+            medInfo.title += " При полной ци каждые 5 лет медитации дают +1 п.п. к шансу ближайшего прорыва, до +10 п.п.";
+            if (medRow) medRow.title = medInfo.title;
+        }
     }
 
     // Сила

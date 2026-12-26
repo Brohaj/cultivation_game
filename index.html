@@ -1,6 +1,24 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Путь Культиватора · 0.7</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui/theme.css"><link rel="stylesheet" href="ui/sect.css"><link rel="stylesheet" href="ui/expeditions.css"><link rel="stylesheet" href="ui/artifacts.css"><link rel="stylesheet" href="ui/pills.css"><link rel="stylesheet" href="ui/formations.css"><link rel="stylesheet" href="ui/scenery-base.css"><link rel="stylesheet" href="ui/scenery.css"><link rel="stylesheet" href="ui/disciples.css"></head>
 <body class="ui-v2">
+    <dialog id="abyss-choice" class="modal" aria-labelledby="abyss-title" aria-describedby="abyss-context" oncancel="event.preventDefault()">
+        <span class="v2-eyebrow">Культ Бездны · выбор на одну жизнь</span>
+        <h2 id="abyss-title" tabindex="-1" autofocus>Внутренний демон</h2>
+        <p id="abyss-context">Прорыв сорвался. Потери за провал уже учтены. Игра остановлена до вашего решения.</p>
+        <section>
+            <h3>Подавить демона</h3>
+            <p id="abyss-setback"></p>
+            <p id="abyss-age"></p>
+            <button type="button" class="btn btn-secondary" onclick="game.resolveAbyssChoice('suppressed')">Подавить · принять откат</button>
+        </section>
+        <section>
+            <h3>Принять демона</h3>
+            <p>Вы сохраните ступень, Дао и характеристики. До конца жизни риск встречи при провале снизится вдвое. Демону достанется 40% итоговой кармы, даже если вы покинете Культ.</p>
+            <p id="abyss-risk"></p>
+            <button type="button" class="btn btn-danger-btn" onclick="game.resolveAbyssChoice('accepted')">Принять · −40% кармы</button>
+        </section>
+    </dialog>
+
     <!-- Модалка перерождения -->
     <div id="rebirth-modal" class="modal-overlay">
         <div class="modal rebirth-modal">
@@ -90,7 +108,7 @@
 <button class="tab-btn" data-tab="artifacts" id="tab-btn-artifacts" style="display:none">Артефакты <span id="art-count" class="badge">0/4</span></button>
 <button class="tab-btn" data-tab="techniques" id="tab-btn-techniques" style="display:none">Техники <span id="tech-count" class="badge">0</span></button></nav>
 <div id="tab-cultivation" class="tab-content active"><div id="practice-plan-panel" class="karma-path-tool" style="display:none"></div>
-<section class="v2-goal"><div class="v2-goal-heading"><div><span class="v2-eyebrow">Культивация</span><h2 id="v2-goal-title">Смертный · начальный</h2></div><div id="v2-goal-checklist" class="v2-checklist"></div></div><p id="v2-next-step" class="v2-next-step"></p>
+<section class="v2-goal"><div class="v2-goal-heading"><div><span class="v2-eyebrow">Культивация</span><h2 id="v2-goal-title">Смертный · начальный</h2></div><div id="v2-goal-checklist" class="v2-checklist"></div></div><p class="v2-next-step"><span id="v2-next-step"></span> <button type="button" id="read-ascension" aria-controls="ascension-story" hidden>Прочитать финал демоверсии</button></p>
                     <div class="qi-section v2-progress">
                         <h3 id="main-progress-title">Ци для прорыва</h3>
                         <div class="qi-bar-container">
@@ -148,14 +166,14 @@
                 </div>
 <div id="tab-options" class="tab-content">
                     <div class="options-section">
-                        <h3>Сохранение второй версии</h3>
+                        <h3>Сохранение игры</h3>
                         <div class="options-list">
                             <button id="btn-save" class="btn btn-small btn-secondary">Сохранить</button>
-                            <button class="btn btn-small btn-secondary" onclick="exportSave()">Скачать сохранение</button>
-                            <button class="btn btn-small btn-secondary" onclick="exportDetailedSave()">Сохранить отчёт</button>
-                            <button class="btn btn-small btn-secondary" onclick="importSave()">Загрузить сохранение</button>
+                            <button class="btn btn-small btn-secondary" onclick="exportSave()">Скопировать сохранение</button>
+                            <button class="btn btn-small btn-secondary" onclick="exportDetailedSave()">Скопировать отчёт</button>
+                            <button class="btn btn-small btn-secondary" onclick="importSave()">Вставить сохранение</button>
                         </div>
-                        <p class="options-hint">Игра сохраняется сама каждые 30 секунд. Сохранение второй версии отдельное: первая версия продолжит с прежнего места. При первом открытии сюда копируется её прогресс, если он есть.</p>
+                        <p class="options-hint">В этом браузере хранится одно сохранение. Во время игры оно обновляется каждые 30 секунд. Для переноса прогресса скопируйте текст сохранения и вставьте его в другом браузере. Импорт заменит текущую игру.</p>
                     </div>
                     <div class="options-section">
                         <h3>Скорость</h3>
@@ -212,7 +230,7 @@
 <div id="tab-guide" class="tab-content"><span class="v2-eyebrow">Можно читать по мере игры</span><h2>Понятный путеводитель</h2><p class="v2-inline-help">Цель — расти, продлевать жизнь и открывать новые возможности. Текущая задача всегда указана на экране культивации.</p><div class="v2-faq"><h3>Как играть</h3>
 <details class="v2-details"><summary>Что делать в начале?</summary><p>Выберите медитацию и дождитесь полной шкалы ци. Нажмите «Совершить прорыв» — герой перейдёт на следующий уровень. Если нужна боевая мощь, тренируйте силу; для более быстрой медитации и обучения — дух.</p></details>
 <details class="v2-details"><summary>Тренировки и путь секты — это одно и то же?</summary><p>Тренировки повышают силу, дух и удачу. Выбранная характеристика растёт на полной скорости, остальные — на 15%. Во время медитации все характеристики растут на 15%.</p><p>Путь секты (Дао) появляется с Золотого Ядра. Для него нужна определённая тренировка: она указана рядом со шкалой. Каждый следующий прорыв требует ещё одного уровня пути.</p></details>
-<details class="v2-details"><summary>Почему остановилось накопление ци?</summary><p>Ци от медитации растёт только при выбранной медитации, пока герой не в походе. В походе тренировки характеристик и обучение техник продолжаются. Полная шкала ци ждёт прорыва.</p></details>
+<details class="v2-details"><summary>Почему остановилось накопление ци?</summary><p>Медитация даёт ци до заполнения шкалы. В походе она приостановлена. Можно вручную выбрать тренировку и после возвращения снова включить медитацию.</p><p>За 50 успешных походов суммарно по всем жизням вы получите достижение «Опытный странник». С этого момента при отправлении с медитации герой сам выбирает тренировку своей секты, а без секты закаляет тело. По возвращении он продолжит медитацию. Ручной выбор занятия и «Расписание практики» имеют приоритет.</p></details>
 <details class="v2-details"><summary>Что происходит при провале прорыва?</summary><p>Вы теряете ци и накопленный опыт до следующего уровня пути секты. Бонус сохранения ци уменьшает потери. На высоких ступенях возможна потеря характеристик или внутренний демон: он может отбросить на несколько ступеней. Риск и последствия указаны рядом с прорывом; первый демон в каждой жизни автоматически отражается.</p></details>
 <details class="v2-details"><summary>Зачем вступать в секту?</summary><p>Секта открывает свой путь, техники, задания и формации. Задания дают вклад — очки для повышения ранга. С Золотого Ядра путь секты нужен для дальнейших прорывов.</p></details>
 <details class="v2-details"><summary>Что сохранится после рассеивания культивации?</summary><p>Карма, постоянные улучшения, достижения и открытые формации сохранятся. Ступень, характеристики, членство в секте, уровни пути и формаций начинают расти заново. Перенос ресурсов и артефактов зависит от тела и постоянных улучшений; точные потери указаны перед перерождением.</p><p>Рассеивание культивации доступно с Золотого Ядра от 150 лет; «Ранняя Мудрость» снижает этот возраст. Естественная смерть от старости даёт на 50% больше кармы.</p></details>
@@ -222,6 +240,16 @@
 </main>
 <aside class="panel v2-event-panel v2-chronicles" aria-label="События мира">
 <div class="v2-event-heading"><h2>Хроники</h2><button id="btn-log-time-toggle" class="log-time-toggle" title="Показывать мировой год или возраст героя">Мир</button></div>
+<section id="first-ascension" class="v2-breakthrough-scene" data-kind="ascension" hidden>
+    <button id="ascension-toggle" type="button" aria-controls="ascension-story" aria-expanded="false">Первое вознесение</button>
+    <div id="ascension-story" hidden>
+        <p id="ascension-date" class="v2-eyebrow"></p>
+        <h3>Незнакомое утро</h3>
+        <p id="ascension-keepsake"></p>
+        <p id="ascension-ending"></p>
+        <p class="ascension-note">Конец демоверсии. Можно продолжить игру и вернуться к этой записи в любой жизни.</p>
+    </div>
+</section>
 <div id="v2-event-attention" class="v2-event-attention" hidden><span id="v2-event-attention-text"></span><button class="btn btn-small" onclick="switchTab('adventures')">К приключениям</button></div>
 <div class="v2-log-filters" role="group" aria-label="Фильтр событий"><button class="btn btn-small btn-secondary active" data-log-filter="all" aria-pressed="true">Все</button><button class="btn btn-small btn-secondary" data-log-filter="important" aria-pressed="false">Важное</button><button id="v2-log-latest" class="btn btn-small" hidden>↓ Новое</button></div>
 <div id="event-log" class="event-log" role="log" aria-label="Хроники жизни"></div>
@@ -272,9 +300,11 @@
 
     <!-- Game logic -->
     <script src="game/state.js"></script>
+    <script src="game/narrative.js"></script>
     <script src="game/formulas.js"></script>
     <script src="game/techniques.js"></script>
     <script src="game/actions.js"></script>
+    <script src="game/abyss.js"></script>
     <script src="game/world.js"></script>
     <script src="game/prestige.js"></script>
     <script src="game/sects.js"></script>
@@ -285,6 +315,7 @@
     <script src="game/artifacts.js"></script>
     <script src="game/formations.js"></script>
     <script src="game/karma-paths.js"></script>
+    <script src="game/legacy.js"></script>
     <script src="game/lifecycle.js"></script>
 
     <!-- Current interface -->
@@ -298,7 +329,9 @@
     <script src="ui/sects.js"></script>
     <script src="ui/expeditions.js"></script>
     <script src="ui/adventures.js"></script>
+    <script src="ui/legacy.js"></script>
     <script src="ui/modals.js"></script>
+    <script src="ui/abyss.js"></script>
     <script src="ui/init.js"></script>
     <script src="ui/interface.js"></script>
     <script src="ui/sections.js"></script>

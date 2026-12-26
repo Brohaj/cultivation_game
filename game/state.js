@@ -21,6 +21,9 @@ const game = {
     artifactDust: 0,
     daoProgress: 0,           // Прогресс постижения Дао (абсолютное значение)
     daoLevel: 0,              // Уровень Дао (сколько раз заполнил бар)
+    daoMemoryRecords: {},     // Рекорды, с которыми началась эта жизнь
+    jadeMeditationTicks: 0,
+    bodyLegacy: null,         // Дар только непосредственного предшественника
     refinedPills: 0,         // Тир 2: Очищенная Пилюля
     spiritualPills: 0,       // Тир 3: Духовная Пилюля
     heavenlyPills: 0,        // Тир 4: Небесная Пилюля
@@ -42,6 +45,9 @@ const game = {
     techXP: {},           // { techId: currentXP } — XP техник (jobs)
     _pendingInsightXP: null, // совместимость: остаток оплаченного XP из старого сейва
     _insightTicksLeft: 0,    // legacy; новые покупки выдаются немедленно
+    _autoAscendEnabled: true,
+    _autoExpeditionEnabled: true,
+    _autoRefineEnabled: true,
     spiritualRoot: null,
     milestones: [],
     totalMeditations: 0,
@@ -61,7 +67,9 @@ const game = {
     practicePlan: null,        // выбранный план занятий текущей жизни
 
     // Экспедиции
-    expedition: null,           // { locationId, startYear, baseDuration, rewardMultipliers } или null
+    expedition: null,           // снимок маршрута, срока и наград на момент отправления
+    _lastExpeditionId: null,
+    _lastExpeditionMode: "regular",
     ascendedLocations: {},      // { locationId: 1|2 } — ступени вознесения, сброс при перерождении
     expeditionCompletions: {},  // { locationId: count } — счётчик завершений по локации
 
@@ -85,10 +93,17 @@ const game = {
         karmaSpent: 0,           // сумма фактически оплаченной кармы
         totalRebirths: 0,
         qualifiedRebirths: 0,
+        lifetimeBreakthroughs: 0,
+        expeditionsCompleted: 0, // успешные возвращения из всех царств за все жизни
         bodyLives: {},          // квалифицированные жизни по происхождению
+        hiddenTechMemory: {},
+        moonArmorPriority: false,
         permanentMilestones: [],
         karmaUpgrades: {},
         lastBody: "peasant",
+        previousLife: null,      // мировой год и одно воспоминание о предшественнике
+        firstAscension: null,    // финал демоверсии, доступен во всех следующих жизнях
+        lastNineSunsYear: null,
         bodyAscensions: {},      // { bodyId: level } — вознесения тел
         worldAge: 0,             // мировое время при перерождении
         daoLevels: {},           // { sectId: maxLevel } — макс уровень Дао по секте (перманентный)

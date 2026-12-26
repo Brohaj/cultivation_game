@@ -12,6 +12,15 @@ const ARTIFACT_TIERS = {
     divine:    { name: "Божественный",  mult: 6,    maxLevel: 15, color: "#ffe080", dropWeight: 0.5 },
 };
 
+// Верхние границы броска в порядке качества. Нужны и генератору, и подсказке в царстве.
+const ARTIFACT_TIER_ORDER = Object.keys(ARTIFACT_TIERS);
+const ARTIFACT_TIER_CDF = (() => {
+    const weights = ARTIFACT_TIER_ORDER.map(id => ARTIFACT_TIERS[id].dropWeight);
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    let accumulated = 0;
+    return weights.map(weight => (accumulated += weight) / total);
+})();
+
 // === СЛОТЫ ===
 const ARTIFACT_SLOTS = ["weapon", "armor", "accessory", "treasure"];
 
@@ -297,6 +306,14 @@ const DISASSEMBLE_DUST = {
 const DISASSEMBLE_ESSENCE = {
     common: 1, uncommon: 3, rare: 8, epic: 20, legendary: 50, divine: 150
 };
+
+// В Лунном Озере опыт пути зависит только от исходного качества артефакта.
+const DISASSEMBLE_DAO = {
+    common: 3, uncommon: 6, rare: 12, epic: 18, legendary: 24, divine: 30
+};
+
+// Божественные артефакты можно разбирать только по одному.
+const BULK_DISASSEMBLE_TIERS = Object.keys(ARTIFACT_TIERS).filter(tier => tier !== "divine");
 
 // === МАКС. ИНВЕНТАРЬ ===
 // Увеличен для системы слияния (PEN требует 32 +10 артефакта одного слота)

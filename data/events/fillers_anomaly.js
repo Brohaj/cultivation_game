@@ -50,6 +50,9 @@ EVENTS.push(
         condition: (g) => g.realmIndex >= 6 && g.realmIndex <= 9 && g.years - (g.flags._cd_shadow || 0) >= 50,
         effect: (g) => {
             g.flags._cd_shadow = g.years;
+            if (g.sect?.id === "abyss_cult" && g.daoLevel >= 16) {
+                return "От радости вы не сразу разглядели меч в руке вернувшейся тени. Ваша ладонь была пуста.";
+            }
             return "Вы старались не думать об этом до конца дня.";
         }
     },

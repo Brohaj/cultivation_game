@@ -12,6 +12,7 @@ function test(name, fn) {
 function liuContext() {
     const ctx = createContext();
     ctx.run(`game.realmIndex=4; game.years=500; game.strength=100; game.spirit=100;
+        game.sect={id:'jade_purity',rank:0,contribution:0};
         game.flags.joinedSect=true; game.flags.sect_crisis_step=2; game.flags.sect_crisis_year=450;
         var crisis=EVENT_CHAINS.find(e=>e.chainId==='sect_crisis' && e.step===3);
         game.addAdventureRumor('elder_betrayal'); game.acceptAdventure('elder_betrayal');
@@ -130,7 +131,7 @@ test('Явный сюжетный слух не ждёт случайного т
 
 test('Сюжетные слухи выдаются цепочками, а случайный поиск их не открывает', () => {
     const ctx = createContext();
-    ctx.run('game.realmIndex=4;game.flags.joinedSect=true;');
+    ctx.run("game.realmIndex=4;game.flags.joinedSect=true;game.sect={id:'jade_purity',rank:0,contribution:0};");
     assert.equal(ctx.run("game._getAvailableAdventureRumors().some(a=>a.id==='crane_peak'||a.id==='elder_betrayal')"), false);
     ctx.run(`game.strength=1;game.flags.ancient_step=3;game.flags.ancient_year=0;game.years=100;
         EVENT_CHAINS.find(e=>e.chainId==='ancient'&&e.step===4).effect(game);`);

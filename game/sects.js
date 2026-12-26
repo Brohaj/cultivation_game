@@ -32,13 +32,18 @@ Object.assign(game, {
         // Гений Секты (вознесение): стартовый ранг
         const bodyPerks = this.getActiveBodyPerks();
         const ranks = getSectRanks(sectId);
-        const startRank = Math.max(0, Math.min(bodyPerks.startRank || 0, ranks.length - 1));
+        const recommended = this.bodyLegacy?.recommendation === true;
+        const startRank = Math.min(Math.max(bodyPerks.startRank || 0, recommended ? 1 : 0), ranks.length - 1);
 
         this.sect = {
             id: sectId,
             rank: startRank,
             contribution: 0
         };
+        if (recommended) {
+            this.sect.recommended = true;
+            delete this.bodyLegacy.recommendation;
+        }
         // Выучить технику секты (начальная)
         const techData = SECT_TECHNIQUES[sect.technique];
         if (techData && !this.hasTechnique(techData.id)) {
@@ -67,12 +72,17 @@ Object.assign(game, {
         }
 
         this.flags.joinedSect = true;
+        this.syncEarnedDepths();
+        this.resumeSectCrisis();
         // Перманентный трекинг посещённых сект (для достижений)
         const visitedKey = "visited_sect_" + sectId;
         if (!this.prestige.permanentMilestones.includes(visitedKey)) {
             this.prestige.permanentMilestones.push(visitedKey);
         }
-        addLog(`Вы вступили в "${sect.name}"!`, "breakthrough");
+        if (this.getCurrentEra().id === "desolation") {
+            addLog(sect.desolation, "event");
+        }
+        addLog(`Вас приняли в школу «${sect.name}».`, "breakthrough");
         // Кулдаун заданий: 5 лет если недавно покидали секту
         const leftYear = this.flags.leftSectYear || 0;
         const rejoinCooldown = 5;
@@ -89,12 +99,28 @@ Object.assign(game, {
         this.checkMilestones();
         if (typeof this._getDiscipleState === "function") this._getDiscipleState().sectId = this.sect.id;
         if (typeof this.getDiscipleCandidates === "function") this.getDiscipleCandidates();
+        this.syncExpeditionPractice();
         updateUI();
         return true;
     },
 
+    getSectTechniques() {
+        const sect = SECTS.find(s => s.id === this.sect?.id);
+        return sect ? [SECT_TECHNIQUES[sect.technique], SECT_TECHNIQUES[sect.advancedTechnique]].filter(Boolean) : [];
+    },
+
+    getMaxAgeAfterLeavingSect() {
+        const excludeIds = this.getSectTechniques().map(t => t.id);
+        const lifespan = this.getTechBonus("lifespan", { excludeIds });
+        return this.maxAge(lifespan + this.getArtifactBonus("lifespan") * 0.01);
+    },
+
     leaveSect() {
+        if (this.flags.abyssDemonChoice === "pending") return false;
         if (!this.sect || this.gameOver || this.pendingRebirth) return false;
+        this.rememberMoonLeadership(this.getSectRankIndex());
+        this.syncEarnedDepths();
+        this.pauseSectCrisis();
         if (typeof this._clearDiscipleRoster === "function") this._clearDiscipleRoster();
         const sect = SECTS.find(s => s.id === this.sect.id);
         // Сохранить уровень Дао перед уходом
@@ -104,42 +130,30 @@ Object.assign(game, {
         }
         const daoLabel = sect ? (sect.daoDisplayName || "Дао") : "Дао";
         addLog(`Вы покинули "${sect ? sect.name : 'секту'}". ${daoLabel} (ур. ${this.daoLevel}) сохранён в памяти, но при вступлении в новую секту постижение начнётся с нуля — это другой Путь.`, "system");
-        // Снять и заблокировать техники секты
-        if (sect) {
-            const sectTechIds = [];
-            if (sect.technique) {
-                const bt = SECT_TECHNIQUES[sect.technique];
-                if (bt) sectTechIds.push(bt.id);
-            }
-            if (sect.advancedTechnique) {
-                const at = SECT_TECHNIQUES[sect.advancedTechnique];
-                if (at) sectTechIds.push(at.id);
-            }
-            for (const tid of sectTechIds) {
-                // Снять из экипированных
-                const eqIdx = this.equippedTechniques.indexOf(tid);
-                if (eqIdx !== -1) {
-                    this.equippedTechniques.splice(eqIdx, 1);
-                    const tech = TECHNIQUES.find(t => t.id === tid);
-                    addLog(`Техника "${tech ? tech.name : tid}" снята — вы покинули секту.`, "system");
-                }
-                // Убрать из изученных
-                const tIdx = this.techniques.indexOf(tid);
-                if (tIdx !== -1) this.techniques.splice(tIdx, 1);
-            }
-            // Убрать техники секты из глобального массива
-            for (let i = TECHNIQUES.length - 1; i >= 0; i--) {
-                if (TECHNIQUES[i].source === "sect" && sectTechIds.includes(TECHNIQUES[i].id)) {
-                    TECHNIQUES.splice(i, 1);
-                }
-            }
+        // Секта и общий каталог ссылаются на один объект. При повторном
+        // вступлении качество и уровень должны быть исходными даже без загрузки.
+        for (const tech of this.getSectTechniques()) {
+            const id = tech.id;
+            if (this.unequipTechnique(id)) addLog(`Техника "${tech.name}" снята — вы покинули секту.`, "system");
+            if (this.hasTechnique(id)) this.finishTechniqueMemory(id);
+            this.techniques = this.techniques.filter(t => t !== id);
+            delete this.techLevels[id];
+            delete this.techXP[id];
+            if (this._pendingInsightXP) delete this._pendingInsightXP[id];
+            tech.tier = TECHNIQUES_ORIGINAL_TIERS[id];
+            tech.name = TECHNIQUES_ORIGINAL_NAMES[id];
+            tech.description = TECHNIQUES_ORIGINAL_DESCRIPTIONS[id];
+            const index = TECHNIQUES.findIndex(t => t.id === id);
+            if (index >= 0) TECHNIQUES.splice(index, 1);
         }
         this.sect = null;
         this.sectMissions = [];
         this.sectMissionTimer = 0;
         this.daoProgress = 0;
         this.daoLevel = 0;
+        this.jadeMeditationTicks = 0;
         this.flags.leftSectYear = this.years;
+        this.syncExpeditionPractice();
         updateUI();
         return true;
     },
@@ -171,149 +185,108 @@ Object.assign(game, {
         return this.donatePills(remaining);
     },
 
-    donatePills(amount) {
-        if (!this.sect || this.gameOver || this.pendingRebirth || this.pills < amount || amount <= 0) return false;
-        const rankIdx = this.getSectRankIndex();
-        // Вклад растёт с рангом: 5 / 8 / 12 / 16 / 20 за пилюлю
-        const contribPerPill = [5, 8, 12, 16, 20][rankIdx] || 5;
-        // Бонус камней с ранга 2+
-        const stonesPerPill = rankIdx >= 2 ? [0, 0, 2, 4, 5][rankIdx] : 0;
-        // Бонус эссенции с ранга 4
-        const essencePerPill = rankIdx >= 4 ? 1 : 0;
-
-        this.pills -= amount;
-        // Трекинг для миссий пожертвования
-        this.flags.pillsDonated = (this.flags.pillsDonated || 0) + amount;
-        const oldRankIdx = this.getSectRankIndex();
-        const donatePerks = this.getActiveBodyPerks();
-        const donateMult = donatePerks.contributionMult || 1;
-        const contrib = Math.floor(contribPerPill * amount * donateMult);
-        this.sect.contribution += contrib;
-        const stones = stonesPerPill * amount;
-        if (stones > 0) this.stones += stones;
-        const essence = essencePerPill * amount;
-        if (essence > 0) this.daoEssence += essence;
-
-        const parts = [`+${contrib} вклад`];
-        if (stones > 0) parts.push(`+${stones} камней`);
-        if (essence > 0) parts.push(`+${essence} эссенции`);
-        addLog(`Пожертвовано ${amount} ${_plural(amount, "пилюля", "пилюли", "пилюль")} секте. ${parts.join(", ")}.`, "reward");
-
-        // Проверка повышения ранга
-        const newRankIdx = this.getSectRankIndex();
-        this._applySectRankPromotion(oldRankIdx, newRankIdx);
-
-        // Сдача уже выполнила требование задания: выдаём его обычную награду
-        // после повышения от пожертвования, чтобы учесть актуальный ранг.
-        const completedDonationMissions = this._completePillDonationMissions();
-        this.checkMilestones();
-        updateUI();
-        if (completedDonationMissions > 0 || this.getSectRankIndex() > oldRankIdx) {
-            if (typeof renderSects === "function") renderSects();
-        } else {
-            if (typeof updateSectRankBar === "function") updateSectRankBar();
-        }
-        return true;
+    // Суммы в меню и сами списания используют одну ставку текущего ранга.
+    getSectDonationTerms(resource) {
+        if (!this.sect) return null;
+        const rank = this.getSectRankIndex();
+        const rates = {
+            pills:   { field: "pills",        initial: 1,   rate: [5, 8, 12, 16, 20][rank] },
+            stones:  { field: "stones",       initial: 100, rate: [1, 2, 3, 4, 5][rank] },
+            essence: { field: "daoEssence",   initial: 10,  rate: [2, 3, 5, 7, 10][rank], chance: 0.25 },
+            dust:    { field: "artifactDust", initial: 10,  rate: [1, 2, 3, 5, 7][rank], chance: 0.10 }
+        };
+        if (!Object.hasOwn(rates, resource)) return null;
+        const terms = rates[resource];
+        const maxed = this.sect.contribution >= getSectRanks(this.sect.id).at(-1).contribution;
+        if (maxed && resource === "stones") return null;
+        const unit = resource === "stones" ? 10 : 1;
+        return { ...terms, unit, rank, maxed, available: this[terms.field], mult: this.getActiveBodyPerks().contributionMult || 1 };
     },
 
-    donateStones(amount) {
-        if (!this.sect || this.gameOver || this.pendingRebirth || this.stones < amount || amount <= 0) return false;
-        const rankIdx = this.getSectRankIndex();
-        // 10 камней = 1 вклад базовый, растёт с рангом
-        const contribPer10 = [1, 2, 3, 4, 5][rankIdx] || 1;
-        const donatePerksS = this.getActiveBodyPerks();
-        const donateMultS = donatePerksS.contributionMult || 1;
-        const contrib = Math.floor(amount / 10 * contribPer10 * donateMultS);
-        if (contrib <= 0) return false;
-
-        this.stones -= amount;
-        const oldRankIdx = this.getSectRankIndex();
-        this.sect.contribution += contrib;
-        addLog(`Пожертвовано ${amount} камней секте. +${contrib} вклад.`, "reward");
-
-        const newRankIdx = this.getSectRankIndex();
-        this._applySectRankPromotion(oldRankIdx, newRankIdx);
-        this.checkMilestones();
-        updateUI();
-        if (newRankIdx > oldRankIdx) {
-            if (typeof renderSects === "function") renderSects();
-        } else {
-            if (typeof updateSectRankBar === "function") updateSectRankBar();
+    getSectDonationPreview(resource, amount) {
+        const terms = this.getSectDonationTerms(resource);
+        if (!terms || !Number.isSafeInteger(amount) || amount <= 0) return null;
+        const { field, unit, rate, rank, chance, available, mult, maxed } = terms;
+        const contribution = Math.floor(amount * rate * mult / unit);
+        if (!Number.isSafeInteger(contribution) || contribution <= 0) return null;
+        const pills = resource === "pills";
+        const stones = pills ? amount * [0, 0, 2, 4, 5][rank] : 0;
+        const essence = pills && rank === 4 ? amount : 0;
+        const rolls = chance ? Math.floor(amount / 10) : 0;
+        const result = {
+            field, available, contribution, stones, essence, rolls, chance, maxed,
+            canGive: !this.gameOver && !this.pendingRebirth && available >= amount,
+            mission: null
+        };
+        // При полном вкладе остатки меньше десятка не дают даже шанса на свиток.
+        if (maxed && chance && amount % 10 !== 0) result.canGive = false;
+        if (pills && this.sectMissions.some(m => m?.templateId === "donate_pills_sect")) {
+            // Сдача может повысить ранг до выдачи награды. Учитываем её в копии
+            // без проведения поручения, расхода ресурсов и случайных бросков.
+            const after = Object.create(this);
+            after.sect = { ...this.sect, contribution: this.sect.contribution + contribution };
+            after.flags = { ...this.flags, pillsDonated: (this.flags.pillsDonated || 0) + amount };
+            for (const [i, mission] of this.sectMissions.entries()) {
+                if (mission?.templateId !== "donate_pills_sect" || !after.canCompleteSectMission(i)) continue;
+                const reward = after.getSectMissionReward(mission);
+                result.mission = { ...reward, contribution: after.getSectMissionContribution(reward.contribution || 0) };
+                break; // Шаблоны активных заданий не повторяются.
+            }
         }
-        return true;
+        if (maxed && pills && !stones && !result.mission) result.canGive = false;
+        return result;
     },
 
-    donateEssence(amount) {
-        if (!this.sect || this.gameOver || this.pendingRebirth || this.daoEssence < amount || amount <= 0) return false;
-        const rankIdx = this.getSectRankIndex();
-        // 1 эссенция = 2 вклада базовый, растёт с рангом
-        const contribPerEssence = [2, 3, 5, 7, 10][rankIdx] || 2;
-        const donatePerksE = this.getActiveBodyPerks();
-        const donateMultE = donatePerksE.contributionMult || 1;
-        const contrib = Math.floor(contribPerEssence * amount * donateMultE);
-
-        this.daoEssence -= amount;
-        const oldRankIdx = this.getSectRankIndex();
-        this.sect.contribution += contrib;
-        const parts = [`+${contrib} вклад`];
-        // 25% шанс получить Свиток Воли Дао за каждые 10 эссенции
-        const scrollRolls = Math.floor(amount / 10);
-        let scrollsGained = 0;
-        for (let i = 0; i < scrollRolls; i++) {
-            if (Math.random() < 0.25) scrollsGained++;
+    getSectDonationToRank(resource) {
+        const terms = this.getSectDonationTerms(resource);
+        const next = this.getNextSectRank();
+        if (!terms || !next || this.realmIndex < next.realmReq || this.sect.contribution >= next.contribution) return 0;
+        const missing = next.contribution - this.sect.contribution;
+        // Верхняя граница — сдача без поручения. С наградой за пилюли может
+        // хватить меньшего количества. Ищем первую достаточную целую партию.
+        let low = 1, high = Math.ceil(missing / (terms.rate * terms.mult)) * terms.unit;
+        while (low < high) {
+            const middle = Math.floor((low + high) / 2);
+            const quote = this.getSectDonationPreview(resource, middle);
+            if (quote && quote.contribution + (quote.mission?.contribution || 0) >= missing) high = middle;
+            else low = middle + 1;
         }
-        if (scrollsGained > 0) {
-            const added = this.addDaoScroll(scrollsGained);
-            if (added > 0) parts.push(`+${added} Свиток Воли Дао`);
-        }
-        addLog(`Пожертвовано ${amount} эссенции секте. ${parts.join(", ")}.`, "reward");
-
-        const newRankIdx = this.getSectRankIndex();
-        this._applySectRankPromotion(oldRankIdx, newRankIdx);
-        this.checkMilestones();
-        updateUI();
-        if (newRankIdx > oldRankIdx) {
-            if (typeof renderSects === "function") renderSects();
-        } else {
-            if (typeof updateSectRankBar === "function") updateSectRankBar();
-        }
-        return true;
+        return low;
     },
 
-    donateDust(amount) {
-        if (!this.sect || this.gameOver || this.pendingRebirth || this.artifactDust < amount || amount <= 0) return false;
-        const rankIdx = this.getSectRankIndex();
-        // 1 пыль = 1.5 вклада базовый, растёт с рангом
-        const contribPerDust = [1, 2, 3, 5, 7][rankIdx] || 1;
-        const donatePerksD = this.getActiveBodyPerks();
-        const donateMultD = donatePerksD.contributionMult || 1;
-        const contrib = Math.floor(contribPerDust * amount * donateMultD);
+    donatePills(amount) { return this._donateToSect("pills", amount); },
+    donateStones(amount) { return this._donateToSect("stones", amount); },
+    donateEssence(amount) { return this._donateToSect("essence", amount); },
+    donateDust(amount) { return this._donateToSect("dust", amount); },
 
-        this.artifactDust -= amount;
-        const oldRankIdx = this.getSectRankIndex();
-        this.sect.contribution += contrib;
-        const parts = [`+${contrib} вклад`];
-        // 10% шанс получить Свиток Воли Дао за каждые 10 пыли
-        const scrollRolls = Math.floor(amount / 10);
-        let scrollsGained = 0;
-        for (let i = 0; i < scrollRolls; i++) {
-            if (Math.random() < 0.10) scrollsGained++;
-        }
-        if (scrollsGained > 0) {
-            const added = this.addDaoScroll(scrollsGained);
-            if (added > 0) parts.push(`+${added} Свиток Воли Дао`);
-        }
-        addLog(`Пожертвовано ${amount} пыли секте. ${parts.join(", ")}.`, "reward");
+    _donateToSect(resource, amount) {
+        const quote = this.getSectDonationPreview(resource, amount);
+        if (!quote?.canGive) return false;
+        const oldRank = this.getSectRankIndex();
+        this[quote.field] -= amount;
+        this.sect.contribution += quote.contribution;
+        if (resource === "pills") this.flags.pillsDonated = (this.flags.pillsDonated || 0) + amount;
+        this.stones += quote.stones;
+        this.daoEssence += quote.essence;
 
-        const newRankIdx = this.getSectRankIndex();
-        this._applySectRankPromotion(oldRankIdx, newRankIdx);
+        const parts = [`Вклад +${quote.contribution}`];
+        if (quote.stones) parts.push(`+${quote.stones} ${_plural(quote.stones, "камень", "камня", "камней")}`);
+        if (quote.essence) parts.push(`+${quote.essence} эссенции`);
+        let gained = 0;
+        for (let i = 0; i < quote.rolls; i++) {
+            if (Math.random() < quote.chance) gained++;
+        }
+        if (gained) parts.push(`Свитки Воли Дао ×${this.addDaoScroll(gained)}`);
+        const names = { pills: _plural(amount, "пилюля", "пилюли", "пилюль"), stones: _plural(amount, "камень", "камня", "камней"), essence: "эссенции", dust: "пыли" };
+        addLog(`Пожертвовано ${amount} ${names[resource]} секте. ${parts.join(", ")}.`, "reward");
+
+        this._applySectRankPromotion(oldRank, this.getSectRankIndex());
+        const completed = resource === "pills" && this._completePillDonationMissions();
         this.checkMilestones();
         updateUI();
-        if (newRankIdx > oldRankIdx) {
+        if (completed || this.getSectRankIndex() > oldRank) {
             if (typeof renderSects === "function") renderSects();
-        } else {
-            if (typeof updateSectRankBar === "function") updateSectRankBar();
-        }
+        } else if (typeof updateSectRankBar === "function") updateSectRankBar();
         return true;
     },
 
@@ -331,10 +304,17 @@ Object.assign(game, {
         return true;
     },
 
+    rememberMoonLeadership(rank) {
+        if (this.sect?.id === "moon_lake" && getSectRanks(this.sect.id)[rank]?.id === "hall") {
+            this.prestige.moonArmorPriority = true;
+        }
+    },
+
     _applySectRankPromotion(oldRankIdx, newRankIdx) {
         if (newRankIdx <= oldRankIdx) return false;
         const ranks = getSectRanks(this.sect.id);
         this.sect.rank = newRankIdx;
+        this.rememberMoonLeadership(newRankIdx);
         addLog(`Повышение! Новый ранг: ${ranks[newRankIdx].name}`, "breakthrough");
         this._ensureSectAdvancedTechnique(newRankIdx);
         return true;
@@ -347,6 +327,7 @@ Object.assign(game, {
         const oldRankIdx = this.sect.rank || 0;
         let changed = rankIdx !== oldRankIdx;
         this.sect.rank = rankIdx;
+        this.rememberMoonLeadership(rankIdx);
         if (announce && rankIdx > oldRankIdx) {
             addLog(`Повышение! Новый ранг: ${ranks[rankIdx].name}`, "breakthrough");
         }
@@ -358,7 +339,7 @@ Object.assign(game, {
     getCurrentSectRank() {
         if (!this.sect) return null;
         const ranks = getSectRanks(this.sect.id);
-        const startRank = Math.max(0, Math.min(this.getActiveBodyPerks().startRank || 0, ranks.length - 1));
+        const startRank = Math.min(Math.max(this.getActiveBodyPerks().startRank || 0, this.sect.recommended ? 1 : 0), ranks.length - 1);
         let rank = ranks[startRank];
         // Только подаренный ранг обходит требования; дальнейшие повышения — по обычным порогам.
         for (const r of ranks.slice(startRank + 1)) {
@@ -391,11 +372,6 @@ Object.assign(game, {
         if (perks.missionCdReduction) {
             cd = Math.max(1, Math.floor(cd * (1 - perks.missionCdReduction)));
         }
-        // Дао бонус: множитель КД заданий (Скрытая Секта)
-        const missionCdMult = this.getSectBonus("missionCdMult");
-        if (missionCdMult && missionCdMult !== 0) {
-            cd = Math.max(1, Math.round(cd * missionCdMult));
-        }
         return Math.max(12, cd);
     },
 
@@ -421,7 +397,7 @@ Object.assign(game, {
     },
 
     getDaoLevelCap() {
-        return (this.realmIndex - 3) * SUB_LEVELS + this.subLevel + 4;
+        return this.getRequiredDaoLevel() + 4;
     },
 
     // Доступный прогресс до потолка, включая неполную полоску последнего уровня.
@@ -433,8 +409,26 @@ Object.assign(game, {
         return Math.max(0, room);
     },
 
+    // Возвращаем именно зачисленное за действие, включая переходы через уровень.
+    addDaoProgress(amount) {
+        if (!Number.isFinite(amount) || amount <= 0 || this.gameOver || this.pendingRebirth) return 0;
+        const gained = Math.min(amount, this.getDaoProgressRoom());
+        if (gained > 0) {
+            this.daoProgress += gained;
+            this._checkDaoLevelUp();
+        }
+        return gained;
+    },
+
+    formatDaoGain(gained) {
+        if (!(gained > 0)) return "Дао: достигнут предел текущей ступени";
+        const amount = gained >= 1 ? Math.floor(gained)
+            : gained < 0.01 ? "<0,01" : gained.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+        return `+${amount} постижение Дао`;
+    },
+
     // Автоповышение Дао при заполнении бара
-    _checkDaoLevelUp() {
+    _checkDaoLevelUp({preview = false} = {}) {
         if (!this.sect || this.realmIndex < 3) return;
         // Кэп: не более +4 выше требования текущей ступени
         const daoCap = this.getDaoLevelCap();
@@ -445,25 +439,28 @@ Object.assign(game, {
         while (this.daoProgress >= this.daoNeeded() && this.daoLevel < daoCap) {
             this.daoProgress -= this.daoNeeded();
             this.daoLevel++;
+            // Прогноз на копии состояния меняет только уровень и остаток.
+            if (preview) continue;
             if (!this.prestige.daoLevels) this.prestige.daoLevels = {};
             const sectId = this.sect.id;
             this.prestige.daoLevels[sectId] = Math.max(this.prestige.daoLevels[sectId] || 0, this.daoLevel);
             const sect = SECTS.find(s => s.id === sectId);
             const daoPath = sect ? sect.daoPath : null;
             const rankNames = daoPath && DAO_RANK_NAMES[daoPath] ? DAO_RANK_NAMES[daoPath] : null;
-            const rankName = rankNames ? rankNames[Math.min(this.daoLevel - 1, rankNames.length - 1)] : null;
+            const rankName = rankNames?.[this.daoLevel - 1];
             const levelDescs = daoPath && typeof DAO_LEVEL_DESCRIPTIONS !== "undefined" && DAO_LEVEL_DESCRIPTIONS[daoPath] ? DAO_LEVEL_DESCRIPTIONS[daoPath] : null;
-            const levelDesc = levelDescs ? levelDescs[Math.min(this.daoLevel - 1, levelDescs.length - 1)] : null;
+            const levelDesc = levelDescs?.[this.daoLevel - 1];
             const pathName = sect ? sect.daoDisplayName : "Дао";
-            addLog(`${pathName} достигло ${this.daoLevel} уровня${rankName ? ": " + rankName : ""}!`, "breakthrough");
+            addLog(`${pathName} · уровень ${this.daoLevel}${rankName ? " · " + rankName : ""}`, "breakthrough");
             if (levelDesc) addLog(levelDesc, "cultivation");
             // Предупреждение о давлении Дао
-            if (this.daoLevel === 9) addLog("Ваше постижение углубилось до опасного предела. Внутренний демон чувствует это. (+5% шанс демона)", "danger");
-            if (this.daoLevel === 17) addLog("Дао давит на разум. Грань между просветлением и безумием истончается. (+10% шанс демона)", "danger");
-            if (this.daoLevel === 25) addLog("Вы заглянули так глубоко, что бездна заглянула в ответ. Демон голоден как никогда. (+15% шанс демона)", "danger");
+            if ([9, 17, 25].includes(this.daoLevel)) {
+                const threshold = Math.round(this.getDemonThreshold() * 100);
+                addLog(`Давление Дао растёт. При провале возможна встреча с внутренним демоном, если шанс прорыва без пилюли ниже ${threshold}%.`, "danger");
+            }
             // События Давления Дао (лорные)
             if (typeof DAO_PRESSURE_EVENTS !== "undefined" && daoPath && DAO_PRESSURE_EVENTS[daoPath]) {
-                const pressureText = DAO_PRESSURE_EVENTS[daoPath][this.daoLevel];
+                const pressureText = getDaoPressureText(this, daoPath, this.daoLevel);
                 if (pressureText) addLog(pressureText, "event");
             }
         }
@@ -528,7 +525,7 @@ Object.assign(game, {
 
         return {
             templateId: template.id,
-            text: template.text,
+            text: SECT_COUNCIL_STORIES[sect.id]?.[templateId]?.text || mission.text || template.text,
             type: template.type,
             description: mission.description,
             cost: mission.cost || null,
@@ -537,6 +534,7 @@ Object.assign(game, {
             cooldown: 0,
             meditationYearsAtStart: this.meditationYears,
             breakthroughsAtStart: this.totalBreakthroughs,
+            ...(mission.check?.combatExpeditions ? { combatExpeditionsAtStart: this.flags.combatExpeditionsCompleted || 0 } : {}),
             pillsDonatedAtStart: this.flags.pillsDonated || 0
         };
     },
@@ -581,6 +579,10 @@ Object.assign(game, {
             if (m.check.breakthroughs) {
                 const done = this.totalBreakthroughs - (m.breakthroughsAtStart || 0);
                 if (done < m.check.breakthroughs) return false;
+            }
+            if (m.check.combatExpeditions) {
+                const done = (this.flags.combatExpeditionsCompleted || 0) - (m.combatExpeditionsAtStart || 0);
+                if (done < m.check.combatExpeditions) return false;
             }
             if (m.check.luck && this.luck + this.getArtifactBonus("luck") + this.getFormationBonus("luck") < m.check.luck) return false;
             if (m.check.pillsDonated) {
@@ -648,19 +650,19 @@ Object.assign(game, {
         if (reward.contribution) {
             const contrib = this.getSectMissionContribution(reward.contribution);
             this.sect.contribution += contrib;
-            rewardParts.push(`+${contrib} вклад`);
+            rewardParts.push(`+${contrib} вклада`);
         }
         if (reward.stones) {
             this.stones += reward.stones;
-            rewardParts.push(`+${reward.stones} камней`);
+            rewardParts.push(formatCountedReward(reward.stones, "stones"));
         }
         if (reward.pills) {
             this.pills += reward.pills;
-            rewardParts.push(`+${reward.pills} пилюль`);
+            rewardParts.push(formatCountedReward(reward.pills, "pills"));
         }
         if (reward.daoScroll) {
             const added = this.addDaoScroll(reward.daoScroll);
-            if (added > 0) rewardParts.push(`+${added} Свиток Воли Дао`);
+            if (added > 0) rewardParts.push(formatCountedReward(added, "scrolls") + " Воли Дао");
         }
         const artifactReward = this.getSectMissionArtifactReward(m);
         if (artifactReward && (artifactReward.firstReward || Math.random() < artifactReward.chance)) {
@@ -670,7 +672,12 @@ Object.assign(game, {
                 rewardParts.push(`артефакт: ${art.name}`);
             }
         }
-        addLog(`${m.text || "Задание выполнено."} ${rewardParts.join(", ")}.`, "reward");
+        // Старые сохранения содержат в m.text просьбу. Исход определяем по заданию и его реальной проверке.
+        const outcome = m.check?.combatExpeditions
+            ? "Вы вернулись с победой. Старейшины Ордена отметили на карте безопасный путь через опасное царство."
+            : SECT_COUNCIL_STORIES[this.sect?.id]?.[m.templateId]?.outcome
+                || SECT_MISSION_TEMPLATES[m.templateId]?.outcome || "Поручение выполнено.";
+        addLog(rewardParts.length ? `${outcome} ${rewardParts.join(", ")}.` : outcome, "reward");
 
         // Проверка повышения ранга (после добавления вклада)
         const newRankIdx = this.getSectRankIndex();
@@ -680,8 +687,7 @@ Object.assign(game, {
         if (this.realmIndex >= 3) {
             const daoSpeedBonus = this.getDaoSpeedMultiplier();
             const daoGain = this.daoNeeded() * (0.02 + Math.random() * 0.03) * daoSpeedBonus;
-            this.daoProgress += daoGain;
-            this._checkDaoLevelUp();
+            this.addDaoProgress(daoGain);
         }
 
         // Счётчик для достижений

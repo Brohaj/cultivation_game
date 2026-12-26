@@ -83,7 +83,7 @@ function renderRootSelection() {
                 <p class="root-tier-label" style="color: ${root.color}">${tierNames[root.tier] || root.tier}</p>
                 <p class="root-desc">${root.description}</p>
                 <p class="root-mult">Накопление ци: ×${root.qiMultiplier.toFixed(2)}</p>
-                ${elemCount > 0 ? `<p class="root-elem-count">${elemCount} ${elemCount === 1 ? "элемент" : elemCount < 5 ? "элемента" : "элементов"}</p>` : ""}
+                ${elemCount > 0 ? `<p class="root-elem-count">${game.canChooseElements() ? "Можно выбрать до " + elemCount + " " + _plural(elemCount, "стихии", "стихий", "стихий") : elemCount + " " + _plural(elemCount, "стихия", "стихии", "стихий")}</p>` : ""}
                 ${root.statBonus && Object.keys(root.statBonus).length > 0 ? `<p class="root-stat-bonus">${Object.entries(root.statBonus).map(([k, v]) => `+${v} ${k === "spirit" ? "дух" : k === "strength" ? "сила" : k === "luck" ? "удача" : k}`).join(", ")}</p>` : ""}
             </div>`;
         }
@@ -193,23 +193,31 @@ function acceptRoot(rootId) {
     document.getElementById("root-modal").classList.remove("active");
     const startingTechnique = game.learnStartingTechnique();
 
-    addLog(`${game.name} начинает путь культивации.`, "system");
-    addLog(`Ваш духовный корень: ${root.name}`, "breakthrough");
+    // Сначала события жизни, затем её условия. Без таймеров, которые могли
+    // дописать старое вступление уже после загрузки или перерождения.
+    // Загрузка между выбором тела и корня могла восстановить журнал прошлой жизни.
+    document.getElementById("event-log").innerHTML = "";
+    playIntro();
+    addLog(`${game.name} · Духовный корень: ${root.name}`, "breakthrough");
     const elemNames = root.elements.map(eid => {
         const el = ELEMENTS.find(e => e.id === eid);
         return el ? el.name : eid;
     });
     if (elemNames.length > 0) {
-        addLog(`Элементы: ${elemNames.join(", ")}`, "system");
+        addLog(`Стихии: ${elemNames.join(", ")}`, "system");
     }
-    addLog(`Изучена техника: ${startingTechnique.name}`, "reward");
+    const inherited = startingTechnique.id !== "basic_breathing";
+    addLog(`${inherited ? "Из Книги прошлых жизней" : "Изучена техника"}: ${startingTechnique.name}`, "reward");
+    const known = game.techniques.filter(id => id !== startingTechnique.id)
+        .map(id => TECHNIQUES.find(tech => tech.id === id)?.name).filter(Boolean);
+    if (known.length) addLog(`Дар этого воплощения — «${known.join("», «")}».`, "reward");
+    saveGame();
 
     // Показать вступление только при первой жизни
     if (game.prestige.totalRebirths === 0) {
         document.getElementById("intro-modal").classList.add("active");
         // Игра стартует после закрытия intro-modal (см. closeIntroModal)
     } else {
-        playIntro();
         game.start();
         updateUI();
     }
@@ -217,12 +225,10 @@ function acceptRoot(rootId) {
 
 function closeIntroModal() {
     document.getElementById("intro-modal").classList.remove("active");
-    playIntro();
     game.start();
     updateUI();
 }
 
-// === ВСТУПЛЕНИЕ ===
 // === ПАУЗА ===
 
 function _syncPauseButton() {
@@ -249,12 +255,7 @@ function togglePause() {
 }
 
 function playIntro() {
-    const log = document.getElementById("event-log");
-    if (!log) return;
-    log.innerHTML = "";
-    INTRO_LINES.forEach((line, i) => {
-        setTimeout(() => addLog(line, "system"), i * 800);
-    });
+    for (const line of lifeOpeningLines(game)) addLog(line, "cultivation");
 }
 
 // === ПЕРЕРОЖДЕНИЕ ===
@@ -277,6 +278,7 @@ function _v2BodyAscensionDescription(ascension) {
 
 function showRebirthModal(naturalDeath) {
     const pending = game.beginRebirth(naturalDeath);
+    if (!pending) return;
     selectedRebirthBody = pending.bodyId || "peasant";
     document.getElementById("rebirth-modal").classList.add("active");
     renderRebirthContent();
@@ -301,6 +303,7 @@ function resumeLoadedGame(keepPaused = false) {
     }
     _syncPauseButton();
     updateUI();
+    if (typeof syncAbyssChoiceUI === "function") syncAbyssChoiceUI();
 }
 
 // Совместимость с обновлением содержимого: основные разделы всегда открыты.
@@ -332,29 +335,21 @@ function renderRebirthContent() {
     const karmaEarned = game.pendingRebirth ? game.pendingRebirth.karmaEarned : 0;
     const naturalDeath = !!game.pendingRebirth?.naturalDeath;
 
-    let html = `<h2>Рассеивание культивации</h2>`;
+    let html = `<h2>${naturalDeath ? "На исходе жизни" : "Рассеивание культивации"}</h2>`;
     const noKarma = karmaEarned === 0 && game.realmIndex < 3;
-    html += `<p class="rebirth-intro">${naturalDeath ? "Эта жизнь завершена. Впереди новый виток пути." : "Вы рассеиваете накопленную культивацию, чтобы начать новую жизнь."} ${noKarma ? '<span class="adventure-check-fail">Карма начисляется начиная с Золотого Ядра. За эту жизнь кармы нет.</span>' : "Карму можно потратить на постоянные улучшения."} Выберите происхождение нового персонажа и нажмите «Начать новый путь».</p>`;
+    const farewell = naturalDeath
+        ? "Последний выдох даётся легко. За окном уже слышны шаги тех, кто встаёт до рассвета."
+        : "Вы размыкаете круг дыхания. Ци уходит в горы, и в долине на миг поднимается тёплый ветер.";
+    html += `<p class="rebirth-intro">${farewell}</p><p class="rebirth-intro">${noKarma ? '<span class="adventure-check-fail">Карма начисляется начиная с Золотого Ядра. За эту жизнь кармы нет.</span>' : "Карму можно потратить на постоянные улучшения."} Выберите происхождение и нажмите «Начать новый путь».</p>`;
 
-    const currentPerks = game.getActiveBodyPerks();
-    const carryover = currentPerks.carryOver || 0;
-    const nextBody = REBIRTH_BODIES.find(body => body.id === selectedRebirthBody);
-    const nextBodyAscension = BODY_ASCENSIONS[selectedRebirthBody]?.[game.getBodyAscensionLevel(selectedRebirthBody) - 1];
-    // reset() применяет бесплатную Память Артефактов уже от нового происхождения.
-    const nextBodyFreeLevel = nextBodyAscension?.perkUpgrade?.freeUpgradeLevel ?? (nextBody?.perk === "arhatWisdom" ? 1 : 0);
-    const purchasedMemoryLevel = game.prestige.karmaUpgrades.artifactMemory || 0;
-    const artifactMemoryLimit = purchasedMemoryLevel + nextBodyFreeLevel;
-    const transferParts = [];
-    if (carryover) transferParts.push(`${Math.floor(game.artifactDust * carryover)} пыли и ${Math.floor(game.daoEssence * carryover)} эссенции благодаря нынешнему телу`);
-    if (currentPerks.carryArtifacts) transferParts.push(`до ${currentPerks.carryArtifacts} лучших артефактов благодаря нынешнему телу`);
-    if (artifactMemoryLimit) transferParts.push(`до ${artifactMemoryLimit} экипированных артефактов по «Памяти Артефактов»${nextBodyFreeLevel ? ` (${purchasedMemoryLevel} купленных уровней + ${nextBodyFreeLevel} бесплатных от выбранного происхождения «${nextBody.name}»)` : ""}`);
-    if (currentPerks.keepFailstacks) transferParts.push("бонус шанса от неудачной заточки");
-    html += `<div class="v2-rebirth-summary"><p><strong>Сохранится:</strong> карма, купленные улучшения, достижения и доступ к открытым корням, телам и формациям.</p>
+    html += `<div class="v2-rebirth-summary"><p><strong>Сохранится:</strong> карма, купленные улучшения, достижения, звёзды тел и доступ к открытым корням и формациям.</p>
+        <p><strong>Выбор тела:</strong> если требуется определённая ступень, к концу этой жизни нужно быть на ней или выше.</p>
         <p><strong>Начнётся заново:</strong> ступень, характеристики, изученные техники, формации, секта, её путь (Дао) и вклад. Новое тело и улучшения дадут стартовые бонусы.</p>
-        <p><strong>Ресурсы и артефакты:</strong> сбрасываются${transferParts.length ? `, кроме переноса: ${transferParts.join("; ")}` : ". Перенос артефактов открывается улучшениями и особенностями тел"}.</p></div>`;
+        <p>Перед началом пути проверьте наследство внизу. Остальные предметы и ресурсы останутся в этой жизни.</p></div>`;
 
     // Карма
     html += `<div class="karma-summary">`;
+    if (game.flags.abyssDemonChoice === "accepted") html += `<p class="adventure-check-fail">Принятие демона уменьшило итоговую карму за эту жизнь на 40%.</p>`;
     html += `<div class="karma-earned">Получено за эту жизнь: <strong>+${karmaEarned} кармы</strong>${naturalDeath ? ' <span class="v2-muted">(включая +50% за полную жизнь)</span>' : ''}</div>`;
     const sectKarmaParts = game.sect ? ` Основа от секты: +${game.getSectRankIndex() + game.getSectContributionKarma()} до множителей.` : "";
     const seedKarmaParts = game.flags.ancient_tree_seed || game.flags.dao_tree_seed
@@ -364,14 +359,21 @@ function renderRebirthContent() {
     html += `</div>`;
 
     // Кармические улучшения — всегда открытый раздел.
-    const totalUpgrades = KARMA_UPGRADES.length;
-    const maxedUpgrades = KARMA_UPGRADES.filter(u => (game.prestige.karmaUpgrades[u.id] || 0) >= u.maxLevel).length;
+    const qiCard = getQiKarmaCard();
+    const upgrades = KARMA_UPGRADES.filter(u => u.id !== "statSpeed");
+    const totalUpgrades = upgrades.length;
+    const maxedUpgrades = upgrades.filter(u => u.id === "enlightenment"
+        ? qiCard.maxed : (game.prestige.karmaUpgrades[u.id] || 0) >= u.maxLevel).length;
     html += `<div class="rebirth-accordion open">
         <div class="rebirth-accordion-header" role="heading" aria-level="3" style="cursor:default">
             Постоянные улучшения за карму <span class="accordion-hint">(${maxedUpgrades}/${totalUpgrades})</span>
         </div>
         <div class="rebirth-accordion-body"><p class="empty-msg">Расходуют карму. Стартовые бонусы применятся в новой жизни; покупки сохраняются после следующих перерождений.</p><div class="karma-upgrades-grid">`;
-    for (const u of KARMA_UPGRADES) {
+    for (const u of upgrades) {
+        if (u.id === "enlightenment") {
+            html += qiCard.html;
+            continue;
+        }
         const level = game.prestige.karmaUpgrades[u.id] || 0;
         const atMax = level >= u.maxLevel;
         const cost = game.getUpgradeCost(u.id);
@@ -402,7 +404,6 @@ function renderRebirthContent() {
         <div class="rebirth-accordion-body"><div class="bodies-section">
         <p class="bodies-hint">Всего перерождений: ${game.prestige.totalRebirths || 0}. Зачётных жизней: ${game.getQualifiedRebirths()}. Для зачёта нужно достигнуть Золотого Ядра; при старте на Ядре или выше нужен хотя бы один успешный прорыв. Зачёт начисляется один раз при завершении жизни. Продвинутые тела требуют указанной ступени этой жизни; проходить предыдущие тела необязательно.</p>`;
     const tierNames = { 0: "Начало", 1: "Уровень I", 2: "Уровень II", 3: "Уровень III", 4: "Уровень IV", 5: "Уровень V", 6: "Уровень VI" };
-    const tierRebirths = { 0: 0, 1: 1, 2: 2, 3: 3, 4: 5, 5: 7, 6: 10 };
     const tiers = [...new Set(REBIRTH_BODIES.map(b => b.tier))].sort((a, b) => a - b);
 
     // Определяем макс. тир, в котором есть хотя бы одно разблокированное тело
@@ -422,33 +423,20 @@ function renderRebirthContent() {
         if (!anyUnlocked && !isTeaserTier) continue;
 
         const tierLabel = tierNames[tier] || `Тир ${tier}`;
-        const tierReq = tierRebirths[tier] || 0;
-        // Получить realm requirement из первого тела тира
-        let tierRealmName = null;
-        const sampleBody = tierBodies[0];
-        if (sampleBody && sampleBody.requirement && sampleBody.requirement.milestones) {
-            for (const mId of sampleBody.requirement.milestones) {
-                const rm = mId.match(/^realm_(\d+)$/);
-                if (rm) {
-                    const m = MILESTONES.find(x => x.id === mId);
-                    if (m) tierRealmName = m.name;
-                    break;
-                } else if (mId === "immortal") {
-                    tierRealmName = "Бессмертный";
-                    break;
-                }
-            }
-        }
-        const realmReqText = tierRealmName ? ` | ${tierRealmName}+` : "";
+        const tierReq = Math.min(...tierBodies.map(body => body.requirement?.rebirths || 0));
+        const realmNames = new Set(tierBodies.flatMap(body => game.getBodyMilestoneRequirements(body)
+            .filter(r => r.requiredRealm != null).map(r => r.label)));
+        const realmReqText = realmNames.size === 1 ? ` | ${[...realmNames][0]}+` : "";
         html += `<div class="body-tier-group"><div class="body-tier-header">${tierLabel}${tierReq > 0 ? ` <span class="tier-req">(${tierReq} ${_plural(tierReq, "зачётная жизнь", "зачётные жизни", "зачётных жизней")}${realmReqText})</span>` : ""}</div>`;
         html += `<div class="bodies-grid">`;
 
         if (isTeaserTier) {
             // Тизерный тир — показываем только карточки "???"
             for (const body of tierBodies) {
+                const realm = game.getBodyMilestoneRequirements(body).find(r => r.requiredRealm != null);
                 html += `<div class="body-card locked" style="border-color: #333">
                     <div class="body-name" style="color: #444">???</div>
-                    <div class="body-desc" style="color: #555">Нужны зачётные жизни и соответствующая ступень...</div>
+                    <div class="body-desc" style="color: #555">${realm ? `Ступень «${realm.label}» или выше` : "Нужны зачётные жизни"}</div>
                 </div>`;
             }
         } else {
@@ -476,23 +464,8 @@ function renderRebirthContent() {
                     let reqText = "";
                     if (body.requirement) {
                         const parts = [];
-                        if (body.requirement.milestones) {
-                            for (const mId of body.requirement.milestones) {
-                                const realmMatch = mId.match(/^realm_(\d+)$/);
-                                let has;
-                                let label;
-                                if (realmMatch || mId === "immortal") {
-                                    // Realm-гейты: используем milestone.check() как isBodyUnlocked
-                                    const milestone = MILESTONES.find(m => m.id === mId);
-                                    has = milestone ? milestone.check(game) : false;
-                                    label = milestone ? milestone.name : mId;
-                                } else {
-                                    has = game.prestige.permanentMilestones.includes(mId);
-                                    const m = typeof MILESTONES !== "undefined" ? MILESTONES.find(x => x.id === mId) : null;
-                                    label = m ? m.name : mId;
-                                }
-                                parts.push(`<span class="${has ? "req-met" : "req-unmet"}">${label}</span>`);
-                            }
+                        for (const {met, label} of game.getBodyMilestoneRequirements(body)) {
+                            parts.push(`<span class="${met ? "req-met" : "req-unmet"}">${label}</span>`);
                         }
                         if (body.requirement.rebirths) {
                             const has = game.getQualifiedRebirths(true) >= body.requirement.rebirths;
@@ -512,7 +485,7 @@ function renderRebirthContent() {
                         <div class="body-name" style="color: ${body.color}">${ascLevel > 0 && ascensions && ascensions[ascLevel - 1].name ? ascensions[ascLevel - 1].name : body.name}${ascLabel}</div>
                         <div class="body-mastery">Освоение: ${game.getBodyLives(body.id)} зачётных жизней этим телом</div>
                         <div class="body-perk">\u26A1 ${ascLevel > 0 ? "Базовые особенности: " : ""}${body.perkDesc}</div>
-                        <details class="v2-details" data-rebirth-detail="body-${body.id}" onclick="event.stopPropagation()"><summary>История происхождения</summary><p class="body-desc">${body.description}</p></details>
+                        <details class="v2-details" data-rebirth-detail="body-${body.id}" onclick="event.stopPropagation()"><summary>История и наследство</summary><p class="body-desc">${body.description}</p><p class="body-desc">Следующей жизни · ${BODY_LEGACY_HINTS[body.id]}</p></details>
                         ${ascLevel > 0 && ascensions ? `<div class="body-asc-desc">\u2605 Вознесение заменяет указанные базовые значения: ${_v2BodyAscensionDescription(ascensions[ascLevel - 1])}. Остальные особенности сохраняются.</div>` : ""}
                         ${bonusParts.length ? `<div class="body-bonuses">${bonusParts.join(" | ")}</div>` : ""}
                     </div>`;
@@ -565,6 +538,7 @@ function renderRebirthContent() {
     }
     html += `</div></div></div>`; // body-ascension-section + accordion-body + accordion
 
+    html += renderLegacyPreview(selectedRebirthBody);
     html += `<div class="rebirth-actions"><button class="btn btn-primary btn-rebirth-go" onclick="performRebirth()" title="Новая жизнь с сохранённой кармой и открытиями. Перерождение — новый виток пути.">Начать новый путь</button></div>`;
 
     content.innerHTML = html;
@@ -585,6 +559,9 @@ function selectBody(bodyId) {
     selectedRebirthBody = bodyId;
     if (game.pendingRebirth) {
         game.pendingRebirth.bodyId = bodyId;
+        if (game.pendingRebirth.pastLifeTechniqueId) {
+            game.pendingRebirth.pastLifeTechniqueId = game.getSelectedInheritance(bodyId);
+        }
         saveGame();
     }
     renderRebirthContent();

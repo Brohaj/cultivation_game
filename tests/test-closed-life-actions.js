@@ -150,7 +150,11 @@ test('Память артефактов переносит исходный пр
     assert.equal(ctx.run('game.artifacts.length'), 1);
     assert.equal(ctx.run('game.artifacts[0].id'), id);
     assert.equal(ctx.run('game.artifacts[0].enhance'), 0);
-    assert.equal(ctx.run('JSON.stringify(game.prestige.lastLifeResources)'), life);
+    // Из зачётной жизни Крестьянина одна пилюля переходит герою и вычитается из тайника.
+    const remaining = JSON.parse(life);
+    remaining.pills--;
+    assert.equal(ctx.run('game.pills'), 1);
+    assert.deepEqual(ctx.saved().prestige.lastLifeResources, remaining);
 });
 
 test('Перенос Алхимика и остаток тайника не изменяются разбором или рефайном за модалкой', () => {

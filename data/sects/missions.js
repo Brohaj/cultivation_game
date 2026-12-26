@@ -9,11 +9,87 @@
 const SECT_MISSION_REPEAT_ARTIFACT_CHANCE = 0.05;
 const SECT_MISSION_REPEAT_ARTIFACT_MAX_TIER = "rare";
 
+// Стражи, реликвия и совет проверяют те же характеристики во всех школах.
+// Причину видит глава до испытания, исход попадает в хронику даже при сдаче учеником.
+const SECT_COUNCIL_STORIES = {
+    jade_purity: {
+        hall_master_treasury: {
+            text: "Колодцы в долине мелеют. За стражами сокровищницы хранится чаша, в которую собирали весенние дожди.",
+            outcome: "Стражи расступились. Старейшины вылили из чаши по капле в каждый колодец. К утру за водой уже ходили с коромыслами.",
+        },
+        hall_master_artifact: {
+            text: "Подводное течение подмыло опоры моста. Нужно поднять со дна старую печать усмирения вод.",
+            outcome: "Печать встала в паз на средней опоре. Через мост снова потянулись телеги. Возница первой даже не придержал коня.",
+        },
+        hall_master_wisdom: {
+            text: "Две деревни спорят о воде. На совете каждому дали высказаться, кроме тех, кто носит воду.",
+            outcome: "По вашей просьбе совет выслушал водоносов. До заката обе деревни успели расчистить заросший рукав реки.",
+        },
+    },
+    crimson_flame: {
+        hall_master_treasury: {
+            text: "Новобранцам нечем держать перевал. Старые копья заперты за спинами каменных стражей.",
+            outcome: "Стражи опустили клинки. К вечеру у каждого дозорного было копьё. Начальник дозора взял самое щербатое. «Моё ещё с первой охоты!»",
+        },
+        hall_master_artifact: {
+            text: "Охотники пропадают в тумане. Из логова зверя надо вернуть рог, который слышно за тремя хребтами.",
+            outcome: "Рог заревел над логовом. Из тумана донёсся ответный свист, потом ещё один. До самой ночи Орден встречал своих.",
+        },
+        hall_master_wisdom: {
+            text: "Кого поставить во главе охоты? Старейшины наперебой считают добытые шкуры.",
+            outcome: "Вы спросили, кто последним возвращается с охоты. «Тот, кто несёт раненых». На этом спор о новом вожаке кончился.",
+        },
+    },
+    moon_lake: {
+        hall_master_treasury: {
+            text: "В лекарской кончилась закваска для зимних отваров. Последний кувшин стерегут каменные журавли.",
+            outcome: "Журавли сложили крылья. Едва лекарка приоткрыла кувшин, по двору поплыл забытый запах кислых слив.",
+        },
+        hall_master_artifact: {
+            text: "В руинах блеснула чаша старинных весов. Такие точные весы нужны лекарям для приготовления противоядия.",
+            outcome: "Чаша вернулась на коромысло весов. Мастер сняла с неё одну крупинку. «Вот теперь в самый раз».",
+        },
+        hall_master_wisdom: {
+            text: "Три мастера сварили три разных отвара по одной записи. Совет просит вас найти ошибку.",
+            outcome: "Вы поднесли свиток к окну. Под лунным светом проступило время сбора трав. Мастера молча сверили свои календари.",
+        },
+    },
+    abyss_cult: {
+        hall_master_treasury: {
+            text: "Стражи сокровищницы забыли лица тех, кто отдал им часть своей ци. Пора взыскать долг.",
+            outcome: "Последний страж разжал кулак. Искры разлетелись по кельям и одна за другой погасли в ладонях прежних хозяев.",
+        },
+        hall_master_artifact: {
+            text: "Из разлома доносится голос пропавшего адепта. За поясом у него было зеркало, способное удержать душу.",
+            outcome: "Зеркало удалось вынести из разлома. Из-под стекла донёсся хриплый смешок. «А я уже начал с ним торговаться».",
+        },
+        hall_master_wisdom: {
+            text: "Бездна предлагает избавить совет от страха. Старейшины просят вас выслушать цену до конца.",
+            outcome: "Вы дали Бездне договорить. Заодно со страхом она забрала бы осторожность. Первым от алтаря отошёл самый храбрый.",
+        },
+    },
+    hidden_hermit: {
+        hall_master_treasury: {
+            text: "Каменные стражи заперли дверь в сокровищницу. Сквозняк за дверью стих. Где-то там осталась ласточка.",
+            outcome: "Стражи уступили дорогу. Ласточка вылетела из сокровищницы. Следом за ней ещё три.",
+        },
+        hall_master_artifact: {
+            text: "В горах звонит колокольчик странника. В долине его ждут уже три поколения.",
+            outcome: "Колокольчик принесли с перевала. Старуха у ворот провела пальцем по вышитой ленте. «Так шила моя бабушка».",
+        },
+        hall_master_wisdom: {
+            text: "Старейшины хотят записать единственное обязательное правило Пути Свободы. Вас просят выбрать слова.",
+            outcome: "Вы вернули кисть писцу. Он долго сушил на ветру чистый лист, потом бережно подшил его к уставу.",
+        },
+    },
+};
+
 const SECT_MISSION_TEMPLATES = {
     // === Общие ===
     gather_stones: {
         id: "gather_stones",
-        text: "Секта просит собрать духовные камни для нужд секты.",
+        text: "Соберите духовные камни для казны.",
+        outcome: "Казначей принял камни и поставил на расписке печать секты.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -28,13 +104,16 @@ const SECT_MISSION_TEMPLATES = {
     slay_beast: {
         id: "slay_beast",
         text: "Демонический зверь замечен у границ территории секты. Охотники уже выдвинулись, но нужна поддержка.",
+        outcome: "Зверь повержен. У пограничных столбов снова пасутся козы.",
         type: "combat",
         generate: (g, diff) => {
             const r = g.realmIndex;
+            const hunt = g.sect?.id === "crimson_flame";
             const powerNeeded = Math.floor((8 + r * 5 + r * r * 0.8) * diff.missionCostMult);
             return {
-                description: `Боевая мощь ${powerNeeded}+ для победы`,
-                check: { combatPower: powerNeeded },
+                text: hunt ? "Орден собирает сведения об опасных царствах. Вернитесь с победой из похода." : undefined,
+                description: hunt ? "Успешно завершить поход в опасное царство после получения поручения" : `Боевая мощь ${powerNeeded}+ для победы`,
+                check: hunt ? { combatExpeditions: 1 } : { combatPower: powerNeeded },
                 reward: {
                     contribution: Math.floor((20 + r * 5) * diff.missionRewardMult),
                     stones: Math.floor((5 + r * 3) * diff.missionRewardMult)
@@ -45,6 +124,7 @@ const SECT_MISSION_TEMPLATES = {
     meditate_count: {
         id: "meditate_count",
         text: "Старейшины созвали учеников на совместную медитацию. Каждый участник укрепляет ауру секты.",
+        outcome: "К концу медитации весь зал дышал в лад. Даже у самых дверей, где сидят новички.",
         type: "meditation",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -59,6 +139,7 @@ const SECT_MISSION_TEMPLATES = {
     donate_stones_alchemy: {
         id: "donate_stones_alchemy",
         text: "Алхимический зал нуждается в духовных камнях для экспериментов.",
+        outcome: "Ваши камни уже тлеют под первым котлом.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -74,14 +155,18 @@ const SECT_MISSION_TEMPLATES = {
     // === Секта Нефритовой Чистоты (easy) ===
     purify_qi: {
         id: "purify_qi",
-        text: "Нефритовые воды ждут. Очистите ци через медитацию у священного истока — секта вознаградит усердие.",
-        type: "meditation",
+        text: "У Священного истока легче заметить, где мутнеет поток вашей ци.",
+        outcome: "Ци очистилась. На дне Священного истока снова видно каждую песчинку.",
+        type: "cultivation",
         generate: (g, diff) => {
             const r = g.realmIndex;
+            // На вершине пути и у непреодолимого в этой жизни барьера оставляем доступное поручение.
+            const canAdvance = r < REALMS.length - 1 && (g.subLevel < SUB_LEVELS || g.meetsRealmRequirement(r + 1));
             const years = Math.floor((4 + r + Math.floor(r / 3) * 2) * diff.missionCostMult);
             return {
-                description: `Медитировать ${years} ${_plural(years, "год", "года", "лет")} для очищения`,
-                check: { meditationYears: years },
+                description: canAdvance ? "Совершить один успешный прорыв после получения поручения"
+                    : `Медитировать ${years} ${_plural(years, "год", "года", "лет")} для очищения`,
+                check: canAdvance ? { breakthroughs: 1 } : { meditationYears: years },
                 reward: {
                     contribution: Math.floor((10 + r * 2) * diff.missionRewardMult),
                     stones: Math.floor((3 + r) * diff.missionRewardMult)
@@ -94,6 +179,7 @@ const SECT_MISSION_TEMPLATES = {
     arena_challenge: {
         id: "arena_challenge",
         text: "Арена Тысячи Клинков ждёт! Докажите свою силу в пламени боя перед старейшинами Ордена.",
+        outcome: "На Арене Тысячи Клинков судья поднял алое знамя. Победа за вами!",
         type: "combat",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -113,6 +199,7 @@ const SECT_MISSION_TEMPLATES = {
     brew_elixir: {
         id: "brew_elixir",
         text: "Алхимическая Печь раскалена — Лунное Озеро варит партию эликсиров. Мастера ждут камни и усердие.",
+        outcome: "Эликсир разлили по склянкам и запечатали тёплым воском.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -132,6 +219,7 @@ const SECT_MISSION_TEMPLATES = {
     devour_essence: {
         id: "devour_essence",
         text: "Бездна жаждет. Поглотите эссенцию демонического зверя у разлома — и обратите его силу в свою.",
+        outcome: "Последний удар сердца зверя отозвался в вашей груди. У разлома стало тихо.",
         type: "combat",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -149,6 +237,7 @@ const SECT_MISSION_TEMPLATES = {
     dark_ritual: {
         id: "dark_ritual",
         text: "У Алтаря Поглощения начертаны руны нового ритуала. Камни — плата за знание, которое Бездна готова открыть.",
+        outcome: "Камни раскрошились. Последнюю руну ритуала вы уже могли начертить по памяти.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -167,6 +256,7 @@ const SECT_MISSION_TEMPLATES = {
     donate_dust: {
         id: "donate_dust",
         text: "Мастера артефактов нуждаются в пыли для исследований.",
+        outcome: "Мастера просеяли пыль и отложили для изучения несколько блестящих крупинок.",
         type: "resource",
         minRank: 2,
         generate: (g, diff) => {
@@ -182,6 +272,7 @@ const SECT_MISSION_TEMPLATES = {
     donate_essence: {
         id: "donate_essence",
         text: "Секта изучает сущность Дао. Пожертвуйте эссенцию для исследований.",
+        outcome: "Хранитель унёс сосуд с эссенцией в зал для опытов.",
         type: "resource",
         minRank: 2,
         generate: (g, diff) => {
@@ -202,6 +293,7 @@ const SECT_MISSION_TEMPLATES = {
     gather_pills: {
         id: "gather_pills",
         text: "Лекарственная палата нуждается в пилюлях.",
+        outcome: "Запас пилюль в лекарственной палате пополнен.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -219,6 +311,7 @@ const SECT_MISSION_TEMPLATES = {
     prove_strength: {
         id: "prove_strength",
         text: "Старейшины хотят проверить вашу физическую силу.",
+        outcome: "Поднятый вами камень открыл отпечатки пальцев на нижней грани. Старейшины кивнули.",
         type: "combat",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -233,6 +326,7 @@ const SECT_MISSION_TEMPLATES = {
     prove_spirit: {
         id: "prove_spirit",
         text: "Тишина ждёт. Покажите глубину духа — путь к мастерству лежит через познание себя.",
+        outcome: "Гонг ударил у самого вашего уха. Пламя над ладонью даже не дрогнуло.",
         type: "meditation",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -247,6 +341,7 @@ const SECT_MISSION_TEMPLATES = {
     perform_breakthroughs: {
         id: "perform_breakthroughs",
         text: "Путь к вершине лежит через прорыв. Каждая преодолённая ступень укрепляет и вас, и секту.",
+        outcome: "Хранитель летописи отметил ваш прорыв в книге секты.",
         type: "cultivation",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -263,6 +358,7 @@ const SECT_MISSION_TEMPLATES = {
     relic_hunt: {
         id: "relic_hunt",
         text: "Разведчики обнаружили реликт в тайном царстве. Секта отправляет вас — сила и осторожность понадобятся в равной мере.",
+        outcome: "Реликвию доставили в секту. Разведчики вычеркнули с карты ещё одну опасную тропу.",
         type: "combat",
         minRank: 1,
         generate: (g, diff) => {
@@ -282,6 +378,7 @@ const SECT_MISSION_TEMPLATES = {
     treasure_expedition: {
         id: "treasure_expedition",
         text: "Секта обнаружила вход в тайное хранилище. Нужна сила для вскрытия печатей.",
+        outcome: "Печати рассыпались. За дверью хранилища засветились ряды бронзовых ламп.",
         type: "combat",
         minRank: 1,
         generate: (g, diff) => {
@@ -301,6 +398,7 @@ const SECT_MISSION_TEMPLATES = {
     sect_armory: {
         id: "sect_armory",
         text: "За выдающийся вклад секта открывает доступ к оружейной. Выберите награду.",
+        outcome: "Перед вами распахнулись двери оружейной.",
         type: "resource",
         minRank: 2,
         generate: (g, diff) => {
@@ -322,6 +420,7 @@ const SECT_MISSION_TEMPLATES = {
     elder_trial_strength: {
         id: "elder_trial_strength",
         text: "Испытание Старейшин: докажите свою мощь в бою с элитными стражами секты.",
+        outcome: "Старший страж первым опустил оружие и поклонился вам.",
         type: "combat",
         minRank: 3,
         generate: (g, diff) => {
@@ -340,6 +439,7 @@ const SECT_MISSION_TEMPLATES = {
     elder_trial_spirit: {
         id: "elder_trial_spirit",
         text: "Испытание Духа: Старейшины проверяют глубину вашего постижения Дао.",
+        outcome: "На последнем вопросе старейшина отложил свиток с ответами и стал записывать ваши слова.",
         type: "meditation",
         minRank: 3,
         generate: (g, diff) => {
@@ -358,6 +458,7 @@ const SECT_MISSION_TEMPLATES = {
     elder_offering: {
         id: "elder_offering",
         text: "Великое подношение: секта просит значительный вклад ресурсами в обмен на древний свиток.",
+        outcome: "Хранитель принял подношение и снял печать с древнего свитка.",
         type: "resource",
         minRank: 3,
         generate: (g, diff) => {
@@ -374,10 +475,10 @@ const SECT_MISSION_TEMPLATES = {
         }
     },
 
-    // === Задания Главы Зала (minRank: 4) — чистые награды, без сдачи ресурсов ===
+    // === Задания Главы Секты (minRank: 4) — чистые награды, без сдачи ресурсов ===
     hall_master_treasury: {
         id: "hall_master_treasury",
-        text: "Глава Зала открывает доступ к тайной сокровищнице секты.",
+        text: "Совет старейшин просит вас открыть тайную сокровищницу секты.",
         type: "combat",
         minRank: 4,
         generate: (g, diff) => {
@@ -396,7 +497,7 @@ const SECT_MISSION_TEMPLATES = {
     },
     hall_master_artifact: {
         id: "hall_master_artifact",
-        text: "Секта поручает Главе Зала возглавить экспедицию за древним артефактом.",
+        text: "Совет старейшин просит вас возглавить экспедицию за древним артефактом.",
         type: "combat",
         minRank: 4,
         generate: (g, diff) => {
@@ -415,7 +516,7 @@ const SECT_MISSION_TEMPLATES = {
     },
     hall_master_wisdom: {
         id: "hall_master_wisdom",
-        text: "Глава Зала проводит закрытое духовное испытание для совета секты.",
+        text: "Как глава секты, вы проводите закрытое духовное испытание для совета старейшин.",
         type: "meditation",
         minRank: 4,
         generate: (g, diff) => {
@@ -437,6 +538,7 @@ const SECT_MISSION_TEMPLATES = {
     deep_meditation: {
         id: "deep_meditation",
         text: "Отшельники требуют глубочайшей медитации. Путь к Дао лежит через тишину.",
+        outcome: "Медитация окончена. В складке рукава успел свить гнездо полевой мышонок.",
         type: "meditation",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -454,6 +556,7 @@ const SECT_MISSION_TEMPLATES = {
     dao_comprehension: {
         id: "dao_comprehension",
         text: "Постичь фрагмент Великого Дао. Требует духовных камней и мудрости.",
+        outcome: "Последний камень погас. Найденный фрагмент Великого Дао остался в памяти.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -472,6 +575,7 @@ const SECT_MISSION_TEMPLATES = {
     gather_herbs: {
         id: "gather_herbs",
         text: "Алхимический зал нуждается в редких духовных травах для варки эликсиров.",
+        outcome: "Лекари разложили травы на просушку. Весь двор пахнет горькой мятой.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;
@@ -489,6 +593,7 @@ const SECT_MISSION_TEMPLATES = {
     donate_pills_sect: {
         id: "donate_pills_sect",
         text: "Секта просит пожертвовать пилюли для нужд лекарственной палаты.",
+        outcome: "Пилюли уже в лекарственной палате. Дежурная наполнила ими пустые дорожные футляры.",
         type: "resource",
         generate: (g, diff) => {
             const r = g.realmIndex;

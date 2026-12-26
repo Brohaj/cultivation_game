@@ -142,6 +142,12 @@
 .v2-action-warning { font-size: 12px; line-height: 1.65; color: #e1b7a3; margin-top: 12px; }
 .v2-main-rewards { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .v2-rebirth-summary { padding: 15px; border: 1px solid #496155; border-radius: 8px; margin: 14px 0; font-size: 13px; line-height: 1.65; }
+#legacy-preview { overflow-wrap: anywhere; min-width: 0; }
+#legacy-preview p { margin: 5px 0 0; }
+#legacy-preview select { display: block; max-width: 100%; margin: 5px 0; padding: 6px; color: inherit; background: #172521; border: 1px solid #496155; border-radius: 4px; }
+#legacy-preview label, #legacy-preview summary { display: block; margin-top: 8px; cursor: pointer; }
+#legacy-preview summary { display: list-item; }
+#legacy-preview .legacy-armor { display: flex; align-items: baseline; gap: 5px; }
 .ui-v2 .expedition-era-bonus { font-size: 11px; color: var(--v2-muted); }
 .ui-v2 .expedition-card details, .ui-v2 .tech-card details, .ui-v2 .formation-card details, .ui-v2 .sect-card details { font-size: 12px; margin-top: 12px; }
 .ui-v2 .expedition-card details > summary, .ui-v2 .tech-card details > summary { padding-top: 8px; border-top: 1px solid var(--v2-line); }
@@ -207,6 +213,13 @@
 .v2-glossary p { font-size: 12px; color: #bdccc7; line-height: 1.7; }
 .ui-v2 .modal { background: #162224; border-color: #475f53; border-radius: 18px; max-height: 88vh; overflow-y: auto; color: var(--v2-text); }
 .ui-v2 .modal h2 { color: #e1d4b6; font-size: 25px; text-align: left; }
+.ui-v2 #abyss-choice { margin: auto; text-align: left; font: inherit; max-width: 520px; }
+.ui-v2 #abyss-choice::backdrop { background: rgb(5 10 11 / 85%); }
+.ui-v2 #abyss-choice section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--v2-line); }
+.ui-v2 #abyss-choice h3 { font-size: 16px; color: var(--v2-text); }
+.ui-v2 #abyss-choice p { margin: 6px 0; font-size: 13px; line-height: 1.55; color: #bdcec4; }
+.ui-v2 #abyss-choice .btn { width: 100%; margin-top: 6px; white-space: normal; }
+.ui-v2 #abyss-choice .abyss-fatal { color: #f1b4ae; font-weight: bold; }
 .ui-v2 .modal-intro { max-width: 560px; padding: 30px; }
 .v2-intro-lead { font-size: 15px; margin: 14px 0 24px; color: #bdcfc5; }
 .v2-intro-steps { list-style: none; counter-reset: intro; display: flex; flex-direction: column; gap: 18px; margin-bottom: 24px; }
@@ -217,6 +230,10 @@
 .ui-v2 .root-desc, .ui-v2 .modal-first-life, .ui-v2 .rebirth-intro { font-size: 13px; color: #bdcec4; line-height: 1.65; }
 .ui-v2 .modal-actions { margin-top: 22px; }
 .ui-v2 .rebirth-modal { max-width: 950px; }
+#karma-qi details { margin-top: 6px; font-size: 12px; line-height: 1.45; color: #b7c8bf; }
+#karma-qi summary { color: #b9d6c6; cursor: pointer; }
+#karma-qi details p { margin: 6px 0; text-align: left; }
+#karma-qi details .btn { margin-top: 4px; }
 .ui-v2 .karma-upgrade-desc, .ui-v2 .body-desc, .ui-v2 .body-perk { font-size: 12px; line-height: 1.65; }
 .ui-v2 .inline-confirm-panel { max-width: 100%; font-size: 12px; }
 .ui-v2 .inline-confirm-losses { padding-left: 18px; }
@@ -303,6 +320,14 @@
 .v2-scene-heading button { background: transparent; border: 0; color: #c5c8b1; padding: 0 4px; cursor: pointer; font-size: 18px; }
 .ui-v2 .v2-breakthrough-scene h3 { margin: 5px 0 7px; font-size: 14px; color: #e7d7b4; }
 .v2-breakthrough-scene p { font-size: 12px; line-height: 1.6; color: #d1d5c4; }
+#first-ascension { padding: 0; max-height: min(51vh, 390px); overflow-wrap: anywhere; }
+#ascension-toggle { position: sticky; top: 0; display: flex; justify-content: space-between; width: 100%; padding: 9px 12px; background: #313125; border: 0; color: #efdbac; cursor: pointer; font: inherit; font-size: 13px; }
+#ascension-toggle::after { content: "＋"; }
+#ascension-toggle[aria-expanded="true"]::after { content: "−"; }
+#ascension-story { padding: 0 12px 12px; }
+#ascension-story p { margin: 0 0 8px; }
+#ascension-story .v2-eyebrow { font-size: 10px; color: #d1bb89; }
+#ascension-story .ascension-note { color: #bcbdab; font-size: 11px; margin: 0; padding-top: 8px; border-top: 1px solid #595640; }
 .ui-v2 .v2-formations-details { padding-top: 8px; }
 .ui-v2 .v2-formations-details > summary { color: #c8d8cf; font-size: 13px; }
 .tech-status { font-size: 10px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }

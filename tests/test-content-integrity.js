@@ -7,7 +7,7 @@ test('ID и ссылки всех каталогов контента связа
     const ctx = createContext();
     const issues = JSON.parse(ctx.run(`JSON.stringify((() => {
         const issues=[];
-        for (const [name,pool] of Object.entries({TECHNIQUES,EVENTS,ADVENTURES,MILESTONES,SECTS,CULT_FORMATIONS,LOCATIONS,REBIRTH_BODIES,KARMA_UPGRADES,WORLD_EVENTS})) {
+        for (const [name,pool] of Object.entries({TECHNIQUES,EVENTS,MANHUA_ENCOUNTERS,ADVENTURES,MILESTONES,SECTS,CULT_FORMATIONS,LOCATIONS,REBIRTH_BODIES,KARMA_UPGRADES,WORLD_EVENTS})) {
             const seen=new Set();
             for (const entry of pool) {
                 if (!entry.id || seen.has(entry.id)) issues.push(name+': duplicate/missing '+entry.id);
@@ -49,11 +49,13 @@ for (const realm of [0,3,7,10,14]) {
                 if(game.realmIndex>=3) { game.joinSect('jade_purity'); game.daoLevel=20; }
                 const baseline=JSON.stringify(getSaveableState());
                 const errors=[]; let executed=0;
-                for (const event of EVENTS) {
+                for (const event of [...EVENTS, ...MANHUA_ENCOUNTERS]) {
                     applyLoadedState(JSON.parse(baseline)); Math.random=()=>${roll};
                     try {
                         if(event.condition && !event.condition(game)) continue;
-                        game.executeEvent(event); executed++;
+                        if (MANHUA_ENCOUNTERS.includes(event)) event.effect(game);
+                        else game.executeEvent(event);
+                        executed++;
                         for (const key of ['qi','stones','pills','daoEssence','artifactDust','strength','spirit','luck','daoProgress']) {
                             if(!Number.isFinite(game[key]) || game[key]<0) errors.push(event.id+': '+key+'='+game[key]);
                         }

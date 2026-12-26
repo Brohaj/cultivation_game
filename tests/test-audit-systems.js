@@ -95,6 +95,66 @@ test('Случайное событие не меняет жизнь во вре
     assert.equal(ctx.run('JSON.stringify(getSaveableState())'), before);
 });
 
+function elderlyHermit() {
+    const ctx = createContext();
+    ctx.run(`game.reset(); game.selectSpiritualRoot('common');
+        game.realmIndex=7; game.subLevel=2; game.years=2800; game.birthYear=0;
+        game.prestige.lastBody='dao_hermit'; game.prestige.bodyAscensions.dao_hermit=3;
+        game.daoEssence=160; game.learnTechnique('wood_rejuvenation');
+        game.techLevels.wood_rejuvenation=10; Math.random=()=>.99;`);
+    return ctx;
+}
+
+test('Вознесение Отшельника пропускает смертельный сброс и сохраняет эссенцию', () => {
+    const ctx = elderlyHermit();
+    const info = ctx.run("game.getTechAscendInfo('wood_rejuvenation')");
+    assert.deepEqual([info.ageBefore, info.ageAfter, info.lethal], [3480,2529,true]);
+    ctx.run("game.passYear()");
+    assert.equal(ctx.run('game.gameOver'), false);
+    assert.equal(ctx.run('game.daoEssence'), 160);
+    assert.equal(ctx.run('game.techLevels.wood_rejuvenation'), 10);
+    ctx.run('game.years=2528; game.passYear()');
+    assert.equal(ctx.run('game.daoEssence'), 160, 'На самой границе предел уже смертелен');
+    ctx.run('game.years=2000; game.passYear()');
+    assert.equal(ctx.run('game.daoEssence'), 0);
+    assert.equal(ctx.run('game.techLevels.wood_rejuvenation'), 1);
+    assert.equal(ctx.run('game.maxAge()'), info.ageAfter);
+});
+
+test('Предпросмотр вознесения учитывает сродство, другие бонусы долголетия и не меняет героя', () => {
+    const ctx = elderlyHermit();
+    ctx.run(`game.spiritualRoot.elements=['wood'];
+        game.getArtifactBonus=key=>key==='lifespan'?20:0;
+        const testTech=SECT_TECHNIQUES.moon_elixir_body;
+        TECHNIQUES.push({...testTech});game.learnTechnique(testTech.id);game.techLevels[testTech.id]=5;`);
+    const before = ctx.run('JSON.stringify(getSaveableState())');
+    const info = ctx.run("game.getTechAscendInfo('wood_rejuvenation')");
+    assert.equal(ctx.run('JSON.stringify(getSaveableState())'), before);
+    assert.equal(ctx.run('game.maxAge()'), info.ageBefore);
+    assert.equal(ctx.run("game.ascendTechnique('wood_rejuvenation')"), true);
+    assert.equal(ctx.run('game.maxAge()'), info.ageAfter);
+});
+
+test('Оценка риска похода учитывает повторный бросок за каждый оставшийся год', () => {
+    const ctx = createContext();
+    ctx.run(`game.getEffectiveDangerLevel=()=>100;game.getCombatPower=()=>50;`);
+    const risk = ctx.run('game.getExpeditionRisk(LOCATIONS[1],10)');
+    assert.equal(risk.annual, .15);
+    assert.ok(Math.abs(risk.total - (1 - 0.85 ** 10)) < 1e-10);
+    assert.equal(ctx.run('game.getExpeditionRisk(LOCATIONS[1],0).total'), 0);
+    assert.equal(ctx.run('game.getCombatPower=()=>100;game.getExpeditionRisk(LOCATIONS[1],10).total'), 0);
+});
+
+test('Сбой записи после перерождения оставляет предыдущий выбор в хранилище', () => {
+    const ctx = createContext();
+    ctx.run(`game.reset();game.selectSpiritualRoot('common');game.realmIndex=3;
+        game.beginRebirth(false);saveGame();`);
+    const before = ctx.saved();
+    assert.ok(before.pendingRebirth);
+    ctx.run(`localStorage.setItem=()=>{throw new Error('quota')};game.rebirth('peasant',false);`);
+    assert.deepEqual(ctx.saved(), before);
+});
+
 test('Экспорт игрока v14 проходит миграцию и повторную загрузку без потери прогресса', () => {
     const original = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'test-fixtures/player-report-v14.json'), 'utf8'));
     const ctx = createContext(original);
@@ -109,7 +169,11 @@ test('Экспорт игрока v14 проходит миграцию и по�
         'formations','selectedFormations','sect','sectMissions','ascendedLocations','expeditionCompletions']) {
         assert.deepEqual(migrated[key], original[key], key);
     }
-    assert.deepEqual(migrated.prestige, { ...original.prestige, karmaSpent: 0, qualifiedRebirths: 0, bodyLives: {}, heavenlyStats: original.prestige.heavenlyStats ?? {} });
+    assert.deepEqual(migrated.prestige, { ...original.prestige, karmaSpent: 0, qualifiedRebirths: 0, bodyLives: {},
+        previousLife: null, firstAscension: null, lastNineSunsYear: null,
+        hiddenTechMemory: {}, moonArmorPriority: false,
+        expeditionsCompleted: 32, // 13 в Лесу, 6 в Пещере, 4 на Аукционе, 7 в Руинах и 2 в Бездне
+        lifetimeBreakthroughs: original.totalBreakthroughs, heavenlyStats: original.prestige.heavenlyStats ?? {} });
     const reloaded = createContext(migrated);
     reloaded.run('applyLoadedState(loadGame()); saveGame();');
     assert.deepEqual(reloaded.saved(), migrated);

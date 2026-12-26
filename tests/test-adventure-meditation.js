@@ -62,8 +62,12 @@ test('Начатый поход по-прежнему приостанавлив
     reading(ctx);
     assert.equal(ctx.run("game.startExpedition('spirit_forest')"), true);
     assert.equal(ctx.run('game.currentActivity'), 'meditation');
+    assert.equal(ctx.run('game.expedition.autoPractice'), false);
     ctx.run('game.qi=0;game.tick();');
     assert.equal(ctx.run('game.qi'), 0);
+    ctx.run('game.years+=game.getAdjustedExpeditionDuration();game.tickExpedition();');
+    assert.equal(ctx.run('game.currentActivity'), 'meditation');
+    assert.equal(ctx.run('game.qiPerSec()'), 2 * ctx.run('game.getMeditationQiPerSec()'));
 });
 
 test('JSON-сохранение восстанавливает ускорение и тот же оставшийся срок', () => {

@@ -5,6 +5,11 @@
 const SAVE_KEY = "cultivation_game_prototype_save";
 const SAVE_MIGRATION_KEY = "cultivation_game_migrated_to_v07";
 const AUTO_SAVE_INTERVAL = 30000; // 30 секунд
+let _importInProgress = false;
+let _deferredSave = false;
+let _lastStoredSave = null;
+let _saveReadBlocked = false;
+let _saveWarning = "";
 
 function getSaveableState() {
     return {
@@ -12,6 +17,9 @@ function getSaveableState() {
         qi: game.qi,
         daoProgress: game.daoProgress,
         daoLevel: game.daoLevel,
+        daoMemoryRecords: game.daoMemoryRecords,
+        jadeMeditationTicks: game.jadeMeditationTicks,
+        bodyLegacy: game.bodyLegacy,
         realmIndex: game.realmIndex,
         _maxRealmThisLife: Math.max(game.realmIndex, game._maxRealmThisLife || 0),
         _startingRealmThisLife: game._startingRealmThisLife || 0,
@@ -54,12 +62,16 @@ function getSaveableState() {
         disciplesState: game.disciplesState,
         startingTechniqueId: game.startingTechniqueId,
         practicePlan: game.practicePlan,
+        _autoAscendEnabled: game._autoAscendEnabled !== false,
+        _autoExpeditionEnabled: game._autoExpeditionEnabled !== false,
+        _autoRefineEnabled: game._autoRefineEnabled !== false,
         expedition: game.expedition,
         _insightUses: game._insightUses || 0,
         ascendedLocations: game.ascendedLocations || {},
         expeditionCompletions: game.expeditionCompletions || {},
         lastExpeditionReward: game.lastExpeditionReward || null,
         _lastExpeditionId: game._lastExpeditionId || null,
+        _lastExpeditionMode: game._lastExpeditionMode,
         adventureRumors: game.adventureRumors || [],
         activeAdventures: game.activeAdventures || [],
         completedAdventures: game.completedAdventures || [],
@@ -80,53 +92,109 @@ function getSaveableState() {
     };
 }
 
-function saveGame() {
-    try {
-        const data = getSaveableState();
-        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-        localStorage.setItem(SAVE_MIGRATION_KEY, "1");
-        return true;
-    } catch (e) {
-        console.error("Ошибка сохранения:", e);
+function _warnSaveOnce(message) {
+    if (_saveWarning !== message) addLog(message, "danger");
+    _saveWarning = message;
+    return false;
+}
+
+function _writeProfile(replace = false) {
+    // Открытие окна перерождения и обновление списка учеников сами вызывают
+    // saveGame. При импорте записываем профиль один раз, после всех этих действий.
+    if (_importInProgress) {
+        _deferredSave = true;
         return false;
     }
+    try {
+        const current = localStorage.getItem(SAVE_KEY);
+        if (!replace) {
+            if (_saveReadBlocked) return false;
+            if (current !== _lastStoredSave) {
+                return _warnSaveOnce("Сохранение изменилось в другой вкладке. Запись остановлена. Скопируйте текущий прогресс перед перезагрузкой.");
+            }
+        }
+        const raw = JSON.stringify(getSaveableState());
+        localStorage.setItem(SAVE_KEY, raw);
+        _lastStoredSave = raw;
+        _saveReadBlocked = false;
+        _saveWarning = "";
+        return true;
+    } catch (e) {
+        return _warnSaveOnce("Не удалось сохранить игру в браузере. Скопируйте сохранение в настройках.");
+    }
+}
+
+function saveGame() {
+    return _writeProfile();
+}
+
+function saveGameIfCurrent() {
+    return !game.gameOver && saveGame();
+}
+
+function _blockDamagedSave(error) {
+    console.error("Ошибка загрузки:", error);
+    _saveReadBlocked = true;
+    _warnSaveOnce("Не удалось прочитать сохранение. Запись остановлена. Проверьте доступ к хранилищу и перезагрузите страницу или импортируйте копию.");
 }
 
 function loadGame() {
     try {
-        let raw = localStorage.getItem(SAVE_KEY);
-        if (!raw && localStorage.getItem(SAVE_MIGRATION_KEY) !== "1") {
+        const raw = localStorage.getItem(SAVE_KEY);
+        // Заполненное хранилище не должно мешать чтению уже записанной игры.
+        if (raw !== null) {
+            const data = JSON.parse(raw);
+            if (!Number.isInteger(data?.realmIndex) || !REALMS[data.realmIndex]) throw new Error("Повреждён профиль.");
+            _lastStoredSave = raw;
+            _saveReadBlocked = false;
+            return data;
+        }
+        _lastStoredSave = null;
+        if (localStorage.getItem(SAVE_MIGRATION_KEY) !== "1") {
             // Новый единый интерфейс принимает прежний профиль один раз, не изменяя исходную копию.
             for (const key of ["cultivation_game_save_v2", "cultivation_game_save"]) {
                 const previous = localStorage.getItem(key);
                 if (!previous) continue;
+                let data;
                 try {
-                    const data = JSON.parse(previous);
-                    if (!Number.isInteger(data.realmIndex) || data.realmIndex < 0 || data.realmIndex >= 15) continue;
-                    raw = previous;
-                    localStorage.setItem(SAVE_KEY, raw);
-                    break;
-                } catch { /* Пропустить некорректный прежний профиль. */ }
+                    data = JSON.parse(previous);
+                    _validateImportedSave(data);
+                }
+                catch { continue; }
+                try {
+                    localStorage.setItem(SAVE_KEY, previous);
+                    _lastStoredSave = previous;
+                    localStorage.setItem(SAVE_MIGRATION_KEY, "1");
+                } catch {
+                    _saveWarning = "Удалось прочитать прежнюю игру, но не сохранить её в браузере. Скопируйте сохранение в настройках.";
+                }
+                return data;
             }
-            localStorage.setItem(SAVE_MIGRATION_KEY, "1");
         }
-        if (!raw) return null;
-        const data = JSON.parse(raw);
-        localStorage.setItem(SAVE_MIGRATION_KEY, "1");
-        return data;
+        _saveReadBlocked = false;
+        return null;
     } catch (e) {
-        console.error("Ошибка загрузки:", e);
+        _blockDamagedSave(e);
         return null;
     }
 }
 
 function hasSave() {
-    return localStorage.getItem(SAVE_KEY) !== null || loadGame() !== null;
+    return loadGame() !== null;
 }
 
 function deleteSave() {
-    localStorage.removeItem(SAVE_KEY);
-    localStorage.setItem(SAVE_MIGRATION_KEY, "1");
+    try {
+        localStorage.setItem(SAVE_MIGRATION_KEY, "1");
+        localStorage.removeItem(SAVE_KEY);
+        _lastStoredSave = null;
+        _saveReadBlocked = false;
+        _saveWarning = "";
+        return true;
+    } catch {
+        addLog("Не удалось удалить сохранение из хранилища браузера.", "danger");
+        return false;
+    }
 }
 
 function applyLoadedState(data) {
@@ -147,6 +215,8 @@ function applyLoadedState(data) {
     game.qi = data.qi || 0;
     game.daoProgress = data.daoProgress || 0;
     game.daoLevel = data.daoLevel || 0;
+    game.daoMemoryRecords = { ...data.daoMemoryRecords };
+    game.bodyLegacy = data.bodyLegacy ? { ...data.bodyLegacy } : null;
     game.realmIndex = data.realmIndex || 0;
     game._maxRealmThisLife = Math.max(game.realmIndex, Number.isFinite(data._maxRealmThisLife) ? data._maxRealmThisLife : 0);
     game._startingRealmThisLife = Number.isInteger(data._startingRealmThisLife) && data._startingRealmThisLife >= 0
@@ -169,7 +239,10 @@ function applyLoadedState(data) {
     game.daoScrolls = data.daoScrolls || 0;
     game.scrollFailstacksApplied = data.scrollFailstacksApplied || 0;
     game.gameOver = data.gameOver || false;
-    game.flags = data.flags || {};
+    game.flags = { ...data.flags };
+    // Письма старой версии больше не требуют решения или оплаты.
+    delete game.flags.discipleTrainingOffer;
+    delete game.flags.discipleTrainingDecision;
     game.techniques = data.techniques || [];
     game.techLevels = data.techLevels || {};
     // Пустой массив означает осознанно снятые техники; только отсутствующее
@@ -180,6 +253,13 @@ function applyLoadedState(data) {
         game.equippedTechniques = [];
     }
     game.spiritualRoot = data.spiritualRoot || null;
+    if (game.spiritualRoot) {
+        const root = SPIRITUAL_ROOTS.find(r => r.id === game.spiritualRoot.id);
+        if (root) {
+            game.spiritualRoot.name = root.name;
+            game.spiritualRoot.description = root.description;
+        }
+    }
     game.milestones = data.milestones || [];
     // Миграция переименованных milestone ID
     const _milestoneRenames = {
@@ -215,6 +295,8 @@ function applyLoadedState(data) {
     game._pendingInsightXP = data._pendingInsightXP || null;
     game._insightTicksLeft = data._insightTicksLeft || 0;
     game.sect = data.sect || null;
+    game.jadeMeditationTicks = game.sect?.id === "jade_purity" && Number.isSafeInteger(data.jadeMeditationTicks)
+        ? Math.max(0, Math.min(data.jadeMeditationTicks, game.getJadePreparation().maxTicks)) : 0;
     // Миграция: старый sectMission (одиночный) → sectMissions (массив)
     if (data.sectMission && !data.sectMissions) {
         game.sectMissions = [data.sectMission];
@@ -232,12 +314,17 @@ function applyLoadedState(data) {
     game.disciplesState = data.disciplesState || null;
     game.startingTechniqueId = data.startingTechniqueId || "basic_breathing";
     game.practicePlan = data.practicePlan || null;
+    game._autoAscendEnabled = data._autoAscendEnabled !== false;
+    game._autoExpeditionEnabled = data._autoExpeditionEnabled !== false;
+    game._autoRefineEnabled = data._autoRefineEnabled !== false;
     game.expedition = data.expedition || null;
     game._insightUses = data._insightUses || 0;
     game.ascendedLocations = data.ascendedLocations || {};
     game.expeditionCompletions = data.expeditionCompletions || {};
     game.lastExpeditionReward = data.lastExpeditionReward || null;
-    game._lastExpeditionId = data._lastExpeditionId || null;
+    if (game.expedition) game.expedition.mode ??= "regular";
+    game._lastExpeditionId = game.expedition?.locationId ?? data._lastExpeditionId ?? null;
+    game._lastExpeditionMode = game.expedition?.mode ?? data._lastExpeditionMode ?? "regular";
     game.adventureRumors = data.adventureRumors || [];
     game.activeAdventures = data.activeAdventures || [];
     game.completedAdventures = data.completedAdventures || [];
@@ -253,9 +340,24 @@ function applyLoadedState(data) {
     game.formations = data.formations || {};
     game.selectedFormations = data.selectedFormations || [];
     game.prestige = data.prestige || { karma: 0, karmaSpent: 0, totalRebirths: 0, permanentMilestones: [], karmaUpgrades: {}, lastBody: "peasant", bodyAscensions: {}, worldAge: 0, daoLevels: {}, unlockedFormations: [] };
+    game.prestige.lifetimeBreakthroughs = Math.max(game.totalBreakthroughs,
+        Number.isSafeInteger(game.prestige.lifetimeBreakthroughs) ? game.prestige.lifetimeBreakthroughs : 0);
+    // В прежнем профиле известны только успешные походы текущей жизни.
+    // Они уже входят в новый общий счётчик, поэтому второй раз их не прибавляем.
+    game.prestige.expeditionsCompleted ??= LOCATIONS.reduce((sum, loc) =>
+        sum + (game.expeditionCompletions[loc.id] || 0), 0);
+    game.prestige.karma ??= 0;
+    game.prestige.totalRebirths ??= 0;
+    game.prestige.karmaUpgrades ||= {};
+    game.prestige.permanentMilestones ||= [];
     game.pendingRebirth = data.pendingRebirth || null;
     game.prestige.qualifiedRebirths ??= 0;
+    game.prestige.previousLife ??= null;
+    game.prestige.firstAscension ??= null;
+    game.prestige.lastNineSunsYear ??= null;
     game.prestige.bodyLives ||= {};
+    game.prestige.hiddenTechMemory ||= {};
+    game.prestige.moonArmorPriority ??= false;
     // Миграция переименованных milestone ID в permanentMilestones
     if (game.prestige.permanentMilestones) {
         for (const [oldId, newId] of Object.entries(_milestoneRenames)) {
@@ -333,6 +435,7 @@ function applyLoadedState(data) {
     // Миграция v12→v13: синхронизация sect.rank с реальным рангом
     if (game.sect && typeof game.getSectRankIndex === "function") {
         const realRank = game.getSectRankIndex();
+        game.rememberMoonLeadership?.(realRank);
         if (game.sect.rank !== realRank) {
             game.sect.rank = realRank;
         }
@@ -392,17 +495,22 @@ function applyLoadedState(data) {
     if (!Array.isArray(data.equippedTechniques)) {
         game.equippedTechniques = game.techniques.slice(0, game.getMaxTechSlots());
     }
+    _restoreLogEntries(data.logEntries || []);
+    game._checkMilestone(SEASONED_TRAVELER);
     game.ensureExpeditionRewardSnapshot();
-
-    // Восстановить хроники
-    if (data.logEntries && data.logEntries.length > 0) {
-        _restoreLogEntries(data.logEntries);
+    if (game.expedition) {
+        // Сохранения до автопрактики оставляли в походе медитацию на паузе.
+        // Выбранную в старой версии тренировку не переопределяем.
+        game.expedition.autoPractice ??= game.currentActivity === "meditation";
+        game.syncExpeditionPractice();
     }
 
     // Старый оплаченный опыт выдаётся после восстановления всех техник и тиров.
     // Новые покупки начисляют XP сразу; сохранённая очередь остаётся миграцией.
     if (typeof game._flushPendingInsightXP === "function") game._flushPendingInsightXP();
     if (typeof game._restoreDiscipleState === "function") game._restoreDiscipleState(game.disciplesState);
+    game.syncEarnedDepths();
+    game.resumeSectCrisis();
     if (typeof game._restorePauseState === "function") game._restorePauseState(data);
 
     return true;
@@ -445,13 +553,18 @@ function _restoreLogEntries(entries) {
     else log.scrollTop = log.scrollHeight;
 }
 
-function exportSave() {
-    const json = JSON.stringify(getSaveableState());
-    navigator.clipboard.writeText(json).then(() => {
-        addLog("Сейв скопирован в буфер обмена!", "system");
-    }).catch(() => {
+async function _copySaveText(json, message) {
+    try {
+        await navigator.clipboard.writeText(json);
+        addLog(message, "system");
+    } catch {
+        // При запуске из файла браузер может не предоставить Clipboard API.
         prompt("Скопируйте текст ниже:", json);
-    });
+    }
+}
+
+function exportSave() {
+    return _copySaveText(JSON.stringify(getSaveableState()), "Сохранение скопировано в буфер обмена.");
 }
 
 function exportDetailedSave() {
@@ -487,6 +600,8 @@ function exportDetailedSave() {
         qiNeeded: game.qiNeeded(),
         qiPct: game.qiNeeded() === Infinity ? 0 : Math.round(game.qi / game.qiNeeded() * 10000) / 100,
         spiritMult: game.getSpiritMultiplier(),
+        spiritBaseMult: game.getSpiritBaseMultiplier(),
+        meditationMult: game.getMeditationBoostMultiplier(),
         strengthMult: game.getStrengthMultiplier(),
         qiMultiplier: game.getQiMultiplier(),
         techQiMult: game.getTechQiMultiplier(),
@@ -512,6 +627,11 @@ function exportDetailedSave() {
         daoName: sect ? (sect.daoName || "нет") : "нет",
         daoActivity: sect ? (sect.daoActivity || "нет") : "нет",
         daoLevelsAll: game.prestige.daoLevels || {},
+        daoMemoryLimit: game.getDaoMemoryLimit(),
+        daoTrainingPerYear: game.getDaoTrainingPerYear(),
+        jadePreparation: game.getJadePreparation(),
+        bodyLegacy: game.bodyLegacy,
+        hiddenTechMemory: game.prestige.hiddenTechMemory,
         unlockedFormations: game.prestige.unlockedFormations || [],
 
         // --- Прорыв ---
@@ -667,6 +787,9 @@ function exportDetailedSave() {
                 yearsPerMinuteRealtime: Math.round(yearsPerMinute * 10) / 10,
                 expeditionActive: game.expedition ? {
                     location: game.expedition.locationId,
+                    mode: game.expedition.mode,
+                    reservedSlots: game.expedition.mode === "hunt" ? 1 : 0,
+                    cultivationYears: game.expedition.cultivationReward?.duration,
                     timeLeft: Math.max(0, game.getAdjustedExpeditionDuration() - (game.years - game.expedition.startYear))
                 } : null
             };
@@ -685,18 +808,30 @@ function exportDetailedSave() {
         })),
 
         // --- Вознесение царств ---
+        expeditionPractice: {
+            completedAllLives: SEASONED_TRAVELER.progress(game),
+            required: SEASONED_TRAVELER.target,
+            unlocked: game.hasExpeditionPractice()
+        },
         expeditions: (() => {
             const result = {};
             for (const loc of LOCATIONS) {
                 const completions = (game.expeditionCompletions || {})[loc.id] || 0;
                 const ascTier = (game.ascendedLocations || {})[loc.id] || 0;
                 if (completions > 0 || ascTier > 0) {
+                    const nextId = (ascTier === 0 ? "ascend_" : "ascend2_") + loc.id;
+                    const hasNext = ascTier < 2 && ADVENTURES.some(adv => adv.id === nextId);
+                    const required = hasNext ? game.getLocationAscensionRequirement(loc.id, ascTier + 1) : null;
+                    const earned = game.adventureRumors.some(adv => adv.id === nextId)
+                        || game.activeAdventures.some(adv => adv.id === nextId);
                     result[loc.id] = {
                         name: game.getLocationName(loc.id),
                         completions: completions,
                         ascendTier: ascTier,
-                        rewardMult: ascTier >= 2 ? 3 : ascTier >= 1 ? 2 : 1,
-                        nextAscend: ascTier === 0 ? (completions >= 10 ? "готово к тир 2" : `${completions}/10`) : ascTier === 1 ? (completions >= 20 ? "готово к тир 3" : `${completions}/20`) : "макс"
+                        entryCostMult: Math.min(3, ascTier + 1),
+                        rewardMult: game.getExpeditionRewardMultipliers(loc).ascend,
+                        nextAscend: hasNext ? `${completions}/${required}` : ascTier ? "макс" : "нет",
+                        trialUnlocked: hasNext && (earned || completions >= required)
                     };
                 }
             }
@@ -712,7 +847,9 @@ function exportDetailedSave() {
             const sect = game.getSectBonus("statXpSpeed");
             const art = game.getArtifactBonus("statXpSpeed") * 0.01;
             const tech = game.getTechBonus("statXpSpeed");
-            return { formation: form, sect: sect, artifact: art, technique: tech, total: form + sect + art + tech };
+            const karma = ((game.prestige.karmaUpgrades.statSpeed || 0) + (bodyPerks.freeUpgradeLevel || 0)) * 0.05;
+            return { formation: form, sect: sect, artifact: art, technique: tech, karma,
+                total: form + sect + art + tech + karma, multiplier: game.getMeditationBoostMultiplier() };
         })(),
 
         // --- Мастерство техник (techXpSpeed) ---
@@ -794,12 +931,15 @@ function exportDetailedSave() {
             if (!game.expedition) return null;
             const loc = LOCATIONS.find(l => l.id === game.expedition.locationId);
             if (!loc) return null;
+            const timeLeft = game.getExpeditionTimeLeft();
+            const risk = game.getExpeditionRisk(loc, timeLeft);
             return {
                 dangerLevel: game.getEffectiveDangerLevel(loc),
                 combatPower: game.getCombatPower(),
-                failChancePerYear: game.getExpeditionFailChance(),
+                failChancePerYear: risk.annual,
+                failChanceRemaining: risk.total,
                 duration: game.getAdjustedExpeditionDuration(),
-                timeLeft: Math.max(0, game.getAdjustedExpeditionDuration() - (game.years - game.expedition.startYear))
+                timeLeft
             };
         })(),
 
@@ -884,7 +1024,8 @@ function exportDetailedSave() {
                     catCounts[c].done++;
                     achieved.push({ id: m.id, name: m.name, tier: t, category: c });
                 } else {
-                    locked.push({ id: m.id, name: m.name, tier: t, category: c, description: m.description });
+                    const description = m.unlock ? `${m.description} · ${m.progress(game)}/${m.target}. ${m.unlock}` : m.description;
+                    locked.push({ id: m.id, name: m.name, tier: t, category: c, description });
                 }
             }
 
@@ -899,12 +1040,208 @@ function exportDetailedSave() {
         })()
     };
 
-    const json = JSON.stringify(save, null, 2);
-    navigator.clipboard.writeText(json).then(() => {
-        addLog("Подробный сейв скопирован в буфер обмена!", "system");
-    }).catch(() => {
-        prompt("Скопируйте текст ниже:", json);
-    });
+    return _copySaveText(JSON.stringify(save, null, 2), "Подробный отчёт скопирован в буфер обмена.");
+}
+
+// Не требуем новых полей от старых версий, но проверяем форму переданных данных
+// до миграций, регистрации техник секты и смены таймеров.
+function _validateImportedSave(data) {
+    const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+    const text = value => typeof value === "string";
+    const id = value => text(value) && /^[a-zA-Z0-9_-]+$/.test(value);
+    const count = value => Number.isSafeInteger(value) && value >= 0;
+    const amount = value => Number.isFinite(value) && value >= 0;
+    const list = (items, valid) => Array.isArray(items) && items.every(valid);
+    const map = (obj, valid) => record(obj) && Object.values(obj).every(valid);
+    const check = (valid, field) => {
+        if (!valid) throw new Error(`Некорректное поле «${field}».`);
+    };
+    check(record(data) && count(data.realmIndex) && data.realmIndex < REALMS.length, "realmIndex");
+    check(text(data.name) && data.name.trim().length > 0, "name");
+    check(count(data.years), "years");
+    check(count(data.birthYear) && data.birthYear <= data.years, "birthYear");
+    check(amount(data.stones), "stones");
+    check(count(data.subLevel) && data.subLevel >= 1 && data.subLevel <= SUB_LEVEL_NAMES.length, "subLevel");
+    for (const key of ["totalBreakthroughs", "daoLevel", "totalMeditations", "meditationYears"]) {
+        if (key in data) check(count(data[key]), key);
+    }
+    for (const key of ["qi", "daoProgress", "strength", "spirit", "luck", "pills", "daoEssence",
+        "artifactDust", "refinedPills", "spiritualPills", "heavenlyPills", "daoScrolls", "enhanceFailstacks"]) {
+        if (key in data) check(amount(data[key]), key);
+    }
+    for (const key of ["gameOver", "paused", "_autoAscendEnabled", "_autoExpeditionEnabled", "_autoRefineEnabled"]) {
+        if (key in data) check(typeof data[key] === "boolean", key);
+    }
+    for (const key of ["techniques", "equippedTechniques", "milestones", "completedAdventures", "selectedFormations"]) {
+        if (key in data) check(list(data[key], id), key);
+    }
+    for (const key of ["flags", "prestige", "equippedArtifacts", "spiritualRoot", "sect", "expedition", "worldEvent",
+        "pendingRebirth", "disciplesState", "adventureDiscovery", "practicePlan", "pausedTimerProgress"]) {
+        if (data[key] != null) check(record(data[key]), key);
+    }
+    if (data.expeditionCompletions != null) {
+        check(map(data.expeditionCompletions, count)
+            && count(Object.values(data.expeditionCompletions).reduce((sum, n) => sum + n, 0)), "expeditionCompletions");
+    }
+    for (const key of ["activityXP", "techLevels", "techXP", "formations", "_pendingInsightXP"]) {
+        if (data[key] != null) check(map(data[key], amount), key);
+    }
+    if ("adventureRumors" in data) check(list(data.adventureRumors, item => record(item)
+        && text(item.id) && count(item.appearedYear)), "adventureRumors");
+    if ("activeAdventures" in data) check(list(data.activeAdventures, item => record(item)
+        && count(item.currentStep) && ADVENTURES.some(adv => adv.id === item.id && adv.steps[item.currentStep])
+        && record(item.flags) && Array.isArray(item.completedSteps)
+        && count(item.stepStartYear) && amount(item.stepDuration) && typeof item.awaitingChoice === "boolean")
+        && data.activeAdventures.length <= 1, "activeAdventures");
+    if (data.sect) check(SECTS.some(sect => sect.id === data.sect.id) && amount(data.sect.contribution), "sect");
+    if (data.spiritualRoot) check(amount(data.spiritualRoot.qiMultiplier) && list(data.spiritualRoot.elements, text), "spiritualRoot");
+    if (data.worldEvent) check(count(data.worldEvent.startYear) && amount(data.worldEvent.duration)
+        && map(data.worldEvent.modifiers, Number.isFinite), "worldEvent");
+    if ("currentActivity" in data) check(["meditation", "body", "dao", "fate"].includes(data.currentActivity), "currentActivity");
+    if (data.practicePlan) check(typeof data.practicePlan.enabled === "boolean"
+        && ["strength", "spirit", "luck"].includes(data.practicePlan.stat)
+        && count(data.practicePlan.target) && data.practicePlan.target >= 1 && data.practicePlan.target <= 10000, "practicePlan");
+    const validMode = (mode, loc) => mode === "regular" || (mode === "hunt" && loc === CRIMSON_HUNT.locationId);
+    if ("_lastExpeditionMode" in data) check(validMode(data._lastExpeditionMode, data._lastExpeditionId), "_lastExpeditionMode");
+    if (data.expedition) {
+        const trip = data.expedition;
+        if ("entry" in trip) check(record(trip.entry) && count(trip.entry.cost)
+            && count(trip.entry.credit) && trip.entry.credit <= 30, "expedition.entry");
+        check(LOCATIONS.some(loc => loc.id === trip.locationId) && count(trip.startYear)
+            && (!("mode" in trip) || validMode(trip.mode, trip.locationId))
+            && (!("travelDuration" in trip) || (count(trip.travelDuration) && trip.travelDuration >= 10))
+            && (!("autoPractice" in trip) || typeof trip.autoPractice === "boolean"), "expedition");
+        // Орден нужен при отправлении. Позже герой вправе уйти в другую школу.
+        if (trip.mode === "hunt") {
+            check(trip.travelDuration > 10 && trip.travelDuration <= CRIMSON_HUNT.duration
+                && count(trip.huntDepth) && trip.huntDepth <= 2
+                && (data.artifacts?.length ?? 0) < ARTIFACT_MAX_INVENTORY, "expedition.hunt");
+        }
+    }
+    if (data.sectMissions) check(list(data.sectMissions, item => item === null || record(item)), "sectMissions");
+    if (data.artifacts) check(list(data.artifacts, art => record(art) && id(art.id) && text(art.name) && !art.name.includes("<")
+        && ARTIFACT_SLOTS.includes(art.slot) && Object.hasOwn(ARTIFACT_TIERS, art.tier) && map(art.effects, Number.isFinite)
+        && Object.keys(art.effects).every(id)
+        && ["enhance", "transcend", "investedEssence", "investedDust"].every(key => !(key in art) || amount(art[key]))), "artifacts");
+    if (data.artifacts) check(new Set(data.artifacts.map(art => art.id)).size === data.artifacts.length, "artifacts.id");
+    if (data.logEntries) check(list(data.logEntries, entry => record(entry) && text(entry.text)), "logEntries");
+    if (data.ascendedLocations) check(map(data.ascendedLocations, tier => count(tier) && tier <= 2), "ascendedLocations");
+    if (data.techAscendedTiers) check(map(data.techAscendedTiers, tier => text(tier) && Object.hasOwn(TIER_ORDER, tier)), "techAscendedTiers");
+    const prestige = data.prestige || {};
+    const flags = data.flags || {};
+    const canRemember = key => id(key) && TECHNIQUES.some(t => t.id === key && !["sect", "body"].includes(t.source));
+    const legacy = data.bodyLegacy;
+    if (legacy != null) {
+        check(record(legacy), "bodyLegacy");
+        const keys = Object.keys(legacy);
+        // Остаток после использования одноразового дара — пустой объект.
+        check(!keys.length || (keys.length === 1 && (
+            (count(legacy.combatPower) && legacy.combatPower > 0 && legacy.combatPower <= 20)
+            || canRemember(legacy.familiarId) || legacy.recommendation === true
+            || legacy.firstFormation === true || legacy.travelCredit === 30
+        )) || (keys.length === 2 && canRemember(legacy.trainingId) && count(legacy.trainingTarget)
+            && legacy.trainingTarget >= 2 && legacy.trainingTarget <= HIDDEN_TRAINING_LIMIT), "bodyLegacy");
+    }
+    if (data.sect && "recommended" in data.sect) check(data.sect.recommended === true && !legacy?.recommendation, "sect.recommended");
+    if (data.pendingRebirth) {
+        const pending = data.pendingRebirth;
+        if ("armorFirst" in pending) check(typeof pending.armorFirst === "boolean", "pendingRebirth.armorFirst");
+        if ("legacyTechniqueId" in pending) check(canRemember(pending.legacyTechniqueId)
+            && data.techniques?.includes(pending.legacyTechniqueId)
+            && data.techLevels?.[pending.legacyTechniqueId] >= 2, "pendingRebirth.legacyTechniqueId");
+    }
+    if (flags.abyssDemonChoice != null) {
+        check(["pending", "suppressed", "accepted"].includes(flags.abyssDemonChoice), "flags.abyssDemonChoice");
+        if (flags.abyssDemonChoice === "pending") {
+            check(data.paused === true && flags.demonFailsafeUsed === true && data.sect?.id === "abyss_cult"
+                && data.realmIndex >= 3 && !data.gameOver && !data.pendingRebirth && data.spiritualRoot
+                && typeof flags.abyssResume === "boolean", "flags.abyssDemonChoice.pending");
+        }
+    }
+    if ("abyssResume" in flags) check(flags.abyssDemonChoice === "pending" && typeof flags.abyssResume === "boolean", "flags.abyssResume");
+    if ("daoMemoryRecords" in data) check(map(data.daoMemoryRecords, count)
+        && Object.keys(data.daoMemoryRecords).every(key => SECTS.some(sect => sect.id === key)), "daoMemoryRecords");
+    if ("jadeMeditationTicks" in data) check(count(data.jadeMeditationTicks)
+        && data.jadeMeditationTicks <= game.getJadePreparation().maxTicks
+        && (!data.jadeMeditationTicks || data.sect?.id === "jade_purity"), "jadeMeditationTicks");
+    const techMap = (obj, valid) => map(obj, valid) && Object.keys(obj).every(key => Object.hasOwn(TECHNIQUES_ORIGINAL_NAMES, key));
+    if ("hiddenTraining" in flags) check(techMap(flags.hiddenTraining, v => amount(v) && v <= HIDDEN_TRAINING_LIMIT - 1), "flags.hiddenTraining");
+    if ("hiddenMemorySpent" in flags) check(techMap(flags.hiddenMemorySpent, v => v === true), "flags.hiddenMemorySpent");
+    if ("hiddenTechMemory" in prestige) check(techMap(prestige.hiddenTechMemory, v => count(v) && v >= 2 && v <= HIDDEN_TRAINING_LIMIT), "prestige.hiddenTechMemory");
+    if ("moonArmorPriority" in prestige) check(typeof prestige.moonArmorPriority === "boolean", "prestige.moonArmorPriority");
+    if (prestige.previousLife != null) {
+        const memory = prestige.previousLife;
+        check(record(memory) && count(memory.year) && memory.year <= data.birthYear
+            && id(memory.trace) && Object.hasOwn(LIFE_TRACES, memory.trace), "prestige.previousLife");
+    }
+    if (prestige.firstAscension != null) {
+        const ending = prestige.firstAscension;
+        check(record(ending) && count(ending.year) && ending.year <= data.years && count(ending.life)
+            && ending.life > 0 && text(ending.keepsake) && ending.keepsake.length <= 512, "prestige.firstAscension");
+    }
+    if (prestige.lastNineSunsYear != null) check(count(prestige.lastNineSunsYear)
+        && prestige.lastNineSunsYear <= data.years, "prestige.lastNineSunsYear");
+    if (data.lastAdventureReward?.ending != null) check(text(data.lastAdventureReward.ending), "lastAdventureReward.ending");
+    for (const key of ["karma", "karmaSpent", "totalRebirths", "qualifiedRebirths", "totalAdventures", "worldAge", "lifetimeBreakthroughs", "expeditionsCompleted"]) {
+        if (key in prestige) check(count(prestige[key]), key);
+    }
+    for (const key of ["permanentMilestones", "unlockedFormations"]) {
+        if (key in prestige) check(list(prestige[key], id), key);
+    }
+    for (const key of ["karmaUpgrades", "bodyAscensions", "bodyLives", "daoLevels", "heavenlyStats"]) {
+        if (key in prestige) check(map(prestige[key], count), key);
+    }
+}
+
+function _activateProfile(data, importing = false) {
+    _validateImportedSave(data);
+    const previous = {...game};
+    const oldTimers = [game.tickTimer, game.yearTimer, game.eventTimer, autoSaveTimer];
+    const techniques = [...TECHNIQUES];
+    const definitions = [...new Set([...techniques, ...Object.values(SECT_TECHNIQUES)])]
+        .map(tech => [tech, {name:tech.name, tier:tech.tier, description:tech.description}]);
+    const log = document.getElementById("event-log");
+    const entries = Array.from(log?.children || []);
+    const modals = ["root-modal", "rebirth-modal"].map(id => document.getElementById(id))
+        .filter(Boolean).map(el => [el, el.classList.contains("active")]);
+
+    // Вся загрузка синхронная. До успешной записи старые таймеры остаются
+    // зарегистрированными, но stop() и start() работают только с новыми.
+    game.tickTimer = game.yearTimer = game.eventTimer = autoSaveTimer = null;
+    _importInProgress = true;
+    _deferredSave = false;
+    try {
+        applyLoadedState(data);
+        resumeLoadedGame(previous._paused);
+        _importInProgress = false;
+        if (importing) {
+            if (!_writeProfile(true)) throw new Error("Не удалось записать сохранение в хранилище браузера.");
+        } else if (_deferredSave) {
+            // При обычной загрузке можно продолжить даже в режиме только для чтения.
+            saveGame();
+        }
+    } catch (error) {
+        _importInProgress = true;
+        game.stop();
+        if (!previous._visHandler && game._visHandler) game._stopVisibilityHandler();
+        for (const key of Object.keys(game)) if (!Object.hasOwn(previous, key)) delete game[key];
+        Object.assign(game, previous);
+        autoSaveTimer = oldTimers[3];
+        TECHNIQUES.splice(0, TECHNIQUES.length, ...techniques);
+        for (const [tech, props] of definitions) Object.assign(tech, props);
+        log?.replaceChildren?.(...entries);
+        for (const [el, active] of modals) el.classList.toggle("active", active);
+        _syncPauseButton();
+        updateUI();
+        throw error;
+    } finally {
+        _importInProgress = false;
+        _deferredSave = false;
+    }
+    for (const timer of oldTimers) {
+        clearInterval(timer);
+        clearTimeout(timer);
+    }
 }
 
 function importSave(json) {
@@ -912,23 +1249,16 @@ function importSave(json) {
         json = prompt("Вставьте строку сейва:");
         if (!json) return false;
     }
-    // Очистка: убрать метаданные мессенджеров, переносы строк, лишний текст
-    json = json.replace(/\n/g, "");
-    json = json.replace(/\[\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}\]\s*[^:]*:\s*/g, "");
-    const start = json.indexOf("{");
-    const end = json.lastIndexOf("}");
-    if (start !== -1 && end !== -1) json = json.substring(start, end + 1);
     try {
-        const data = JSON.parse(json);
-        if (!data.realmIndex && data.realmIndex !== 0) {
-            addLog("Некорректный формат сейва.", "danger");
-            return false;
+        // Сначала разбираем исходный текст, чтобы не вырезать даты и имена из хроник.
+        let data;
+        try {
+            data = JSON.parse(json);
+        } catch {
+            const cleaned = json.replace(/\[\d{2}\.\d{2}\.\d{4}\s+\d{2}:\d{2}\]\s*[^:]*:\s*/g, "");
+            data = JSON.parse(cleaned.slice(cleaned.indexOf("{"), cleaned.lastIndexOf("}") + 1));
         }
-        const keepPaused = !!game._paused;
-        game.stop();
-        applyLoadedState(data);
-        resumeLoadedGame(keepPaused);
-        saveGame();
+        _activateProfile(data, true);
         addLog("Сейв успешно загружен!", "system");
         return true;
     } catch (e) {
@@ -942,9 +1272,7 @@ let autoSaveTimer = null;
 function startAutoSave() {
     if (autoSaveTimer) clearInterval(autoSaveTimer);
     autoSaveTimer = setInterval(() => {
-        if (!game.gameOver) {
-            saveGame();
-        }
+        if (!document.hidden) saveGameIfCurrent();
     }, AUTO_SAVE_INTERVAL);
 }
 

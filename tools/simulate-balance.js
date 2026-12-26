@@ -56,7 +56,7 @@ function simulate(seed = 12345, { quiet = false } = {}) {
 
         function act() {
             if (!game.sect && game.canJoinSect('jade_purity')) game.joinSect('jade_purity');
-            const requiredDao = (game.realmIndex - 3) * SUB_LEVELS + game.subLevel;
+            const requiredDao = game.getRequiredDaoLevel();
             if (game.canBreakthrough() && (game.realmIndex < 3 || !game.sect || game.daoLevel >= requiredDao)) {
                 game.breakthrough();
             }
@@ -101,7 +101,8 @@ function simulate(seed = 12345, { quiet = false } = {}) {
             stones:Math.floor(game.stones), essence:Math.floor(game.daoEssence), dust:Math.floor(game.artifactDust),
             pills:game.pills, scrolls:game.daoScrolls, karma:game.calculateKarma(game.gameOver),
             totalKarma:game.prestige.karma+game._getTotalKarmaSpent(), body:game.prestige.lastBody,
-            rank:game.getSectRankIndex(), artifacts:game.artifacts.length, dead:game.gameOver})`);
+            rank:game.getSectRankIndex(), artifacts:game.artifacts.length,
+            adventures:game.completedAdventures.length, dead:game.gameOver})`);
         rows.push({life,...row});
         if (!quiet) console.log(JSON.stringify(rows.at(-1)));
         if (life === 4) break;

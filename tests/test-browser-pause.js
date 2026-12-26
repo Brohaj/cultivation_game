@@ -124,6 +124,22 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
             await page.clock.runFor(2600);assert.equal(await page.evaluate(()=>game.years),year+2);
             await page.evaluate(()=>game.setDebugSpeed(1));
         });
+        await check('Таймеры скрытой вкладки не дублируют компенсацию после возвращения',async()=>{
+            await setup();
+            const before=await progress();
+            const hide=hidden=>page.evaluate(value=>{
+                if(value) Object.defineProperty(document,'hidden',{value:true,configurable:true});
+                else delete document.hidden;
+                document.dispatchEvent(new Event('visibilitychange'));
+            },hidden);
+            await hide(true);
+            await page.clock.runFor(6300);
+            assert.equal(await progress(),before);
+            await hide(false);
+            assert.equal(await page.evaluate(()=>game.years),101);
+            await page.clock.runFor(3800);
+            assert.equal(await page.evaluate(()=>game.years),102);
+        });
         if(process.argv.includes('--player')) {
             const save=JSON.stringify(makeSyntheticSectPlayer());
             await check('Синтетический v16 сейв: пауза останавливает весь игровой прогресс',async()=>{

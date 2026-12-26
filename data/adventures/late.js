@@ -84,7 +84,12 @@ ADVENTURES.push(
                                 artifactChance: flags.purified ? 0.65 : 0.35,
                                 artifactMinTier: "uncommon"
                             }),
-                            flag: "reported"
+                            flag: "reported",
+                            ending: (flags, g) => !g.sect
+                                ? "Свою долю вы отложили сразу. Остальное разнесли по домам у Чёрного Утёса. В последнем доме вам молча придвинули миску и освободили место за столом."
+                                : flags.sect_help
+                                    ? "На обратном пути вы делили добычу у костра. Для тех, кто остался дозорным у входа, завернули равные доли. К утру они вернулись, и делить пришлось ещё и завтрак."
+                                    : "Казначей трижды переспросил, почему вы принесли долю секты, если ходили в одиночку. Потом закрыл счётную книгу и сам пошёл провожать вас до ворот."
                         }
                     },
                     {
@@ -99,7 +104,10 @@ ADVENTURES.push(
                                 artifactMinTier: "uncommon",
                                 dust: { min: 15, max: 35 }
                             }),
-                            flag: "kept"
+                            flag: "kept",
+                            ending: (flags) => flags.absorbed
+                                ? "Вы спрятали добычу за пазуху. На подъёме из Бездны вам всё слышался гул алтаря. У самого края вы остановились и нащупали этот ритм у себя на запястье."
+                                : "С первыми лучами солнца багряный туман отступил в расщелину. Вы уже успели отойти на целое ли, когда заметили, что ваша тень всё ещё склонилась над тайником."
                         }
                     }
                 ]
@@ -146,7 +154,9 @@ ADVENTURES.push(
                     ? "Первая молния принята! Ваше тело гудит от небесной энергии. Алтарь засветился — испытание началось. Вторая волна: девять молний одновременно, каждая сильнее предыдущей."
                     : flags.redirect
                         ? "Молния прошла по меридианам — болезненно, но контролируемо. Алтарь активен. Девять молний выстраиваются в небе, как копья."
-                        : "Формации приняли первый удар. Они трещат, но держатся. Алтарь засветился. Девять молний готовятся обрушиться.",
+                        : flags.shielded
+                            ? "Формации приняли первый удар. Они трещат, но держатся. Алтарь засветился. Девять молний готовятся обрушиться."
+                            : "В ушах ещё звенит после первого удара. Вы едва успеваете выпрямиться. Над алтарём уже ветвятся девять новых молний.",
                 choices: [
                     {
                         text: "Девять ударов. Не уклоняться. Ни от одного",
@@ -182,18 +192,22 @@ ADVENTURES.push(
                                 essence: { min: 30, max: 60 },
                                 dust: { min: 15, max: 35 }
                             }),
-                            flag: "took_artifact"
+                            flag: "took_artifact",
+                            ending: "Из хранилища пахнуло раскалённым железом. Пока вы собирали уцелевшее, на камне медленно проступал отпечаток вашей ладони. Рядом тянулся целый ряд таких же следов."
                         }
                     },
                     {
                         text: "Не трогать артефакт. Впитать то, что осталось в камне",
-                        description: "Статы. Эссенция",
+                        description: "Сила, дух и эссенция",
                         success: {
                             rewards: (flags) => ({
                                 bonusStats: (flags.nine_survived) ? { strength: 3, spirit: 3 } : { strength: 1, spirit: 1 },
                                 essence: { min: 40, max: 80 }
                             }),
-                            flag: "absorbed_energy"
+                            flag: "absorbed_energy",
+                            ending: (flags) => flags.nine_survived
+                                ? "Вы прижали ладонь к камню. Девять раз гром перекатился от плеча до кончиков пальцев. На десятый раз отозвалось только сердце."
+                                : "Искра перешла с камня на ладонь и угасла под кожей. Спускаясь с горы, вы впервые слышали, как зарождается гром, задолго до первой молнии."
                         }
                     }
                 ]
@@ -303,7 +317,8 @@ ADVENTURES.push(
                             rewards: (flags) => ({
                                 bonusStats: flags.trial_passed ? { strength: 3, spirit: 3 } : { strength: 1, spirit: 1 }
                             }),
-                            flag: "qi_sacrifice"
+                            flag: "qi_sacrifice",
+                            ending: "Вашей ци хватило, чтобы удержать трещину ещё на один вдох. Вы вывалились на камни у подножия пика. Следом на щёку упала капля воды, провисевшая в воздухе дворца десять тысяч лет."
                         }
                     },
                     {
@@ -315,7 +330,10 @@ ADVENTURES.push(
                                 bonusStats: { strength: 3, spirit: 3, luck: 2 },
                                 scrollChance: flags.trial_passed ? 0.45 : 0.20
                             }),
-                            flag: "escaped_power"
+                            flag: "escaped_power",
+                            ending: (flags) => flags.trial_passed
+                                ? "Вы проломили последнюю стену и рухнули в траву. Золотая пыль с ваших рук легла на землю двумя следами. Чьи-то босые ноги прошли по росе ещё несколько шагов."
+                                : "За проломом открылось небо. Вы успели выскочить, прежде чем колонны сомкнулись. Ещё долго в облаках над пиком угадывались очертания пустого трона."
                         },
                         fail: {
                             rewards: {},
@@ -450,7 +468,10 @@ ADVENTURES.push(
                             rewards: (flags) => ({
                                 bonusStats: (flags.reached_center || flags.guardian_enslaved) ? { strength: 2, spirit: 3, luck: 1 } : { spirit: 1 }
                             }),
-                            flag: "safe_exit"
+                            flag: "safe_exit",
+                            ending: (flags) => flags.anchored
+                                ? "Вы провели пальцем по кости и прочли боль по черте, по знаку. За Вратами кто-то окликнул вас по имени. Обернувшись, вы узнали собственный голос."
+                                : "Вы до крови прикусили губу. Вкус железа напомнил, как в детстве вы разбили колено и кто-то окликнул вас со двора. За этим голосом вы и вышли."
                         }
                     },
                     {
@@ -462,7 +483,8 @@ ADVENTURES.push(
                                 bonusStats: { strength: 3, spirit: 3, luck: 2 },
                                 scrollChance: (flags.reached_center || flags.guardian_enslaved) ? 0.50 : 0.15
                             }),
-                            flag: "broke_out"
+                            flag: "broke_out",
+                            ending: "Вы разбили мраморную колонну. Высеченные на ней имена поднялись в воздух, как вспугнутые птицы. У Врат перестал плакать человек. Он вспомнил, как зовут его дочь."
                         },
                         fail: {
                             rewards: {},
@@ -518,21 +540,18 @@ ADVENTURES.push(
                 choices: [
                     {
                         text: "Поглотить кристалл. Тысяча жизней — в одну",
-                        description: "Пыль, эссенция, дао. Души исчезнут",
+                        description: "Пыль, эссенция и постижение Дао для членов секты. Души исчезнут",
                         success: {
                             rewards: (flags) => ({
                                 dust: { min: flags.descended_closed ? 40 : 20, max: flags.descended_closed ? 80 : 40 },
                                 essence: { min: 40, max: 80 },
                                 scrollChance: 0.35
                             }),
-                            effect: (g, flags) => {
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.descended_closed ? 0.10 : 0.05;
-                                    g.daoProgress += Math.floor(g.daoNeeded() * mult);
-                                    g._checkDaoLevelUp();
-                                }
+                            effect: (g, flags, results) => {
+                                g.grantAdventureDao(flags.descended_closed ? 0.10 : 0.05, "Алтарь Тысячи Душ", results);
                             },
-                            flag: "absorbed_souls"
+                            flag: "absorbed_souls",
+                            ending: "Кристалл растаял во рту, и в расщелине стихли голоса. На обратном пути вы свернули к дому, которого никогда не видели. Вы точно знали, под каким камнем спрятан ключ."
                         }
                     },
                     {
@@ -545,15 +564,13 @@ ADVENTURES.push(
                                 bonusStats: { spirit: flags.listened ? 3 : 2 },
                                 scrollChance: flags.listened ? 0.45 : 0.20
                             }),
-                            effect: (g, flags) => {
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.listened ? 0.15 : 0.08;
-                                    g.daoProgress += Math.floor(g.daoNeeded() * mult);
-                                    g._checkDaoLevelUp();
-                                    addLog(`Души уходят с миром. Их благодарность — как тёплый ветер.`, "cultivation");
-                                }
+                            effect: (g, flags, results) => {
+                                g.grantAdventureDao(flags.listened ? 0.15 : 0.08, "Алтарь Тысячи Душ", results);
                             },
-                            flag: "freed_souls"
+                            flag: "freed_souls",
+                            ending: (flags) => flags.listened
+                                ? "Души уходили по одной. Последний голос замешкался. «Я ведь так и не досказал, чем кончилась та свадьба». Вы сели на ступеньку. Спешить было некуда."
+                                : "Вы разомкнули печать. Из расщелины потянуло тёплым ветром, и на миг у каждой тени появилось лицо. Алтарь опустел."
                         }
                     }
                 ]
@@ -613,21 +630,18 @@ ADVENTURES.push(
                                 essence: { min: 50, max: 100 },
                                 scrollChance: flags.waited_garden ? 0.50 : 0.25
                             }),
-                            flag: "harvested"
+                            flag: "harvested",
+                            ending: (flags) => flags.waited_garden || flags.respectful
+                                ? "У выхода вас догнала тонкая ветка и сунула за пояс ещё один плод, самый спелый. Точно так же старики в деревнях собирают гостинцы в дорогу."
+                                : "За спиной с треском смыкались ветви. Когда вы выбрались наружу, на каждом сорванном плоде темнел след ваших пальцев."
                         }
                     },
                     {
                         text: "Медитировать у Древа. Оно знает Дао лучше любого бессмертного",
-                        description: "Дао прогресс. Нужна секта",
+                        description: "Постижение Дао для членов секты",
                         success: {
-                            effect: (g, flags) => {
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.waited_garden ? 0.20 : flags.respectful ? 0.15 : 0.05;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Древо Дао)`, "cultivation");
-                                }
+                            effect: (g, flags, results) => {
+                                g.grantAdventureDao(flags.waited_garden ? 0.20 : flags.respectful ? 0.15 : 0.05, "Древо Дао", results);
                             },
                             rewards: (flags) => ({
                                 essence: { min: 30, max: 60 },
@@ -635,7 +649,10 @@ ADVENTURES.push(
                                 bonusStats: { spirit: flags.waited_garden ? 3 : flags.respectful ? 2 : 1 },
                                 scrollChance: flags.waited_garden ? 0.40 : 0.15
                             }),
-                            flag: "communed_tree"
+                            flag: "communed_tree",
+                            ending: (flags) => flags.waited_garden
+                                ? "За пятнадцать лет у входа вы выучили шелест каждого дерева. Теперь, прислонившись к золотому стволу, вы услышали в этом хоре своё дыхание. Сад всё это время слушал и вас."
+                                : "Под ладонью сменялись годовые кольца. Одно было тоньше волоса. Вы прожили вместе с Древом то засушливое лето и поняли, отчего оно так бережно прячет корни."
                         }
                     },
                     {
@@ -649,7 +666,8 @@ ADVENTURES.push(
                                 g.flags.dao_tree_seed = true;
                                 addLog("Семя Древа Дао усилит карму этой жизни на 30% при перерождении. Второе семя не увеличит бонус.", "reward");
                             },
-                            flag: "took_seed"
+                            flag: "took_seed",
+                            ending: "В ладонь упало семя. Вы сжали пальцы и на миг увидели, как их разжимает совсем другая рука. На ней остался тот же золотой след."
                         },
                         fail: {
                             rewards: { dust: { min: 5, max: 10 } },

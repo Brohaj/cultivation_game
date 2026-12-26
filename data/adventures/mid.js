@@ -90,7 +90,7 @@ ADVENTURES.push(
                         text: "Протянуть руку к тому, что блестит",
                         description: (flags) => flags.luck_fail
                             ? "Печать тайника повреждена: шанс артефакта снижен вдвое"
-                            : flags.luck_pass ? "Целая печать: артефакт лучшего тира" : "Артефакт Патриарха",
+                            : flags.luck_pass ? "Целая печать: артефакт более высокого качества" : "Артефакт Патриарха",
                         duration: 0,
                         success: {
                             rewards: (flags) => _tombLegacyRewards(flags, {
@@ -99,7 +99,10 @@ ADVENTURES.push(
                                 essence: { min: flags.waited ? 10 : 25, max: flags.waited ? 25 : 50 },
                                 dust: { min: flags.waited ? 5 : 15, max: flags.waited ? 15 : 30 }
                             }),
-                            flag: "took_artifact"
+                            flag: "took_artifact",
+                            ending: (flags) => flags.waited
+                                ? "Слишком долго вы ждали у входа. На свету древняя позолота осыпалась с реликвий. Под ней проступили крошечные имена мастеров, которых Патриарх счёл нужным увековечить рядом с собой."
+                                : "Свет под пальцами дрогнул и перетёк в вашу ладонь. Когда вы вышли из гробницы, на камне над входом погасло одно из девяти созвездий."
                         }
                     },
                     {
@@ -113,7 +116,10 @@ ADVENTURES.push(
                                 techniqueChance: 1.0,
                                 dust: { min: flags.waited ? 3 : 10, max: flags.waited ? 10 : 20 }
                             }),
-                            flag: "took_knowledge"
+                            flag: "took_knowledge",
+                            ending: (flags) => flags.force_pass || flags.force_fail
+                                ? "Обгоревшие строки обрывались на полуслове. Вы переписали уцелевшее, оставляя пробелы шириной в ладонь. Впервые вам захотелось знать, как починить чужую формацию."
+                                : "Строже всего Лэй Юнь разбирал ошибки одного ученика. Лишь под утро вы заметили дату на полях. Патриарх правил собственные записи столетней давности."
                         }
                     },
                     {
@@ -133,7 +139,8 @@ ADVENTURES.push(
                                 techniqueChance: 1.0,
                                 dust: { min: 20, max: 40 }
                             }),
-                            flag: "took_all"
+                            flag: "took_all",
+                            ending: "Когда вы вынесли последнюю ношу, каменные воины на фресках разом опустили оружие. Четыре тысячи лет караула. Вы задержались у выхода, пока последний из них не закрыл глаза."
                         },
                         fail: {
                             rewards: { essence: { min: 15, max: 30 }, dust: { min: 5, max: 12 } },
@@ -213,7 +220,8 @@ ADVENTURES.push(
                 choices: [
                     {
                         text: "Протянуть руку. Взять то, что лежало здесь тысячелетия",
-                        description: "Артефакт",
+                        description: (flags) => flags.mirror_defeated || flags.mirror_merged
+                            ? "Артефакт и техника «Искусство Зеркальной Души»" : "Шанс артефакта 60%, пыль и эссенция",
                         duration: 0,
                         success: {
                             effect: (g, flags) => {
@@ -228,12 +236,16 @@ ADVENTURES.push(
                                 essence: { min: 20, max: 45 },
                                 dust: { min: 10, max: 25 }
                             }),
-                            flag: "took_artifact"
+                            flag: "took_artifact",
+                            ending: (flags) => flags.mirror_stalemate
+                                ? "Крышка захлопнулась в тот миг, когда вы выдернули руку. На запястье белели следы пяти пальцев. Кто-то с той стороны помог вам выбраться."
+                                : "На берегу вы ещё раз заглянули в воду. Двойник улыбнулся. На этот раз вы почувствовали, как у вас самих дрогнули уголки губ."
                         }
                     },
                     {
                         text: "Прочитать свиток. Узнать, что озеро знало о вас",
-                        description: (flags) => flags.mirror_defeated || flags.mirror_merged ? "Техника Искусство Зеркальной Души" : "Знания о душе. Шанс техники",
+                        description: (flags) => flags.mirror_defeated || flags.mirror_merged
+                            ? "Эссенция, дух и техника «Искусство Зеркальной Души»" : "Эссенция и +1 дух",
                         success: {
                             effect: (g, flags) => {
                                 if ((flags.mirror_defeated || flags.mirror_merged) && !g.hasTechnique("mirror_soul_art")) {
@@ -245,7 +257,10 @@ ADVENTURES.push(
                                 essence: { min: 35, max: 70 },
                                 bonusStats: { spirit: (flags.mirror_merged) ? 3 : 1 }
                             }),
-                            flag: "took_scroll"
+                            flag: "took_scroll",
+                            ending: (flags) => flags.mirror_merged
+                                ? "Первые строки были написаны вашей рукой. Последние вы читали вслух в два голоса. К концу свитка они слились."
+                                : "На свитке оказались записаны все слова, которые вы когда-либо проглотили. Над одной короткой просьбой о прощении вы просидели до темноты."
                         }
                     }
                 ]
@@ -278,7 +293,7 @@ ADVENTURES.push(
                         fail: { nextStep: 1, flag: "paid_full", effect: (g, flags, results) => {
                             const paid = Math.min(g.stones, 30);
                             g.stones -= paid;
-                            if (paid > 0) results.push(`-${paid} камней`);
+                            if (paid > 0) results.push(formatCountedReward(-paid, "stones"));
                         }, failText: "Женщина рассмеялась: «Ты мне нравишься. Отдашь всё, что есть при себе.»" }
                     },
                     {
@@ -363,7 +378,12 @@ ADVENTURES.push(
                                 artifactChance: 1.0,
                                 artifactMinTier: "uncommon"
                             }),
-                            flag: "left_market"
+                            flag: "left_market",
+                            ending: (flags) => flags.observed
+                                ? "На свитке был список гостей за восемь лет. Напротив вашего имени другой кистью приписали: «Каждое полнолуние приходит посмотреть на нас. С кем работает?»"
+                                : flags.bought_fake || flags.bought_box_bad
+                                    ? "На рассвете вы нашли в рукаве медную монетку с отверстием. Сквозь него даже при свете дня виднелась лавка обманщика. Торговец торопливо задвинул ставни."
+                                    : "За спиной звякнули весы. В пыли у Чёрной Сосны осталась цепочка ваших следов. Рядом тянулась вторая, босая, до самого порога вашего дома."
                         }
                     }
                 ]
@@ -403,7 +423,7 @@ ADVENTURES.push(
             },
             {
                 text: (flags) => flags.accepted
-                    ? "Старик учил три дня. Не словами — образами. Вы видели, как ци течёт через горы, как корни деревьев пьют дао, как ветер несёт обрывки чужих техник. Когда вы открыли глаза, старика не было. Но знание осталось."
+                    ? "Три дня старик учил вас без единого слова. Вы видели, как ци течёт через горы, как корни деревьев пьют Дао, как ветер несёт обрывки чужих техник. Когда вы открыли глаза, старика не было. Но знание осталось."
                     : flags.honest
                         ? "Старик рассмеялся: «Честный дурак — мой любимый ученик.» Он провёл вас через туман коротким путём, по дороге рассказывая о природе Дао. Половину вы не поняли. Другая половина изменила вас."
                         : flags.silent
@@ -432,17 +452,15 @@ ADVENTURES.push(
                                 }
                                 return base;
                             },
-                            effect: (g, flags) => {
-                                // Дао прогресс
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.silent ? 0.15 : flags.accepted ? 0.10 : 0.05;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао`, "cultivation");
-                                }
+                            effect: (g, flags, results) => {
+                                g.grantAdventureDao(flags.silent ? 0.15 : flags.accepted ? 0.10 : 0.05, "Наставник из Тумана", results);
                             },
-                            flag: "mentored"
+                            flag: "mentored",
+                            ending: (flags) => flags.silent
+                                ? "Свиток оказался чистым. Вы уже потянулись за кистью, когда услышали, как ветер за вас отвечает старику."
+                                : flags.accepted_fail
+                                    ? "Вы снова сели на тот же камень и попробовали понять, где ошиблись. Ветер в точности повторил тяжёлый вздох старика. На этот раз вы рассмеялись."
+                                    : "На спуске пастух спросил, кто там наверху разговаривает с ветром. Вы оглянулись на пустой перевал и с удивлением узнали собственный голос."
                         }
                     }
                 ]
@@ -488,7 +506,9 @@ ADVENTURES.push(
                     ? "Вы у черепа! Глазницы размером с пещеру. Внутри — кристаллизованная драконья ци, чистейшая пыль и... что-то мерцает в глубине черепной коробки."
                     : flags.tail
                         ? "В основании хвоста — спрятанная камера. Древний дракон хранил здесь что-то ценное. Стенки покрыты кристаллами эссенции."
-                        : "Бойня закончилась. Половина культиваторов ушла, остальные лежат. Вы подходите к рёбрам — основная добыча разграблена, но в костном мозге ещё есть ци.",
+                        : flags.waited_dragon
+                            ? "Двенадцать лет секты воевали за кости дракона. Теперь ветер перебирает лоскуты знамён над пустыми лагерями. Под рёбрами белеют кости поменьше. В самых толстых рёбрах ещё теплится ци."
+                            : "Вас оттеснили к рёбрам. Сюда уже добрались другие охотники, но в костном мозге ещё есть ци.",
                 choices: [
                     {
                         text: "Собрать всё, до чего дотянутся руки",
@@ -500,7 +520,8 @@ ADVENTURES.push(
                                 artifactChance: 1.0,
                                 artifactMinTier: "uncommon"
                             }),
-                            flag: "gathered"
+                            flag: "gathered",
+                            ending: "Вы завязали последний мешок. Под ногами тихо хрустнуло, и из пустой кости вылетела стайка белых птиц. На дне гнезда проклёвывался птенец."
                         }
                     },
                     {
@@ -514,7 +535,8 @@ ADVENTURES.push(
                                 dust: { min: 15, max: 30 },
                                 essence: { min: 10, max: 25 }
                             }),
-                            flag: "explored_deep"
+                            flag: "explored_deep",
+                            ending: "Мерцание исходило от старой раны. Кость наросла вокруг крохотного человеческого наконечника. Кто-то однажды вышел против этого дракона с простым луком."
                         },
                         fail: {
                             rewards: { dust: { min: 10, max: 20 }, essence: { min: 5, max: 12 } },
@@ -524,22 +546,18 @@ ADVENTURES.push(
                     },
                     {
                         text: "Медитировать у костей. Дракон мёртв, но его Дао — нет",
-                        description: "Дао прогресс. Нужна секта",
+                        description: "Постижение Дао для членов секты",
                         success: {
-                            effect: (g) => {
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const daoGain = Math.floor(g.daoNeeded() * 0.12);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (эхо драконьего Дао)`, "cultivation");
-                                }
+                            effect: (g, flags, results) => {
+                                g.grantAdventureDao(0.12, "эхо драконьего Дао", results);
                             },
                             rewards: (flags) => ({
                                 essence: { min: 15, max: 30 },
                                 dust: { min: 5, max: 12 },
                                 scrollChance: 0.25
                             }),
-                            flag: "meditated_dragon"
+                            flag: "meditated_dragon",
+                            ending: "Во время медитации вам приснилось, что горы медленно плывут под животом. Очнувшись, вы узнали каждую вершину. Теперь вы знали эти места и с высоты драконьего полёта."
                         }
                     }
                 ]
@@ -596,7 +614,12 @@ ADVENTURES.push(
                                 essence: { min: flags.read_careful ? 35 : flags.entered_mirror ? 45 : 15, max: flags.read_careful ? 65 : flags.entered_mirror ? 80 : 30 },
                                 scrollChance: flags.entered_mirror ? 0.45 : flags.read_careful ? 0.30 : 0.10
                             }),
-                            flag: "gathered_knowledge"
+                            flag: "gathered_knowledge",
+                            ending: (flags, g) => g.flags.council_prisoner_freed
+                                ? "Среди обрывков мелькнула записка из-за знакомой двери. «Юнь, я вышла. Теперь можешь вернуть книги». Рядом блестел свежий отпечаток пальца."
+                                : flags.broken_mirror
+                                    ? "Вы сложили осколки, и отдельные строки сошлись в страницу. По краям остались пробелы в форме ваших пальцев."
+                                    : "Из разрозненных строк вы сложили письмо. Его автор просил вернуть взятые книги. Список должников начинался с Мастера Юнь с Пика Облачного Журавля."
                         }
                     },
                     {
@@ -622,17 +645,11 @@ ADVENTURES.push(
                 choices: [
                     {
                         text: "Читать до конца, чего бы это ни стоило",
-                        description: "Дао прогресс + эссенция + свиток",
+                        description: "Постижение Дао для членов секты, эссенция и шанс получить свиток",
                         duration: 30,
                         success: {
-                            effect: (g, flags) => {
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.entered_mirror ? 0.15 : 0.10;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Зеркальная Книга)`, "cultivation");
-                                }
+                            effect: (g, flags, results) => {
+                                g.grantAdventureDao(flags.entered_mirror ? 0.15 : 0.10, "Зеркальная Книга", results);
                             },
                             rewards: (flags) => ({
                                 essence: { min: 30, max: 60 },
@@ -642,7 +659,10 @@ ADVENTURES.push(
                                 artifactChance: 1.0,
                                 artifactMinTier: "uncommon"
                             }),
-                            flag: "read_complete"
+                            flag: "read_complete",
+                            ending: (flags, g) => g.flags.council_prisoner_freed
+                                ? "Тридцать лет вы разбирали протокол Совета Девяти. Под восемью печатями проступила девятая строка. «Копию сохранит Мастер Юнь». В зеркале за вашим плечом улыбнулась женщина, которой вы открыли дверь."
+                                : "За тридцать лет вы успели состариться в сотне чужих отражений. На последней странице библиотекарь просил вписать одно имя. Вы оставили его тому, кто всё это время переворачивал для вас страницы по ту сторону стекла."
                         }
                     },
                     {
@@ -656,7 +676,10 @@ ADVENTURES.push(
                                 artifactMinTier: "uncommon",
                                 scrollChance: 0.20
                             }),
-                            flag: "took_book"
+                            flag: "took_book",
+                            ending: (flags, g) => g.flags.council_prisoner_freed
+                                ? "Вне библиотеки книга побелела. Лишь в отражении на воде виднелась новая запись. Женщина из архива вернула первый том. Второй по-прежнему числился за Мастером Юнь."
+                                : "Снаружи книга оказалась пустой. В первой же луже вы увидели, как ваше отражение идёт по дороге, на ходу перелистывая страницы."
                         }
                     }
                 ]

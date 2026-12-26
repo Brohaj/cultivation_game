@@ -3,13 +3,6 @@
 // Завершение = локация вознесена (×2 награды)
 // Зависит от: adventures/_base.js, locations.js
 
-function revealSpiritForestDepth(g) {
-    if ((g.expeditionCompletions?.spirit_forest || 0) < g.getLocationAscensionRequirement("spirit_forest", 2)) return;
-    if (g.addAdventureRumor("ascend2_spirit_forest")) {
-        addLog("Походы открыли проход к Корню Мира.", "breakthrough");
-    }
-}
-
 ADVENTURES.push(
     // ── Вознесение: Лес Духовных Трав → Сердце Древнего Леса ──
     {
@@ -50,23 +43,17 @@ ADVENTURES.push(
                 choices: [
                     {
                         text: "Медитировать у корней Древа. Впитать его мудрость",
-                        description: "Дао прогресс + пыль + эссенция",
+                        description: "Постижение Дао для членов секты, пыль и эссенция",
                         duration: 25,
                         success: {
-                            effect: (g) => {
+                            effect: (g, flags, results) => {
                                 g.ascendedLocations.spirit_forest = 1;
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const daoGain = Math.floor(g.daoNeeded() * 0.10);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Древнее Древо)`, "cultivation");
-                                }
+                                g.grantAdventureDao(0.10, "Древнее Древо", results);
                                 addLog("\u2728 Лес Духовных Трав вознесён! Награды экспедиций ×2.", "breakthrough");
                                 if (!g.hasTechnique("stone_meditation")) {
                                     g.learnTechnique("stone_meditation");
                                     addLog("Древо научило вас: Медитация Каменного Будды!", "reward");
                                 }
-                                revealSpiritForestDepth(g);
                             },
                             rewards: (flags) => ({
                                 dust: { min: 20, max: 40 },
@@ -87,7 +74,6 @@ ADVENTURES.push(
                                 g.flags.ancient_tree_seed = true;
                                 addLog("\u2728 Лес Духовных Трав вознесён! Награды экспедиций ×2.", "breakthrough");
                                 addLog("Древо уронило семя — маленькое, тёплое, пульсирующее. Оно усилит карму этой жизни на 30% при перерождении. Второе семя не увеличит бонус.", "reward");
-                                revealSpiritForestDepth(g);
                             },
                             rewards: { dust: { min: 15, max: 30 }, essence: { min: 15, max: 30 } },
                             flag: "took_seed"
@@ -111,7 +97,7 @@ ADVENTURES.push(
         ascendCost: { stones: 500, essence: 80, dust: 80 },
         steps: [
             {
-                text: "Трещина в задней стене пещеры — узкая, еле пролезть. За ней — спуск по спирали вглубь горы. Стены покрыты царапинами от когтей размером с человека. Воздух горячий, пахнет зверем и кровью. Чем глубже — тем сильнее давление: не духовное, а первобытное. Давление хищника, который старше сект и реалмов.",
+                text: "Трещина в задней стене пещеры — узкая, еле пролезть. За ней — спуск по спирали вглубь горы. Стены покрыты царапинами от когтей размером с человека. Воздух горячий, пахнет зверем и кровью. Чем глубже — тем сильнее давление: не духовное, а первобытное. Здесь обитает хищник древнее первых сект.",
                 choices: [
                     {
                         text: "Подавить инстинкт бежать. Продолжать спуск",
@@ -209,25 +195,19 @@ ADVENTURES.push(
             },
             {
                 text: (flags) => flags.disarmed
-                    ? "Архив Запретных Знаний. Огромный зал, от пола до потолка забитый яшмовыми таблицами, свитками в хрустальных футлярах и кристаллами памяти. Всё это было запечатано Советом Девяти — сектой, которая решала, какие знания слишком опасны для мира. Об их судьбе давно нет достоверных вестей. А знания — живы."
+                    ? "Архив Запретных Знаний. Огромный зал от пола до потолка забит яшмовыми таблицами, свитками в хрустальных футлярах и кристаллами памяти. Совет Девяти решал, какие знания секты слишком опасны для мира. На печатях у входа всего восемь оттисков."
                     : flags.smashed
                         ? "Вы ввалились в архив через дыру в стене, подняв облако древней пыли. Зал огромный — яшмовые таблицы, свитки, кристаллы. Часть стеллажей обрушилась от вашего входа, но большинство цело. Совет Девяти запечатал всё это как «опасное для мира». Они были правы — ци от этих свитков давит на разум."
                         : "Вы внутри архива, но ловушки частично активны. Часть стеллажей недоступна — руны не дают приблизиться. Но даже то, что открыто — бесценно.",
                 choices: [
                     {
                         text: "Изучить запрещённые свитки. Знание не бывает опасным",
-                        description: "Эссенция + свитки Дао + дао-прогресс",
+                        description: "Эссенция, шанс получить свиток и постижение Дао для членов секты",
                         duration: 35,
                         success: {
-                            effect: (g, flags) => {
+                            effect: (g, flags, results) => {
                                 g.ascendedLocations.forgotten_ruins = 1;
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.disarmed ? 0.12 : 0.06;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Запретные Знания)`, "cultivation");
-                                }
+                                g.grantAdventureDao(flags.disarmed ? 0.12 : 0.06, "Запретные Знания", results);
                                 addLog("\u2728 Руины Забытой Секты вознесены! Награды экспедиций ×2.", "breakthrough");
                             },
                             rewards: (flags) => ({
@@ -361,17 +341,11 @@ ADVENTURES.push(
                 choices: [
                     {
                         text: "Принять связь с Бездной. Сердце бьётся — для вас тоже",
-                        description: "Вознесение. Эссенция + пыль + стат-бонус",
+                        description: "Вознесение Бездны. Эссенция, пыль и прибавка к силе или духу",
                         success: {
-                            effect: (g, flags) => {
+                            effect: (g, flags, results) => {
                                 g.ascendedLocations.demon_abyss = 1;
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.touched ? 0.12 : flags.meditated ? 0.10 : 0.05;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Сердце Бездны)`, "cultivation");
-                                }
+                                g.grantAdventureDao(flags.touched ? 0.12 : flags.meditated ? 0.10 : 0.05, "Сердце Бездны", results);
                                 addLog("\u2728 Бездна Демонов вознесена! Сердце Бездны открыто. Награды ×2.", "breakthrough");
                             },
                             rewards: (flags) => ({
@@ -437,17 +411,11 @@ ADVENTURES.push(
                 choices: [
                     {
                         text: "Принять наследие. Тронный Зал — ваш",
-                        description: "Вознесение. Эссенция + пыль + свитки + стат-бонус",
+                        description: "Вознесение Дворца. Эссенция, пыль, рост характеристик и шанс получить свиток",
                         success: {
-                            effect: (g, flags) => {
+                            effect: (g, flags, results) => {
                                 g.ascendedLocations.immortal_palace = 1;
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.throne ? 0.15 : (flags.altar_strength || flags.altar_spirit) ? 0.10 : 0.05;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Наследие Бессмертного)`, "cultivation");
-                                }
+                                g.grantAdventureDao(flags.throne ? 0.15 : (flags.altar_strength || flags.altar_spirit) ? 0.10 : 0.05, "Наследие Бессмертного", results);
                                 addLog("\u2728 Дворец Павшего Бессмертного вознесён! Тронный Зал открыт. Награды ×2.", "breakthrough");
                             },
                             rewards: (flags) => ({
@@ -510,17 +478,11 @@ ADVENTURES.push(
                 choices: [
                     {
                         text: "Пить из источника. Стать частью леса",
-                        description: "Вознесение. Пыль + эссенция + дао + техника «Восстановление Древесной Ци» (если ещё не изучена)",
+                        description: "Вознесение. Пыль, эссенция, постижение Дао для членов секты и техника «Восстановление Древесной Ци» (если ещё не изучена)",
                         success: {
-                            effect: (g, flags) => {
+                            effect: (g, flags, results) => {
                                 g.ascendedLocations.spirit_forest = 2;
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.accepted ? 0.15 : flags.gifted_qi ? 0.12 : 0.05;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Корень Мира)`, "cultivation");
-                                }
+                                g.grantAdventureDao(flags.accepted ? 0.15 : flags.gifted_qi ? 0.12 : 0.05, "Корень Мира", results);
                                 addLog("\u2728\u2728 Корень Мира раскрыт! Награды экспедиций \u00D72.5.", "breakthrough");
                                 // Техника Восстановление Древесной Ци
                                 if (!g.hasTechnique("wood_rejuvenation")) {
@@ -619,7 +581,7 @@ ADVENTURES.push(
         ascendCost: { stones: 1500, essence: 200, dust: 200 },
         steps: [
             {
-                text: "Дверь в конце архива. Чёрное дерево, железные скобы. Руны предупреждения — но не защитные. Это руны сожаления. «Простите нас.» «Другого выхода не было.» «Не открывайте.» За дверью — тишина. А потом — стук. Три удара. Пауза. Три удара. Кто-то жив там уже десять тысяч лет.",
+                text: "Дверь в конце архива. Чёрное дерево, железные скобы. Руны предупреждения — но не защитные. Это руны сожаления. «Простите нас.» «Другого выхода не было.» «Не открывайте.» Вдоль косяка бежит нить ци. Она пульсирует в такт чьему-то сердцу. За дверью — тишина. А потом — стук. Три удара. Пауза. Три удара. Кто-то жив там уже десять тысяч лет.",
                 choices: [
                     {
                         text: "Открыть дверь. Десять тысяч лет — достаточно",
@@ -649,27 +611,20 @@ ADVENTURES.push(
                         ? "Голос из-за двери — хриплый, но ясный. Женский. «Десять тысяч лет. Вы первый, кто остановился послушать.» Она рассказывает: Совет Девяти уничтожил секту не из злобы — из страха. Знания в архиве могли изменить мир. Или уничтожить. Она хранит ключ к самому опасному из них."
                         : flags.destroyed
                             ? "Дверь рухнула в пыль — вместе с формацией, которая поддерживала жизнь внутри. За ней — камера. На полу — скелет в позе медитации, рассыпавшийся в тот же миг, когда формация погасла. Рядом — нефритовая таблица с записями. Она ждала десять тысяч лет. Вы опоздали на секунду."
-                            : "Дверь цела, стук продолжается. Вы не смогли ни открыть, ни разрушить. Но щель между досками позволяет увидеть: внутри кто-то есть.",
+                            : flags.opened_fail
+                                ? "Сквозь чужие воспоминания проступает открытая дверь. На пороге стоит женщина. Вы помните, как она одна голосовала против уничтожения секты. Остальное ускользает. Она протягивает вам нефритовую табличку и впервые за десять тысяч лет выходит из камеры."
+                                : "Дверь цела. Стука больше нет. В щели у самого пола белеет уголок нефритовой таблички. Вы подбираете её и тихо благодарите того, кто остался за дверью. В ответ — тишина.",
                 choices: [
                     {
                         text: "Принять знание. Чего бы оно ни стоило",
-                        description: "Вознесение. Эссенция + свитки + дао",
+                        description: "Вознесение. Эссенция, шанс получить свиток и постижение Дао для членов секты",
                         success: {
-                            effect: (g, flags) => {
+                            effect: (g, flags, results) => {
                                 g.ascendedLocations.forgotten_ruins = 2;
-                                if (typeof g.daoNeeded === "function" && g.sect) {
-                                    const mult = flags.opened ? 0.15 : flags.talked_through ? 0.10 : 0.05;
-                                    const daoGain = Math.floor(g.daoNeeded() * mult);
-                                    g.daoProgress += daoGain;
-                                    g._checkDaoLevelUp();
-                                    addLog(`+${daoGain} постижение Дао (Тайна Совета)`, "cultivation");
-                                }
-                                if (flags.opened) g.flags.council_prisoner_freed = true;
+                                g.grantAdventureDao(flags.opened ? 0.15 : flags.talked_through ? 0.10 : 0.05, "Тайна Совета", results);
+                                if (flags.opened || flags.opened_fail) g.flags.council_prisoner_freed = true;
                                 addLog("\u2728\u2728 Тайна Совета Девяти раскрыта! Награды экспедиций \u00D72.5.", "breakthrough");
-                                if (!g.hasTechnique("void_perception")) {
-                                    g.learnTechnique("void_perception");
-                                    addLog("Совет Девяти хранил запретное знание: Восприятие Пустоты!", "reward");
-                                }
+                                if (!g.hasTechnique("void_perception")) g.learnTechnique("void_perception");
                             },
                             rewards: (flags) => ({
                                 essence: { min: flags.opened ? 80 : 40, max: flags.opened ? 160 : 80 },
@@ -677,7 +632,21 @@ ADVENTURES.push(
                                 scrollChance: flags.opened ? 0.6 : flags.talked_through ? 0.4 : 0.15,
                                 bonusStats: { spirit: flags.opened ? 3 : 1 }
                             }),
-                            flag: "ascended_t3"
+                            flag: "ascended_t3",
+                            ending: (flags, g) => {
+                                const knowledge = g.hasTechnique("void_perception")
+                                    ? "Вы узнаёте знакомую технику. Совет Девяти пытался уничтожить «Восприятие Пустоты»."
+                                    : "Вы постигли запретную технику Совета Девяти — «Восприятие Пустоты».";
+                                const witness = flags.opened || flags.opened_fail
+                                    ? "У порога женщина щурится от света. «Одну копию унёс Мастер Юнь на Пик Облачного Журавля. Скажите, там ещё гнездятся журавли?»"
+                                    : flags.talked_through
+                                        ? "Из-за двери доносится шёпот. «Если встретите Мастера Юнь, скажите, что я сохранила подлинник»."
+                                        : "На обороте таблички выцарапано: «Единственную копию унёс Мастер Юнь с Пика Облачного Журавля».";
+                                const library = g.completedAdventures.includes("mirror_library")
+                                    ? " Теперь вы узнаёте печать на полях. Так в Зеркальной Библиотеке помечали выданные книги."
+                                    : "";
+                                return knowledge + " " + witness + library;
+                            }
                         }
                     }
                 ]

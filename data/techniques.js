@@ -8,7 +8,7 @@ const TECHNIQUES = [
     {
         id: "basic_breathing",
         name: "Базовая Техника Дыхания",
-        description: "Простейшая техника из найденного свитка. Основа основ.",
+        description: "Вдох на четыре счёта, короткая пауза. Со временем тело само находит этот ритм.",
         tier: "common",
         type: "cultivation",
         element: null,
@@ -117,7 +117,7 @@ const TECHNIQUES = [
     {
         id: "six_paths_breathing",
         name: "Дыхание Шести Путей",
-        description: "Легендарная техника, гармонизирующая все шесть элементов. Пробивает небесные барьеры.",
+        description: "Шесть путей сходятся в одном дыхании. Даже в разгар грозы мастер слышит, как по стеблю поднимается вода.",
         tier: "legendary",
         type: "cultivation",
         element: null,

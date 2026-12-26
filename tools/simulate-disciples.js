@@ -40,6 +40,12 @@ function simulate(mode, years, rank, seed) {
         for(let year=1;year<=${years};year++) {
             game.years++;
             game.tickSectMission();
+            // Сравниваем только сдачу готовых поручений. После выдачи каждой охоты
+            // засчитываем один условный успех до хода учеников, без прочих наград похода.
+            const hunt=game.sectMissions.find(m=>m.check?.combatExpeditions);
+            if(hunt && (game.flags.combatExpeditionsCompleted||0)===hunt.combatExpeditionsAtStart) {
+                game.flags.combatExpeditionsCompleted=hunt.combatExpeditionsAtStart+1;
+            }
             const result=game.tickDisciples();
             if(result) {
                 householdIncome+=result.householdIncome;
@@ -88,7 +94,7 @@ for(const rank of [1,2,3,4])for(const years of [100,500]) {
     }
 }
 console.log(JSON.stringify({
-    description:'20 seed 12345–12364; Орден Алого Пламени; три реальные готовые миссии slay_beast/arena_challenge/prove_strength; фиксированные статы 200 и минимальная ступень выбранного ранга; без прорывов, стипендии героя, событий и походов',
+    description:'20 серий с seed 12345–12364. Орден Алого Пламени, три готовых поручения slay_beast/arena_challenge/prove_strength. Статы 200, минимальная ступень выбранного ранга. Каждая охота получает один условный успешный поход после выдачи, до действий учеников. Время, цена и добыча похода, прорывы, стипендия героя и события не моделируются.',
     recruitment:'Состав заполняется любыми доступными кандидатами через реальные getDiscipleCandidates/hireDisciple. После смерти доступная замена нанимается сразу; пустые предложения ждут обычного срока обновления. Оба режима получают новые кандидаты по тем же игровым правилам; manual не нанимает.',
     limitations:'Измеряются расходы всех наймов и замен, пассивный доход, действительные миссии и клики. Это контроль при постоянном ранге, а не полное прохождение или оптимальная политика найма. Смена ранга могла бы ускорить окупаемость.',
     rows

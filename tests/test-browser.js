@@ -16,6 +16,7 @@ const { chromium } = require('playwright');
         await page.locator('#intro-modal button').click();
         await page.evaluate(() => game.stop());
         assert.equal(await page.evaluate(() => EVENTS.some(e => e.id === 'rumor_lost_caravan')), true);
+        console.log('PASS запуск первой жизни и регистрация слуха о пропавшем караване');
 
         await page.evaluate(() => {
             for (const realm of [0, 3, 7, 10, 14]) {
@@ -31,7 +32,7 @@ const { chromium } = require('playwright');
                 for (const tab of [...document.querySelectorAll('.tab-btn')]) switchTab(tab.dataset.tab);
             }
         });
-        console.log('PASS запуск и все вкладки на пяти реалмах');
+        console.log('PASS все вкладки на пяти ступенях');
 
         await page.evaluate(() => {
             game.reset(); game.selectSpiritualRoot('common'); game.learnTechnique('basic_breathing');
@@ -42,16 +43,18 @@ const { chromium } = require('playwright');
         assert.equal(await page.locator('#btn-insight-multi10').isDisabled(), false);
         await page.locator('#btn-insight-multi10').click();
         assert.deepEqual(await page.evaluate(() => ({ essence: game.daoEssence, uses: game._insightUses })), { essence: 0, uses: 10 });
-        console.log('PASS кнопка ×10 обновляется и списывает точную цену');
+        console.log('PASS кнопка «До 10 раз» обновляется и списывает точную цену');
 
         await page.evaluate(() => {
             game.techLevels.basic_breathing=4;
             game.techXP.basic_breathing=game.techXpNeeded('basic_breathing')-1;
             game._insightUses=0;game.daoEssence=game.getInsightCost();renderTechniques();
         });
-        await page.waitForFunction(()=>document.getElementById('btn-insight-multi10').title==='1 озарение: 10 эссенции');
+        const lastTraining = page.locator('#btn-insight-multi10[title^="1 обучение за 10 эссенции."]');
+        await lastTraining.waitFor({state:'visible'});
         assert.equal(await page.locator('#btn-insight-multi10').isDisabled(),false);
-        assert.match(await page.locator('#btn-insight-multi10').getAttribute('title'),/1 озарение: 10 эссенции/);
+        await page.evaluate(()=>updateTickUI());
+        assert.match(await page.locator('#btn-insight-multi10').getAttribute('title'),/^1 обучение за 10 эссенции\./);
         await page.locator('#btn-insight-multi10').click();
         const instant=await page.evaluate(()=>({essence:game.daoEssence,uses:game._insightUses,level:game.techLevels.basic_breathing,
             xp:game.techXP.basic_breathing,pending:game._pendingInsightXP,ticks:game._insightTicksLeft}));
@@ -62,7 +65,7 @@ const { chromium } = require('playwright');
         await page.evaluate(()=>saveGame());await page.reload();
         assert.deepEqual(await page.evaluate(()=>{game.stop();return {essence:game.daoEssence,uses:game._insightUses,level:game.techLevels.basic_breathing,
             xp:game.techXP.basic_breathing,pending:game._pendingInsightXP,ticks:game._insightTicksLeft};}),instant);
-        console.log('PASS До 10 Озарений покупает последнюю полезную порцию сразу и переживает перезагрузку');
+        console.log('PASS «До 10 раз» покупает последнюю полезную порцию сразу и переживает перезагрузку');
 
         await page.evaluate(()=>{
             game.reset();game.selectSpiritualRoot('common');game.learnTechnique('basic_breathing');
@@ -110,24 +113,43 @@ const { chromium } = require('playwright');
             game.sect={id:'jade_purity',rank:4,contribution:7200}; game.daoLevel=5;
             game.prestige.lastBody='wandering_warrior'; game.prestige.bodyAscensions.wandering_warrior=1;
             game.ascendedLocations.forgotten_ruins=2;
-            renderExpeditions();
+            switchTab('expeditions'); renderExpeditions();
             const loc=LOCATIONS.find(l=>l.id==='forgotten_ruins');
             const mult=game.getExpeditionRewardMultipliers(loc);
-            const text=[...document.querySelectorAll('.expedition-card')]
-                .find(card=>card.textContent.includes(game.getLocationName(loc.id))).textContent;
+            const cultivation=game.getExpeditionCultivationReward(loc);
+            const dao=game.getExpeditionDaoReward(loc);
+            const format=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:2});
             const stones=[Math.floor(loc.rewards.stones.min*mult.stones),Math.floor(loc.rewards.stones.max*mult.stones)];
-            return {text,stones,essence:[Math.floor(loc.rewards.essence.min*mult.resources),Math.floor(loc.rewards.essence.max*mult.resources)]};
+            return {name:game.getLocationName(loc.id),stones,
+                essence:[Math.floor(loc.rewards.essence.min*mult.resources),Math.floor(loc.rewards.essence.max*mult.resources)],
+                qi:`До ${format(Math.floor(cultivation.qi))} ци · ${format(100*cultivation.qi/cultivation.meditationQi)}% медитации`,
+                dao:`Опыт Дао: ${format(dao.min)}–${format(dao.max)}`,
+                scrolls:game.getExpeditionScrollReward(loc).guaranteed};
         });
-        assert.ok(preview.text.includes(`Камни: ${preview.stones[0]}–${preview.stones[1]}`));
-        assert.ok(preview.text.includes(`Эссенция: ${preview.essence[0]}–${preview.essence[1]}`));
-        assert.ok(preview.text.includes('Свиток: 1 гарантированно'));
-        assert.ok(!preview.text.includes('превосходство'));
+        const ruins=page.locator('.expedition-card[data-location="forgotten_ruins"]');
+        assert.equal(await ruins.locator('.expedition-name').innerText(),preview.name);
+        const loot=ruins.locator('.expedition-rewards');
+        for (const [key,label] of Object.entries({stones:'Камни',essence:'Эссенция',scrolls:'Свитки заточки',qi:preview.qi,dao:preview.dao})) {
+            assert.equal(await loot.locator(`.v2-resource-${key}`).innerText(),label);
+        }
+        assert.equal(preview.scrolls,1);
+        assert.doesNotMatch(await ruins.innerText(),/превосходство/);
         const reward = await page.evaluate(() => {
             game.stones=100000; game.daoEssence=0; game.artifactDust=0; game.pills=0;
-            Math.random=()=>.5; game.startExpedition('forgotten_ruins'); game._completeExpedition();
-            return {stones:game.stones-100000,essence:game.daoEssence,dust:game.artifactDust,pills:game.pills};
+            Math.random=()=>.5; game.startExpedition('forgotten_ruins');
+            const afterEntry=game.stones;
+            game._completeExpedition(); renderExpeditions();
+            return {stones:game.stones-100000,gross:game.stones-afterEntry,essence:game.daoEssence,
+                dust:game.artifactDust,pills:game.pills,scrolls:game.daoScrolls};
         });
-        assert.deepEqual(reward,{stones:484,essence:228,dust:179,pills:17});
+        assert.deepEqual(reward,{stones:484,gross:574,essence:228,dust:179,pills:17,scrolls:1});
+        // Карточка называет виды трофеев, точные суммы показывает отчёт после похода.
+        const result=page.locator('.expedition-last-items');
+        for (const [key,value,label] of [['stones',reward.gross,'камней'],['essence',reward.essence,'эссенции']]) {
+            assert.ok(value>=preview[key][0] && value<=preview[key][1]);
+            assert.equal(await result.locator(`.v2-resource-${key}`).innerText(),`+${value} ${label}`);
+        }
+        assert.match(await result.locator('.v2-resource-scrolls').innerText(),/^\+1 Свиток/);
         console.log('PASS предпросмотр экспедиции совпадает с ограниченной наградой');
 
         await page.evaluate(() => { game.stones=987654; game.daoEssence=123456; saveGame(); });

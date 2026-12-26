@@ -1,8 +1,20 @@
 # Архитектура игры "Путь Культиватора"
 
-## Текущая основная версия v0.7
+## Рабочая сборка
+
+`game/narrative.js` собирает вступление по выбранному происхождению и записывает сцену прорыва до сохранения. Текст прорыва берётся из `ui/breakthrough-lore.js`. При перерождении перед сбросом флагов `prestige.previousLife` получает год окончания и ключ одного воспоминания. `prestige.firstAscension` хранит год, номер жизни и готовую личную реплику первого вознесения. `prestige.lastNineSunsYear` хранит год явления по общему календарю. В старом профиле эти три поля получают `null`. При полном сбросе они очищаются.
+
+Для маршрута Пещеры `expedition.mode` принимает `regular` или `hunt`. В старом сохранении без поля используется обычный маршрут. `travelDuration` хранит полный срок, `cultivationReward.duration` хранит годы для расчёта компенсации. У охоты `huntDepth` фиксирует глубину на старте. Проверка `hasArtifactSpace()` оставляет место для трофея, а `_lastExpeditionId` и `_lastExpeditionMode` хранят выбор для повтора.
+
+Метод `getDisassemblePreview` добавляет к материалам доступный опыт Дао. Для группы `getBulkDisassemblePreview` проходит вещи в порядке инвентаря, меняя уровень и прогресс на временной копии. `disassembleArtifacts` заново проверяет исходный выбор и начисляет итог один раз.
 
 Актуальные модули учеников, кармических путей, зачётных жизней и формат 18 описаны в [prototype_report.md](prototype_report.md). Единственный вход — `index.html` с текущим интерфейсом; ключ профиля — `cultivation_game_prototype_save`. Кандидаты обновляются по срокам, ученики стареют и работают автоматически; за карму открывается автонайм на свободные места. Ниже сохранена подробная историческая карта базовой игры; старые числа и перечни файлов не заменяют действующие правила отчёта.
+
+Расчёт пожертвований сосредоточен в `game/sects.js`. И предпросмотр, и фактическое списание используют `getSectDonationPreview`. Метод `getSectDonationToRank` подбирает первую достаточную сумму с учётом поручения. Прогресс охоты обновляется при успешном возвращении из опасного царства.
+
+Число успешных возвращений по всем жизням хранится в `prestige.expeditionsCompleted`. Счётчик локаций `expeditionCompletions` сбрасывается при перерождении и служит для углубления царств. При первой загрузке старого профиля сумма по известным локациям становится начальным значением общего счётчика. Метод `_checkMilestone(SEASONED_TRAVELER)` восстанавливает награду после загрузки хроник. При успешном завершении игра проверяет достижения до автоматического старта следующего похода.
+
+Поле `game.expedition.autoPractice` хранит решение вернуть медитацию. В `game/expeditions.js` за начало и конец тренировки отвечают `syncExpeditionPractice` и `_endExpedition`. Расписание и автопрактика используют один метод выбора профильного занятия `getSectPracticeActivity`. Ручная смена занятия отменяет автоматический возврат.
 
 ## Структура файлов
 
@@ -16,7 +28,7 @@ cultivation_game/
 │   ├── core.js             — Реалмы, подуровни, элементы, дух. корни, тир-константы
 │   ├── world.js            — Эпохи, мировые события, вступление
 │   ├── techniques.js       — 18 базовых техник; техники сект регистрируются при вступлении
-│   ├── milestones.js       — 88 достижений в 5 тирах (bronze/silver/gold/jade/secret), 7 категорий
+│   ├── milestones.js       — 89 достижений в 5 тирах (bronze/silver/gold/jade/secret), 7 категорий
 │   ├── events/             — События (разбиты по тирам)
 │   │   ├── _base.js        — Массивы EVENTS/EVENT_CHAINS/MANHUA_ENCOUNTERS + хелперы _eventCheck(), _rname()
 │   │   ├── early.js        — ~48 ранних событий (реалм 0-7) + follow-up цепочки
@@ -48,11 +60,14 @@ cultivation_game/
 │
 ├── game/                   — Логика и состояние игры
 │   ├── state.js            — Начальное состояние (объект game)
+│   ├── narrative.js        — Вступление, память прошлой жизни, прорывы и финал
 │   ├── formulas.js         — Все расчёты и формулы
 │   ├── techniques.js       — Управление техниками (learn/equip/getTechBonus)
 │   ├── actions.js          — Прорыв, активности, пилюли, очистка, Свиток Озарения
 │   ├── world.js            — Эпохи, мировые события, достижения, игровые события
 │   ├── prestige.js         — Духовный корень, карма, перерождение
+│   ├── legacy.js           — Расчёт даров, брони, кольца и предпросмотра
+│   ├── abyss.js            — Выбор в Культе и последствия отката
 │   ├── sects.js            — Секты: вступление, ранги, задания, бонусы
 │   ├── expeditions.js      — Тайные Царства: экспедиции, таймеры, награды
 │   ├── adventures.js       — Приключения: слухи, принятие, шаги, выбор, награды
@@ -88,7 +103,7 @@ data/core.js → data/world.js → data/techniques.js → data/milestones.js
   → data/sects/definitions.js → sects/techniques.js → sects/missions.js → data/locations.js
   → data/adventures/_base.js → adventures/early.js → adventures/mid.js → adventures/late.js → adventures/ascension.js
   → save.js
-  → game/state.js → game/formulas.js → game/techniques.js → game/actions.js → game/world.js
+  → game/state.js → game/narrative.js → game/formulas.js → game/techniques.js → game/actions.js → game/world.js
   → game/prestige.js → game/sects.js → game/expeditions.js → game/adventures.js → game/artifacts.js → game/formations.js
   → game/lifecycle.js
   → ui/update.js → ui/tabs.js → ui/artifacts.js → ui/sects.js → ui/expeditions.js
@@ -120,7 +135,7 @@ data/core.js → data/world.js → data/techniques.js → data/milestones.js
 |-----------|----------|
 | `ERAS` | 12 эпох мира |
 | `WORLD_EVENTS` | 13 мировых событий |
-| `INTRO_LINES` | 6 строк вступления |
+| `INTRO_LINES` | Три строки о первой встрече с ци. После перерождения вступление собирает `lifeOpeningLines(game)` |
 
 ### techniques.js
 | Константа | Описание |
@@ -130,7 +145,7 @@ data/core.js → data/world.js → data/techniques.js → data/milestones.js
 ### milestones.js
 | Константа | Описание |
 |-----------|----------|
-| `MILESTONES` | 88 достижений в 5 тирах (bronze/silver/gold/jade/secret). Поля: `id, name, description, check(game), tier, category`. Тир "secret" (☠, #cc44aa) — скрыт до получения. Награды: bronze/silver/gold +1% карма (после 1-го перерождения), jade +2% скорость Дао, secret +5% скорость Дао |
+| `MILESTONES` | 89 достижений в 5 тирах. Основные поля `id, name, description, check(game), tier, category`. Для «Опытного странника» поля `progress` и `target` задают прогресс, `unlock` описывает постоянную награду и исключает её из обеих частей бонуса кармы. |
 
 ### events/ (папка)
 Массивы объявляются в `_base.js`, остальные файлы добавляют через `.push()`.
@@ -246,7 +261,7 @@ game.worldEvent / lastWorldEventYear        — мировые события
 game.debugSpeed                             — множитель скорости (debug)
 game.sect                                   — { id, rank, contribution } или null
 game.sectMissions                            — массив заданий секты (до 3, каждый слот с раздельным cooldown)
-game.expedition                             — { locationId, startYear, baseDuration, rewardMultipliers } или null
+game.expedition                             — { locationId, mode, startYear, baseDuration, travelDuration, huntDepth?, autoPractice, rewardMultipliers, cultivationReward } или null
 game.daoEssence / artifactDust              — ресурсы крафта (заточка, слияние, вознесение)
 game.enhanceFailstacks                      — накопленные провалы заточки (+2% шанс каждый)
 game.daoScrolls                             — кол-во Свитков Воли Дао в инвентаре
@@ -409,13 +424,14 @@ game._showDeathTimer                         — опциональный пер
 
 ```
 initGame()
-  ├── hasSave()? → loadGame() → applyLoadedState() → resumeLoadedGame()
+  ├── loadGame() → _activateProfile() → проверка данных → applyLoadedState() → resumeLoadedGame()
   │                 ├── pendingRebirth → showRebirthModal() без таймеров
   │                 ├── нет корня → showSpiritualRootModal() без таймеров
   │                 └── есть корень и жизнь не окончена → game.start()
   └── new game  → showSpiritualRootModal() → acceptRoot() → game.selectSpiritualRoot()
-                    → learnTechnique("basic_breathing")
-                    → вступление в первой жизни → game.start()
+                    → learnStartingTechnique()
+                    → playIntro() → запись корня и техник → saveGame()
+                    → обучение только в первой жизни → game.start()
 
 game.start()
   ├── tick()         [200ms, 5×/сек]  → авто-ци/XP, прокачка техник XP, updateTickUI()
@@ -430,7 +446,11 @@ joinSect() → техника секты, бонусы
 startExpedition() → снимок множителей ресурсов → таймер → награды
 ```
 
-Интервалы тика, года и случайных событий делятся на текущую скорость времени и `debugSpeed`; авто-сохранение остаётся раз в 30 реальных секунд.
+Интервал года зависит от скорости времени и `debugSpeed`. В году 25 тиков, обычное событие проверяется раз в три года. В открытой вкладке и при возвращении `_advanceClock` обрабатывает истёкшие интервалы один раз в порядке «практика → год → событие». Задержка таймера браузером не сокращает практику. Максимум за одну прокрутку составляет 200 игровых лет. Автосохранение срабатывает каждые 30 реальных секунд и при скрытии вкладки. Если другая вкладка уже заменила профиль, обычная запись останавливается.
+
+`getRebirthInheritance(bodyId)` используется и в `ui/legacy.js`, и при выдаче. До подтверждения выбор хранится в `pendingRebirth`. После сброса `bodyLegacy` содержит только действующий эффект предыдущего тела. Память Дао фиксируется в `daoMemoryRecords`, практика Скрытой секты за жизнь накапливается в `flags.hiddenTraining` и переносится в `prestige.hiddenTechMemory`. Доступ к приоритету брони хранится в `prestige.moonArmorPriority`. Состояние `flags.abyssDemonChoice` со значением `pending` приостанавливает игру до решения, в том числе после загрузки.
+
+Импорт проходит через `_activateProfile` с проверкой полей. До успешной записи сохраняются прежний герой, таймеры, журнал и изменяемые определения техник. При ошибке игра возвращается к ним. Явный импорт может заменить профиль после конфликта вкладок.
 
 ---
 

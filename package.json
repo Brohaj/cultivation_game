@@ -8,8 +8,15 @@
   },
   "scripts": {
     "test": "node tests/test-all.js",
-    "test:browser": "node tests/test-browser-current-profile.js && node tests/test-browser-current-runtime-ui.js && node tests/test-browser-current-sect-ui.js && node tests/test-browser-disciples.js && node tests/test-browser-current-karma-ui.js && node tests/test-browser-current-actions.js && node tests/test-browser-decisions.js && node tests/test-browser-karma-paths.js && node tests/test-browser-pause.js",
+    "screenshots:refresh": "node tests/test-browser-current-sect-ui.js --screenshots && node tests/test-browser-disciples.js --screenshots",
+    "test:browser": "node tests/test-browser-current-profile.js && node tests/test-browser-current-runtime-ui.js && node tests/test-browser-current-sect-ui.js && node tests/test-browser-disciples.js && node tests/test-browser-current-karma-ui.js && node tests/test-browser-current-actions.js && node tests/test-browser-decisions.js && node tests/test-browser-karma-paths.js && node tests/test-browser-pause.js && npm run test:browser:regression && npm run test:scenery",
+    "test:browser:regression": "node tests/test-browser.js && node tests/test-browser-prestige.js && node tests/test-browser-narrative.js && node tests/test-browser-expedition-cultivation.js && node tests/test-browser-crimson-hunt.js && node tests/test-browser-warrior-quality.js && node tests/test-browser-dao-jade.js && node tests/test-browser-tech-memory.js && node tests/test-browser-abyss-choice.js && node tests/test-browser-body-legacy.js && node tests/test-browser-moon-salvage.js && node tests/test-player-ui.js",
+    "test:scenery": "node tests/test-scenery.js",
     "balance:disciples": "node tools/simulate-disciples.js",
+    "balance:meetings": "node tools/simulate-meetings.js",
+    "balance:routes": "node tools/simulate-sect-routes.js",
+    "balance:warrior": "node tools/simulate-warrior-inheritance.js",
+    "balance:farming": "node tools/simulate-sect-farming.js",
     "balance:expeditions": "node tools/simulate-expedition-value.js",
     "balance:simulate": "node tools/simulate-balance.js",
     "balance:check": "node tools/check-balance.js"

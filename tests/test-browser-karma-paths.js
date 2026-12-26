@@ -36,6 +36,46 @@ const { chromium } = require('playwright');
             await page.evaluate(() => game.stop());
         }
 
+        const qi = await freshPage();
+        await qi.evaluate(() => {
+            game.realmIndex=5;game.years=350;game.birthYear=300;
+            game.prestige.karma=500;game.prestige.karmaUpgrades={};showRebirthModal(false);
+        });
+        const card=qi.locator('#karma-qi');
+        const primary='#karma-qi > button';
+        assert.equal(await card.count(),1);
+        assert.equal(await qi.locator('.karma-upgrades-grid .karma-upgrade').count(),
+            await qi.evaluate(()=>KARMA_UPGRADES.length-1));
+        assert.match(await card.innerText(),/Просветление.*\+5%/);
+        const initial=await qi.evaluate(()=>game.prestige.karma);
+        await click(qi,primary);
+        assert.deepEqual(await qi.evaluate(()=>[game.prestige.karma,game.prestige.karmaUpgrades.enlightenment]),[initial-20,1]);
+        assert.match(await card.innerText(),/Усиление медитации.*\+5%/);
+        await click(qi,'#karma-qi summary');
+        await click(qi,'#karma-qi details button');
+        assert.equal(await qi.evaluate(()=>game.prestige.karma),initial-50);
+        assert.equal(await qi.evaluate(()=>game.prestige.karmaUpgrades.enlightenment),2);
+        assert.equal(await card.locator('details').evaluate(el=>el.open),true);
+        await qi.reload();
+        assert.match(await card.innerText(),/2\/14/);
+        await click(qi,primary);
+        assert.deepEqual(await qi.evaluate(()=>[game.prestige.karma,game.prestige.karmaUpgrades.statSpeed]),[initial-70,1]);
+        await qi.evaluate(()=>{
+            game.prestige.karmaUpgrades={statSpeed:6,enlightenment:7};game.years=150000;
+            game.prestige.karma=72;renderRebirthContent();
+        });
+        assert.match(await card.innerText(),/13\/14/);
+        assert.match(await card.locator(':scope > button').innerText(),/72 кармы/);
+        await click(qi,primary);
+        assert.equal(await qi.evaluate(()=>game.prestige.karma),0);
+        assert.match(await card.innerText(),/14\/14/);
+        assert.equal(await qi.locator(primary).isDisabled(),true);
+        await qi.reload();
+        assert.match(await card.innerText(),/14\/14/);
+        assert.equal(await qi.locator(primary).isDisabled(),true);
+        console.log('PASS Единая карточка ци сохраняет обе покупки, их цены, скидку и общий предел после загрузки');
+        await qi.close();
+
         const practice = await freshPage();
         await practice.evaluate(() => {
             game.realmIndex=3;game.subLevel=1;game.years=200;game.birthYear=0;
@@ -222,6 +262,6 @@ const { chromium } = require('playwright');
         await storage.close();
 
         assert.deepEqual(errors,[]);
-        console.log('6 karma paths browser checks passed, 0 page errors');
+        console.log('7 karma paths browser checks passed, 0 page errors');
     } finally { await browser.close(); }
 })().catch(error => {console.error(error);process.exitCode=1;});

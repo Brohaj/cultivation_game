@@ -117,7 +117,8 @@ function renderArtifacts() {
     workspace.className = "v2-artifact-workspace";
     const inventory = document.createElement("section");
     inventory.className = "artifact-inventory v2-artifact-inventory";
-    inventory.innerHTML = `<div class="v2-artifact-list-heading"><strong>Предметы ${game.artifacts.length}/${ARTIFACT_MAX_INVENTORY}</strong><button class="btn btn-small btn-disassemble" onclick="openBulkDisassembleMenu()" ${!closedLife && sorted.length ? "" : "disabled"}>Разобрать несколько…</button></div>`;
+    const reserved = game.expedition?.mode === "hunt" ? " · 1 место для трофея" : "";
+    inventory.innerHTML = `<div class="v2-artifact-list-heading"><strong>Предметы ${game.artifacts.length}/${ARTIFACT_MAX_INVENTORY}${reserved}</strong><button class="btn btn-small btn-disassemble" onclick="openBulkDisassembleMenu()" ${!closedLife && sorted.length ? "" : "disabled"}>Разобрать несколько…</button></div>`;
     const list = document.createElement("div");
     list.className = "artifact-inv-list";
     list.setAttribute("aria-label", "Артефакты в инвентаре");
@@ -184,7 +185,7 @@ function _buildForgePanel() {
     const gradeBadge = _getGradeBadgeHtml(art);
     const isEquipped = game.equippedArtifacts[art.slot]?.id === art.id;
     const replacing = !isEquipped && game.equippedArtifacts[art.slot];
-    const disReward = game.getDisassembleReward(art);
+    const disReward = game.getDisassemblePreview(art);
     const enhanceCost = game.getEnhanceCost(art);
     const enhanceChance = game.getEnhanceChance(art);
     const t = art.transcend || 0;
@@ -205,7 +206,7 @@ function _buildForgePanel() {
                 : `<button class="btn btn-small btn-equip" onclick="equipArtifactUI('${art.id}')" ${disabled}>${replacing ? "Заменить" : "Надеть"}</button>`
             }
             ${!isEquipped
-                ? `<button class="btn btn-small btn-disassemble" onclick="disassembleArtifactUI('${art.id}')" ${disabled} title="Предмет исчезнет навсегда. Получите ${disReward.dust} пыли${disReward.essence > 0 ? ` и ${disReward.essence} эссенции` : ''}.">Разобрать…</button>`
+                ? `<button class="btn btn-small btn-disassemble" onclick="disassembleArtifactUI('${art.id}')" ${disabled} title="${_disassembleTitle(disReward)}">Разобрать…</button>`
                 : ""
             }
         </div>
@@ -500,6 +501,50 @@ function fuseArtifactUI(keepId, consumeId) {
     updateUI();
 }
 
+function _disassembleDaoLabel(reward, compact = false) {
+    if (game.sect?.id !== "moon_lake" || game.gameOver || game.pendingRebirth) return "";
+    if (game.realmIndex < 3) return "Дао с Золотого Ядра";
+    if (reward.dao <= 0) return "Предел Дао";
+    const amount = reward.dao < 0.01 ? "менее 0,01" : "+" + reward.dao.toLocaleString("ru-RU", {maximumFractionDigits: 2});
+    return `${amount} ${compact ? "Дао" : "опыта Дао"}`;
+}
+
+function _disassembleTitle(reward) {
+    const parts = [`${reward.dust} пыли`, reward.essence > 0 && `${reward.essence} эссенции`, _disassembleDaoLabel(reward)];
+    return `Предмет исчезнет навсегда. ${parts.filter(Boolean).join(" · ")}.`;
+}
+
+function _disassembleRewards(reward, compact = false) {
+    const dao = _disassembleDaoLabel(reward, compact);
+    return [
+        `<span class="v2-resource-dust">+${reward.dust} ${compact ? "◆" : "пыли"}</span>`,
+        reward.essence > 0 && `<span class="v2-resource-essence">+${reward.essence} ${compact ? "✦" : "эссенции"}</span>`,
+        dao && `<span class="v2-resource-dao">${dao}</span>`
+    ].filter(Boolean).join(" ");
+}
+
+// Тренировка меняет уровень и свободное место между годовыми перерисовками.
+// Меняем только текст наград, не заменяя кнопку под курсором.
+function updateDisassemblePreviews() {
+    const popup = document.getElementById("bulk-disassemble-popup");
+    if (popup) {
+        if (game.gameOver || game.pendingRebirth || popup._profile !== game.prestige) closeBulkDisassembleMenu();
+        else _updateBulkDisassembleRows(popup);
+    }
+    if (game.sect?.id !== "moon_lake" || !document.getElementById("tab-artifacts")?.classList.contains("active")) return;
+    const button = document.querySelector(".forge-actions .btn-disassemble");
+    if (!button || button.disabled) return;
+    const art = game.artifacts.find(a => a.id === _selectedArtifactId);
+    if (!art) return;
+    const reward = game.getDisassemblePreview(art);
+    const title = _disassembleTitle(reward);
+    if (button.title !== title) {
+        button.title = title;
+        const rewards = document.querySelector(".disassemble-overlay .disassemble-rewards");
+        if (rewards) rewards.innerHTML = _disassembleRewards(reward);
+    }
+}
+
 function cancelDisassembleUI() {
     if (_disassembleKeyHandler) document.removeEventListener("keydown", _disassembleKeyHandler);
     _disassembleKeyHandler = null;
@@ -517,16 +562,13 @@ function disassembleArtifactUI(artifactId, confirmed) {
         if (!panel) return;
         cancelDisassembleUI();
         _pendingDisassembleId = artifactId;
-        const reward = game.getDisassembleReward(art);
+        const reward = game.getDisassemblePreview(art);
         const overlay = document.createElement("div");
         overlay.className = "disassemble-overlay";
         overlay.innerHTML = `
             <div class="disassemble-title">Разобрать «${art.name}»?</div>
-            <p class="v2-action-warning">Предмет исчезнет навсегда. Вы получите материалы ниже.</p>
-            <div class="disassemble-rewards">
-                <span class="v2-resource-dust">\u25C6 +${reward.dust} пыли</span>
-                ${reward.essence > 0 ? `<span class="v2-resource-essence">\u2726 +${reward.essence} эссенции</span>` : ""}
-            </div>
+            <p class="v2-action-warning">Предмет исчезнет навсегда.${game.sect?.id === "moon_lake" ? " Опыт Дао зависит только от исходного качества." : ""}</p>
+            <div class="disassemble-rewards">${_disassembleRewards(reward)}</div>
             <div class="disassemble-buttons">
                 <button class="btn btn-small btn-disassemble" onclick="disassembleArtifactUI('${artifactId}', true)">Разобрать</button>
                 <button class="btn btn-small btn-secondary" onclick="cancelDisassembleUI()">Отмена</button>
@@ -549,7 +591,7 @@ function disassembleArtifactUI(artifactId, confirmed) {
 
     cancelDisassembleUI();
     if (_selectedArtifactId === artifactId) _selectedArtifactId = null;
-    game.disassembleArtifact(artifactId);
+    if (game.disassembleArtifact(artifactId)) saveGame();
     renderArtifacts();
     updateUI();
 }
@@ -560,41 +602,15 @@ function openBulkDisassembleMenu() {
     const old = document.getElementById("bulk-disassemble-popup");
     if (old) { closeBulkDisassembleMenu(); return; }
 
-    const tierOrder = ["common", "uncommon", "rare", "epic", "legendary"];
-    const tierNamesRu = { common: "Смертный", uncommon: "Духовный", rare: "Мистический", epic: "Небесный", legendary: "Священный" };
-    const tierColors = { common: "#888", uncommon: "#4acc6a", rare: "#4488ff", epic: "#aa44cc", legendary: "#ff8844" };
-
-    let rows = "";
-    for (let i = 0; i < tierOrder.length; i++) {
-        const maxTier = tierOrder[i];
-        const label = tierNamesRu[maxTier];
-        const color = tierColors[maxTier];
-        const count = game.artifacts.filter(a => {
-            if ((a.enhance || 0) > 0) return false;
-            if (ARTIFACT_SLOTS.some(s => game.equippedArtifacts[s]?.id === a.id)) return false;
-            const tierIdx = tierOrder.indexOf(a.tier);
-            return tierIdx >= 0 && tierIdx <= i;
-        }).length;
-        let totalDust = 0, totalEssence = 0;
-        if (count > 0) {
-            game.artifacts.filter(a => {
-                if ((a.enhance || 0) > 0) return false;
-                if (ARTIFACT_SLOTS.some(s => game.equippedArtifacts[s]?.id === a.id)) return false;
-                const tierIdx = tierOrder.indexOf(a.tier);
-                return tierIdx >= 0 && tierIdx <= i;
-            }).forEach(a => {
-                const r = game.getDisassembleReward(a);
-                totalDust += r.dust;
-                totalEssence += r.essence;
-            });
-        }
-        rows += `<div class="bulk-row ${count === 0 ? "bulk-row-empty" : ""}" style="border-left-color:${color}">
-            <span class="bulk-tier" style="color:${color}">${label} и ниже</span>
-            <span class="bulk-count">${count} шт.</span>
-            <span class="bulk-reward">${count > 0 ? `<span class="v2-resource-dust">+${totalDust} \u25C6</span>${totalEssence > 0 ? ` <span class="v2-resource-essence">+${totalEssence} \u2726</span>` : ""}` : "—"}</span>
-            <button class="btn btn-tiny btn-disassemble" onclick="confirmBulkDisassemble('${maxTier}')" ${count === 0 ? "disabled" : ""}>Разобрать</button>
+    const rows = BULK_DISASSEMBLE_TIERS.map(tier => {
+        const {name, color} = ARTIFACT_TIERS[tier];
+        return `<div class="bulk-row" data-tier="${tier}" style="border-left-color:${color}">
+            <span class="bulk-tier" style="color:${color}">${name}${tier === "common" ? "" : " и ниже"}</span>
+            <span class="bulk-count"></span>
+            <span class="bulk-reward"></span>
+            <button class="btn btn-tiny btn-disassemble" onclick="confirmBulkDisassemble('${tier}')">Разобрать</button>
         </div>`;
-    }
+    }).join("");
 
     const popup = document.createElement("div");
     popup.id = "bulk-disassemble-popup";
@@ -602,11 +618,16 @@ function openBulkDisassembleMenu() {
     popup.innerHTML = `
         <div class="bulk-popup">
             <div class="bulk-popup-header">Разбор артефактов</div>
-            <div class="bulk-popup-hint">Надетые и заточённые предметы сохранятся. Все выбранные для разбора предметы исчезнут навсегда.</div>
+            <div class="bulk-popup-hint">Надетые, заточённые, прошедшие слияние и божественные предметы сохранятся. Остальные выбранные предметы исчезнут навсегда.</div>
+            ${game.sect?.id === "moon_lake" ? '<div class="bulk-popup-hint">Разбор идёт по порядку в инвентаре. Новый уровень Дао усиливает добычу со следующего предмета.</div>' : ""}
             <div class="bulk-rows">${rows}</div>
             <button class="btn btn-small btn-secondary bulk-popup-close" onclick="closeBulkDisassembleMenu()">Закрыть (Esc)</button>
         </div>
     `;
+    // Вещи, добытые после открытия окна, не попадут под подтверждение.
+    popup._profile = game.prestige;
+    popup._selection = new Set(game.getBulkDisassemblePreview(BULK_DISASSEMBLE_TIERS.at(-1)).ids);
+    _updateBulkDisassembleRows(popup);
     document.body.appendChild(popup);
 
     const escHandler = (e) => {
@@ -625,26 +646,28 @@ function closeBulkDisassembleMenu() {
     popup.remove();
 }
 
-function confirmBulkDisassemble(maxTier) {
-    if (game.gameOver || game.pendingRebirth) { closeBulkDisassembleMenu(); return; }
-    const tierOrder = ["common", "uncommon", "rare", "epic", "legendary"];
-    const maxIdx = tierOrder.indexOf(maxTier);
-    const targets = game.artifacts.filter(a => {
-        if ((a.enhance || 0) > 0) return false;
-        if (ARTIFACT_SLOTS.some(s => game.equippedArtifacts[s]?.id === a.id)) return false;
-        const tierIdx = tierOrder.indexOf(a.tier);
-        return tierIdx >= 0 && tierIdx <= maxIdx;
-    });
-    if (targets.length === 0) return;
-
-    const ids = targets.map(a => a.id);
-    if (ids.includes(_selectedArtifactId)) _selectedArtifactId = null;
-    for (const id of ids) {
-        game.disassembleArtifact(id);
+function _updateBulkDisassembleRows(popup) {
+    for (const row of popup.querySelectorAll(".bulk-row")) {
+        const reward = game.getBulkDisassemblePreview(row.dataset.tier, popup._selection);
+        const count = reward.ids.length;
+        const html = count ? _disassembleRewards(reward, true) : "—";
+        if (row._rewardHtml === html && row._count === count) continue;
+        row._rewardHtml = html;
+        row._count = count;
+        row.querySelector(".bulk-reward").innerHTML = html;
+        row.querySelector(".bulk-count").textContent = `${count} шт.`;
+        row.classList.toggle("bulk-row-empty", !count);
+        row.querySelector("button").disabled = !count;
     }
-    // Без лога — итог виден в UI
+}
 
-    // Закрыть попап и обновить
+function confirmBulkDisassemble(maxTier) {
+    const popup = document.getElementById("bulk-disassemble-popup");
+    if (!popup || game.gameOver || game.pendingRebirth || popup._profile !== game.prestige) {
+        closeBulkDisassembleMenu();
+        return;
+    }
+    if (game.disassembleArtifacts(maxTier, popup._selection)) saveGame();
     closeBulkDisassembleMenu();
     renderArtifacts();
     updateUI();

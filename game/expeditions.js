@@ -8,7 +8,7 @@ Object.assign(game, {
 
     canAscendLocation(locationId) {
         if (this.gameOver || this.pendingRebirth) return false;
-        if (!LOCATIONS.some(loc => loc.id === locationId)) return false;
+        if (!ADVENTURES.some(adv => adv.id === `ascend_${locationId}`)) return false;
         if (this.ascendedLocations[locationId]) return false;
         if ((this.expeditionCompletions?.[locationId] || 0) < this.getLocationAscensionRequirement(locationId, 1)) return false;
         const cost = LOCATION_ASCEND_COST;
@@ -22,6 +22,7 @@ Object.assign(game, {
         this.daoEssence -= cost.essence;
         this.artifactDust -= cost.dust;
         this.ascendedLocations[locationId] = (this.ascendedLocations[locationId] || 0) + 1;
+        this.rememberEarnedDepth(locationId);
         const ascData = LOCATION_ASCENDED[locationId];
         const name = ascData ? ascData.name : locationId;
         addLog(`Тайное Царство вознесено! ${name} — награды удвоены.`, "breakthrough");
@@ -29,8 +30,7 @@ Object.assign(game, {
         return true;
     },
 
-    getLocationName(locationId) {
-        const tier = this.ascendedLocations[locationId] || 0;
+    getLocationName(locationId, tier = this.ascendedLocations[locationId] || 0) {
         if (tier >= 2 && typeof LOCATION_ASCENDED_2 !== "undefined" && LOCATION_ASCENDED_2[locationId]) {
             return LOCATION_ASCENDED_2[locationId].name;
         }
@@ -41,8 +41,7 @@ Object.assign(game, {
         return loc ? loc.name : locationId;
     },
 
-    getLocationDescription(locationId) {
-        const tier = this.ascendedLocations[locationId] || 0;
+    getLocationDescription(locationId, tier = this.ascendedLocations[locationId] || 0) {
         if (tier >= 2 && typeof LOCATION_ASCENDED_2 !== "undefined" && LOCATION_ASCENDED_2[locationId]) {
             return LOCATION_ASCENDED_2[locationId].description;
         }
@@ -66,17 +65,41 @@ Object.assign(game, {
 
     // === ПРОВЕРКА ДОСТУПА ===
 
-    canStartExpedition(locationId) {
+    hasHuntRoute(locationId) {
+        return locationId === CRIMSON_HUNT.locationId && this.sect?.id === CRIMSON_HUNT.sectId;
+    },
+
+    getExpeditionDepth(locationId) {
+        // Вознесение Пещеры во время охоты не меняет оплаченные риск и добычу.
+        if (this.expedition?.mode === "hunt" && this.expedition.locationId === locationId) {
+            return this.expedition.huntDepth;
+        }
+        return this.ascendedLocations[locationId] || 0;
+    },
+
+    getExpeditionName(locationId, mode = "regular") {
+        const name = this.getLocationName(locationId, this.getExpeditionDepth(locationId));
+        return mode === "hunt" ? `Охота · ${name}` : name;
+    },
+
+    getExpeditionEntry(loc) {
+        const depth = this.getExpeditionDepth(loc.id);
+        const price = (loc.entryCost || 0) * (1 + depth);
+        const credit = Math.min(price, this.bodyLegacy?.travelCredit || 0);
+        return { cost: price - credit, credit };
+    },
+
+    canStartExpedition(locationId, mode = "regular") {
         if (this.expedition) return false; // уже в экспедиции
         if (this.gameOver || this.pendingRebirth) return false;
+        if (mode !== "regular" && mode !== "hunt") return false;
+        if (mode === "hunt" && (!this.hasHuntRoute(locationId) || !this.hasArtifactSpace())) return false;
 
         const loc = LOCATIONS.find(l => l.id === locationId);
         if (!loc) return false;
         if (this.realmIndex < loc.minRealm) return false;
         if (loc.combatCheck && this.getCombatPower() < loc.combatCheck) return false;
-        const ascTierCheck = this.ascendedLocations[locationId] || 0;
-        const entryCostMult = ascTierCheck >= 2 ? 3 : ascTierCheck >= 1 ? 2 : 1;
-        if (loc.entryCost && this.stones < loc.entryCost * entryCostMult) return false;
+        if (this.stones < this.getExpeditionEntry(loc).cost) return false;
         if (loc.requiresSectRank) {
             if (!this.sect) return false;
             const rank = this.getCurrentSectRank();
@@ -86,33 +109,66 @@ Object.assign(game, {
         return true;
     },
 
+    hasExpeditionPractice() {
+        return this.prestige.permanentMilestones.includes(SEASONED_TRAVELER.id);
+    },
+
+    // Временная тренировка принадлежит походу. Явный выбор или расписание
+    // отменяют возврат к медитации даже при выборе того же занятия.
+    syncExpeditionPractice() {
+        if (!this.expedition || this.gameOver || this.pendingRebirth) return;
+        const scheduled = this.getPracticePlanActivity();
+        if (scheduled) {
+            this.expedition.autoPractice = false;
+            this.currentActivity = scheduled;
+        } else if (this.expedition.autoPractice) {
+            // Старое сохранение могло включить тренировку ещё до получения награды.
+            this.expedition.autoPractice = this.hasExpeditionPractice();
+            this.currentActivity = this.expedition.autoPractice ? this.getSectPracticeActivity() : "meditation";
+        }
+    },
+
+    _endExpedition() {
+        const resumeMeditation = this.expedition.autoPractice;
+        this.expedition = null;
+        this._expeditionJustEnded = true;
+        // План после получения наград может выбрать уже другую цель.
+        this.currentActivity = this.getPracticePlanActivity()
+            || (resumeMeditation ? "meditation" : this.currentActivity);
+    },
+
     // === СТАРТ ЭКСПЕДИЦИИ ===
 
-    startExpedition(locationId) {
-        if (!this.canStartExpedition(locationId)) return false;
+    startExpedition(locationId, mode = "regular") {
+        if (!this.canStartExpedition(locationId, mode)) return false;
         const loc = LOCATIONS.find(l => l.id === locationId);
         if (!loc) return false;
 
         // Оплата входа
-        if (loc.entryCost) {
-            const ascTierCost = this.ascendedLocations[locationId] || 0;
-            const costMult = ascTierCost >= 2 ? 3 : ascTierCost >= 1 ? 2 : 1;
-            this.stones -= loc.entryCost * costMult;
-        }
+        const entry = this.getExpeditionEntry(loc);
+        this.stones -= entry.cost;
+        if (entry.credit) delete this.bodyLegacy.travelCredit;
 
         this._lastExpeditionId = locationId;
+        this._lastExpeditionMode = mode;
         const rewardMultipliers = this.getExpeditionRewardMultipliers(loc);
+        // Ци и Дао компенсируют только время обычного маршрута, в том числе на охоте.
         const cultivationReward = this.getExpeditionCultivationReward(loc);
         this.expedition = {
-            locationId: locationId,
+            locationId, mode, entry,
             startYear: this.years,
-            baseDuration: loc.duration,
+            baseDuration: mode === "hunt" ? CRIMSON_HUNT.duration : loc.duration,
+            travelDuration: mode === "hunt" ? this.getExpeditionDuration(loc, mode) : cultivationReward.duration,
+            ...(mode === "hunt" ? { huntDepth: this.ascendedLocations[locationId] || 0 } : {}),
+            autoPractice: this.currentActivity === "meditation" && this.hasExpeditionPractice(),
             rewardMultipliers,
             cultivationReward
         };
+        this.syncExpeditionPractice();
 
         const estDuration = this.getAdjustedExpeditionDuration();
-        addLog(`\u2728 Экспедиция в «${loc.name}» начата! Ориентировочно ${estDuration} лет.`, "breakthrough");
+        const label = mode === "hunt" ? "Охота" : "Экспедиция";
+        addLog(`\u2728 ${label} в «${this.getLocationName(loc.id)}» начата! Срок — ${estDuration} ${_plural(estDuration, "год", "года", "лет")}.`, "breakthrough");
         updateUI();
         return true;
     },
@@ -120,24 +176,28 @@ Object.assign(game, {
     // Условия похода фиксируются при отправлении; новые ускорения действуют на следующий.
     getAdjustedExpeditionDuration() {
         if (!this.expedition) return 0;
-        const promisedDuration = this.expedition.cultivationReward?.duration;
+        const promisedDuration = this.expedition.travelDuration ?? this.expedition.cultivationReward?.duration;
         if (Number.isFinite(promisedDuration) && promisedDuration >= 10) return promisedDuration;
         const base = this.expedition.baseDuration || this.expedition.duration || 0;
         return this.getExpeditionDuration({ duration: base });
     },
 
-    getExpeditionDuration(loc) {
+    getExpeditionDuration(loc, mode = "regular") {
         const speedBonus = this.getFormationBonus("expeditionSpeed")
             + (this.getActiveBodyPerks().expeditionSpeed || 0)
             + this.getArtifactBonus("expeditionSpeed") * 0.01;
-        return Math.max(10, Math.floor(loc.duration / (1 + Math.max(0, speedBonus))));
+        const speed = 1 + Math.max(0, speedBonus);
+        const regular = Math.max(10, Math.floor(loc.duration / speed));
+        // Ускорения не должны превращать трофей в бесплатную награду на минимальном сроке.
+        return mode === "hunt" && loc.id === CRIMSON_HUNT.locationId
+            ? Math.max(regular + 1, Math.floor(CRIMSON_HUNT.duration / speed)) : regular;
     },
 
     // === ЭФФЕКТИВНАЯ ОПАСНОСТЬ (с учётом эпохи, мировых событий и вознесения) ===
 
     _getLocDangerBase(loc) {
         if (!loc) return 0;
-        if (this.ascendedLocations[loc.id] && loc.ascend && loc.ascend.dangerLevel !== undefined) {
+        if (this.getExpeditionDepth(loc.id) && loc.ascend && loc.ascend.dangerLevel !== undefined) {
             return loc.ascend.dangerLevel;
         }
         return loc.dangerLevel || 0;
@@ -158,9 +218,7 @@ Object.assign(game, {
     // === ПРОВЕРКА ЗАВЕРШЕНИЯ (вызывается из passYear) ===
 
     // Шанс провала экспедиции за год (0 если мощь >= effectiveDanger)
-    getExpeditionFailChance() {
-        if (!this.expedition) return 0;
-        const loc = LOCATIONS.find(l => l.id === this.expedition.locationId);
+    getExpeditionFailChance(loc = LOCATIONS.find(l => l.id === this.expedition?.locationId)) {
         if (!loc) return 0;
         const danger = this.getEffectiveDangerLevel(loc);
         if (danger <= 0) return 0;
@@ -171,8 +229,15 @@ Object.assign(game, {
         return Math.min(0.25, deficit * 0.30);
     },
 
+    // Условный прогноз при неизменной мощи и опасности. В игре бросок идёт каждый год.
+    getExpeditionRisk(loc, years) {
+        const annual = this.getExpeditionFailChance(loc);
+        const total = 1 - Math.pow(1 - annual, Math.max(0, years));
+        return { annual, total };
+    },
+
     tickExpedition() {
-        if (!this.expedition) return;
+        if (!this.expedition || this.gameOver || this.pendingRebirth || this._paused) return;
 
         // Проверка провала (каждый год)
         const failChance = this.getExpeditionFailChance();
@@ -190,14 +255,14 @@ Object.assign(game, {
     _failExpedition() {
         if (!this.expedition) return;
         const loc = LOCATIONS.find(l => l.id === this.expedition.locationId);
-        const name = loc ? loc.name : "неизвестная локация";
+        const name = loc ? this.getLocationName(loc.id, this.getExpeditionDepth(loc.id)) : "неизвестная локация";
         const elapsed = this.years - this.expedition.startYear;
 
-        addLog(`Экспедиция в "${name}" провалена! Вы столкнулись с опасностью, которую не смогли преодолеть.`, "danger");
-        addLog(`Прошло ${elapsed} лет из ${this.getAdjustedExpeditionDuration()}. Вы вернулись ни с чем.`, "system");
+        const label = this.expedition.mode === "hunt" ? "Охота" : "Экспедиция";
+        addLog(`${label} в «${name}» провалена! Вы столкнулись с опасностью, которую не смогли преодолеть.`, "danger");
+        addLog(`В пути — ${elapsed} ${_plural(elapsed, "год", "года", "лет")} из ${this.getAdjustedExpeditionDuration()}. Вы вернулись ни с чем.`, "system");
 
-        this.expedition = null;
-        this._expeditionJustEnded = true;
+        this._endExpedition();
         updateUI();
     },
 
@@ -214,7 +279,7 @@ Object.assign(game, {
         const eventBonus = Math.max(0, (modifiers.expeditionReward || 1) - 1);
         const stoneEventBonus = Math.max(0, (modifiers.stoneIncome || 1) - 1);
         const dangerBonus = this._getLocDangerBase(loc) > 0 ? this.getDangerRewardBonus() : 0;
-        const ascTier = this.ascendedLocations[loc.id] || 0;
+        const ascTier = this.getExpeditionDepth(loc.id);
         const ascendMult = ascTier >= 2 ? 2.5 : ascTier >= 1 ? 2 : 1;
         const bonus = Math.min(3, eraBonus + eventBonus + dangerBonus);
         const stoneBonus = Math.min(3, eraBonus + eventBonus + dangerBonus + stoneEventBonus);
@@ -242,31 +307,40 @@ Object.assign(game, {
         if (!this.expedition.cultivationReward) this.expedition.cultivationReward = this.getExpeditionCultivationReward(loc);
     },
 
-    getExpeditionArtifactReward(loc) {
+    getExpeditionArtifactReward(loc, mode = this.expedition?.locationId === loc.id ? this.expedition?.mode : "regular") {
         const rewards = loc.rewards;
-        const ascData = this.ascendedLocations[loc.id] && loc.ascend ? loc.ascend : null;
-        const tiers = ["common", "uncommon", "rare", "epic", "legendary", "divine"];
+        const ascData = this.getExpeditionDepth(loc.id) && loc.ascend ? loc.ascend : null;
+        const tiers = ARTIFACT_TIER_ORDER;
         const maxTier = (ascData && ascData.artifactMaxTier) || rewards.artifactMaxTier || null;
         let minTier = (ascData && ascData.artifactMinTier) || rewards.artifactMinTier || null;
-        const tierBonus = this.getActiveBodyPerks().artifactTierBonus || 0;
+        const perks = this.getActiveBodyPerks();
+        const tierBonus = perks.artifactTierBonus || 0;
         if (tierBonus) {
             const minIdx = minTier ? tiers.indexOf(minTier) : 0;
             minTier = tiers[Math.min(tiers.length - 1, minIdx + tierBonus)];
         }
         // Повышение тира телом соблюдает верхнюю границу самой локации.
         if (minTier && maxTier && tiers.indexOf(minTier) > tiers.indexOf(maxTier)) minTier = maxTier;
+        // Мощный Воин сохраняет преимущество, даже когда его личный риск уже нулевой.
+        const low = tiers.indexOf(minTier || tiers[0]);
+        const high = tiers.indexOf(maxTier || tiers.at(-1));
+        const qualityRolls = high > low && this._getLocDangerBase(loc) > 0
+            ? perks.artifactQualityRolls || 1 : 1;
+        const belowMax = high > low ? ARTIFACT_TIER_CDF[high - 1] : 0;
+        const topTierChance = rewards.artifactChance ? 1 - belowMax ** qualityRolls : 0;
         const luck = Math.max(0, this.getTotalLuck());
-        const totalChance = (rewards.artifactChance || 0) * (1 + 0.5 * luck / (luck + 50));
+        const hunt = mode === "hunt" && loc.id === CRIMSON_HUNT.locationId;
+        const totalChance = hunt ? 1 : (rewards.artifactChance || 0) * (1 + 0.5 * luck / (luck + 50));
         return {
-            minTier, maxTier,
+            minTier, maxTier, qualityRolls, topTierChance,
             firstChance: Math.min(1, totalChance),
             secondChance: Math.min(1, Math.max(0, totalChance - 1)),
-            extraArtifact: !!(rewards.artifactChance && this.getActiveBodyPerks().extraArtifact),
+            extraArtifact: !!(rewards.artifactChance && perks.extraArtifact),
         };
     },
 
     getExpeditionScrollReward(loc) {
-        const ascTier = this.ascendedLocations[loc.id] || 0;
+        const ascTier = this.getExpeditionDepth(loc.id);
         const ascChance = ascTier >= 1 && loc.ascend ? loc.ascend.scrollChance || 0 : 0;
         return { guaranteed: ascTier >= 2 ? 1 : 0, chance: loc.rewards.scrollChance || ascChance };
     },
@@ -276,7 +350,7 @@ Object.assign(game, {
             return this.expedition.cultivationReward;
         }
         const duration = this.getExpeditionDuration(loc);
-        const ascTier = this.ascendedLocations[loc.id] || 0;
+        const ascTier = this.getExpeditionDepth(loc.id);
         const grade = loc.cultivationRealm === null ? null : Math.min(10, loc.cultivationRealm + 2 * ascTier);
         const relevance = grade === null ? 0 : Math.pow(0.5, Math.max(0, this.realmIndex - grade));
         const needed = this.qiNeeded();
@@ -305,11 +379,12 @@ Object.assign(game, {
         if (!this.expedition) return;
         const loc = LOCATIONS.find(l => l.id === this.expedition.locationId);
         if (!loc) {
-            this.expedition = null;
-            this._expeditionJustEnded = true;
+            this._endExpedition();
             return;
         }
 
+        const mode = this.expedition.mode || "regular";
+        const name = this.getExpeditionName(loc.id, mode);
         const rewards = loc.rewards;
         const results = [];
 
@@ -353,30 +428,19 @@ Object.assign(game, {
 
         // Артефакт (шанс масштабируется удачей; если >100%, остаток — шанс второго)
         if (rewards.artifactChance) {
-            const tierOrder = ["common", "uncommon", "rare", "epic", "legendary", "divine"];
             const artifactReward = this.getExpeditionArtifactReward(loc);
-            const { minTier, maxTier } = artifactReward;
+            const { minTier, maxTier, qualityRolls } = artifactReward;
             const rollArt = () => {
-                let tier = this._rollArtifactTier();
-                // Кап тира сверху
-                if (maxTier) {
-                    const maxIdx = tierOrder.indexOf(maxTier);
-                    const rolledIdx = tierOrder.indexOf(tier);
-                    if (rolledIdx > maxIdx) tier = tierOrder[maxIdx];
-                }
-                // Мин тир снизу
-                if (minTier) {
-                    const minIdx = tierOrder.indexOf(minTier);
-                    const rolledIdx = tierOrder.indexOf(tier);
-                    if (rolledIdx < minIdx) tier = minTier;
-                }
-                return this.generateArtifact(tier);
+                const rolled = ARTIFACT_TIER_ORDER.indexOf(this._rollArtifactTier(qualityRolls));
+                const low = minTier ? ARTIFACT_TIER_ORDER.indexOf(minTier) : 0;
+                const high = maxTier ? ARTIFACT_TIER_ORDER.indexOf(maxTier) : ARTIFACT_TIER_ORDER.length - 1;
+                return this.generateArtifact(ARTIFACT_TIER_ORDER[Math.min(high, Math.max(low, rolled))]);
             };
 
             // Первый артефакт
-            if (Math.random() < artifactReward.firstChance) {
+            if (mode === "hunt" || Math.random() < artifactReward.firstChance) {
                 const art = rollArt();
-                if (this.addArtifact(art)) {
+                if (this.addArtifact(art, mode === "hunt")) {
                     results.push(`артефакт: ${art.name}`);
                 }
             }
@@ -392,9 +456,12 @@ Object.assign(game, {
             }
 
             // Дополнительный артефакт соблюдает те же границы тира локации.
-            if (artifactReward.extraArtifact) {
+            if (artifactReward.extraArtifact && mode === "hunt" && !this.hasArtifactSpace(true)) {
+                results.push("нет места для дополнительного артефакта Дитя Небес");
+            } else if (artifactReward.extraArtifact) {
                 const extraArt = rollArt();
-                if (this.addArtifact(extraArt)) {
+                // Трофей уже в рюкзаке, его место больше не удерживаем.
+                if (this.addArtifact(extraArt, mode === "hunt")) {
                     results.push(`доп. артефакт: ${extraArt.name}`);
                 }
             }
@@ -435,17 +502,12 @@ Object.assign(game, {
         const daoReward = this.getExpeditionDaoReward(loc);
         if (daoReward.max > 0) {
             const rolledDao = daoReward.min + Math.random() * (daoReward.max - daoReward.min);
-            const daoGain = Math.min(rolledDao, this.getDaoProgressRoom());
-            if (daoGain > 0) {
-                this.daoProgress += daoGain;
-                this._checkDaoLevelUp();
-                results.push(`+${Math.floor(daoGain)} постижение Дао${daoReward.sectMultiplier > 1 ? " (×2 секта)" : ""}`);
-            } else {
-                results.push("Дао: достигнут предел текущей ступени");
-            }
+            const daoGain = this.addDaoProgress(rolledDao);
+            results.push(this.formatDaoGain(daoGain) + (daoGain > 0 && daoReward.sectMultiplier > 1 ? " (×2 секта)" : ""));
         }
 
-        addLog(`Экспедиция в "${loc.name}" завершена!`, "breakthrough");
+        const label = mode === "hunt" ? "Охота" : "Экспедиция";
+        addLog(`${label} в «${this.getLocationName(loc.id, this.getExpeditionDepth(loc.id))}» завершена!`, "breakthrough");
         const bonusParts = [];
         if (mult.era > 0.01) bonusParts.push(`${mult.eraName || era.name} +${Math.round(mult.era * 100)}%`);
         if (mult.event > 0.01) bonusParts.push(`${mult.eventName || "мировое событие"} +${Math.round(mult.event * 100)}%`);
@@ -457,61 +519,49 @@ Object.assign(game, {
         // Сохраняем последнюю награду для отображения в UI
         this.lastExpeditionReward = {
             locationId: loc.id,
-            locationName: loc.name,
+            locationName: name,
+            mode,
             rewards: results.slice(),
             year: this.years
         };
 
-        this.expedition = null;
-        this._expeditionJustEnded = true;
+        this._endExpedition();
 
         // Флаги для достижений
         this.flags.completedExpedition = true;
         this.flags["expedition_" + loc.id] = true;
+        // Учитываем опасность царства на этой глубине, даже если герой свёл свой риск к нулю.
+        if (this._getLocDangerBase(loc) > 0) {
+            this.flags.combatExpeditionsCompleted = (this.flags.combatExpeditionsCompleted || 0) + 1;
+        }
         // Счётчик завершений для вознесения
         if (!this.expeditionCompletions) this.expeditionCompletions = {};
         this.expeditionCompletions[loc.id] = (this.expeditionCompletions[loc.id] || 0) + 1;
+        this.prestige.expeditionsCompleted = (this.prestige.expeditionsCompleted || 0) + 1;
 
-        // При достаточном числе походов открывается испытание новой глубины.
-        if (this.expeditionCompletions[loc.id] >= this.getLocationAscensionRequirement(loc.id, 1) && !this.ascendedLocations[loc.id]) {
-            const ascAdvId = "ascend_" + loc.id;
-            const ascAdv = ADVENTURES.find(a => a.id === ascAdvId);
-            if (ascAdv && ascAdv.condition(this)) {
-                if (this.addAdventureRumor(ascAdvId)) {
-                    addLog(`Походы в "${loc.name}" открыли новый путь. Вы готовы к испытанию вознесения.`, "breakthrough");
-                }
-            }
-        }
-        // Повторяем выдачу, если слух пропустили или прервали.
-        // Дубликаты и уже завершённые испытания отсекает addAdventureRumor.
-        if (this.expeditionCompletions[loc.id] >= this.getLocationAscensionRequirement(loc.id, 2) && this.ascendedLocations[loc.id] === 1) {
-            const ascAdvId = "ascend2_" + loc.id;
-            const ascAdv = ADVENTURES.find(a => a.id === ascAdvId);
-            if (ascAdv && ascAdv.condition(this)) {
-                if (this.addAdventureRumor(ascAdvId)) {
-                    addLog(`"${this.getLocationName(loc.id)}" готово открыть последнюю тайну.`, "breakthrough");
-                }
-            }
-        }
+        this.rememberEarnedDepth(loc.id);
 
         // Шанс услышать слух о приключении во время экспедиции
         this._rollExpeditionRumor();
 
-        // Авто-экспедиция (Небесный Владыка): повторить в ту же локацию
+        // Награда за 50-е возвращение действует уже в следующем автопоходе Воина.
+        this.checkMilestones();
         const autoPerks = this.getActiveBodyPerks();
-        if (autoPerks.autoExpedition && this._autoExpeditionEnabled !== false && this.canStartExpedition(loc.id)) {
-            this.startExpedition(loc.id);
-            addLog(`Авто-экспедиция: отправляемся в "${loc.name}" снова.`, "system");
+        if (autoPerks.autoExpedition && this._autoExpeditionEnabled !== false) {
+            const restarted = this.startExpedition(loc.id, mode);
+            if (!restarted && mode === "hunt") {
+                const reason = !this.hasHuntRoute(loc.id) ? "вы покинули Орден" :
+                    !this.hasArtifactSpace() ? "нет места для трофея" : "не хватает камней";
+                addLog(`Повтор охоты остановлен — ${reason}.`, "system");
+            }
         }
 
-        this.checkMilestones();
         updateUI();
     },
 
     // Шанс слуха о приключении после экспедиции (~20%)
     _rollExpeditionRumor() {
         if (Math.random() > 0.20) return;
-        if (this.adventureRumors.length >= 5) return;
 
         const available = this._getAvailableAdventureRumors().filter(a => this.canDiscoverAdventureRumor(a.id));
         if (available.length === 0) return;

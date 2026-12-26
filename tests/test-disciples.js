@@ -170,8 +170,14 @@ test('Шесть зрелых редких не превышают 40% стип�
 test('Рост вместимости с рангом не снижает доход уже нанятого ученика',()=>{
  const ctx=setup();rank(ctx,1);hire(ctx);const rates=[];for(const index of[1,2,3,4]){rank(ctx,index);rates.push(ctx.run('game.getDiscipleHouseholdRate(game.disciplesState.roster[0])'));}assert.ok(rates.every((v,i)=>i===0||v>=rates[i-1]));
 });
-test('В год смерти нет работы, XP и оплаты устаревшего письма',()=>{
- const ctx=setup('Math.random=()=>0;game.daoEssence=25;'),id=hire(ctx);ctx.run(`game.triggerDiscipleLetterEvent('${id}');game.disciplesState.roster[0].birthYear=game.years+1-game.disciplesState.roster[0].maxAge;`);const offer=json(ctx,'game.getDiscipleTrainingOffer()'),wallet=ctx.run('game.stones');year(ctx);assert.equal(ctx.run('game.disciplesState.roster.length'),0);assert.equal(ctx.run('game.flags.sectMissionsCompleted||0'),0);assert.equal(ctx.run('game.stones'),wallet);assert.equal(ctx.run('game.getDiscipleTrainingOffer()'),null);assert.equal(ctx.run(`game.acceptDiscipleTrainingOffer('${offer.id}')`),false);assert.equal(ctx.run('game.daoEssence'),25);
+test('В год смерти нет работы, опыта или письма',()=>{
+ const ctx=setup('Math.random=()=>0;game.daoEssence=25;');hire(ctx);
+ ctx.run('globalThis.dying=game.disciplesState.roster[0];dying.birthYear=game.years+1-dying.maxAge');
+ const wallet=ctx.run('game.stones');year(ctx);
+ assert.equal(ctx.run('game.disciplesState.roster.length'),0);
+ assert.equal(ctx.run('dying.xp'),0);assert.equal(ctx.run('game.flags.sectMissionsCompleted||0'),0);
+ assert.equal(ctx.run('game.stones'),wallet);assert.equal(ctx.run('game.flags.discipleLetterEventSeen'),undefined);
+ assert.equal(ctx.run('game.daoEssence'),25);
 });
 test('Истёкшая жизнь в JSON не позволяет получить XP событием до годового тика',()=>{
  const ctx=setup(),id=hire(ctx);ctx.run('game.disciplesState.roster[0].birthYear=game.years-game.disciplesState.roster[0].maxAge;saveGame();');const loaded=createContext(ctx.saved());loaded.run('applyLoadedState(loadGame());');assert.equal(loaded.run(`game._grantDiscipleEventXP('${id}',30)`),false);year(loaded);assert.equal(loaded.run('game.disciplesState.roster.length'),0);
@@ -201,10 +207,10 @@ test('25 тиков и годовая обработка вместе дают �
  ctx.run('for(let i=0;i<10;i++)game.tick();');assert.equal(learned(ctx),6);year(ctx);assert.equal(learned(ctx),6);
  assert.equal(ctx.run('game.disciplesState.roster[0].learningXpThisYear'),0);ctx.run('for(let i=0;i<25;i++)game.tick();');year(ctx);assert.equal(learned(ctx),12);
 });
-test('Дробное обучение переживает reload; письмо не поглощает обычный годовой XP',()=>{
- const ctx=setup();const id=hire(ctx);ctx.run(`for(let i=0;i<5;i++)game.tick();game.daoEssence=25;game.triggerDiscipleLetterEvent('${id}');game.acceptDiscipleTrainingOffer(game.getDiscipleTrainingOffer().id);saveGame();`);
- assert.ok(Math.abs(learned(ctx)-31.2)<1e-8);const loaded=createContext(ctx.saved());loaded.run('applyLoadedState(loadGame());');
- assert.ok(Math.abs(learned(loaded)-31.2)<1e-8);assert.equal(loaded.run('game.disciplesState.roster[0].learningXpThisYear'),1.2);
- year(loaded);assert.equal(learned(loaded),36);assert.equal(loaded.run('game.disciplesState.roster[0].learningXpThisYear'),0);
+test('Дробное обучение переживает reload, помощь не поглощает обычный годовой XP',()=>{
+ const ctx=setup();const id=hire(ctx);ctx.run(`for(let i=0;i<5;i++)game.tick();game.triggerDiscipleHelpEvent('${id}');saveGame();`);
+ assert.ok(Math.abs(learned(ctx)-6.2)<1e-8);const loaded=createContext(ctx.saved());loaded.run('applyLoadedState(loadGame());');
+ assert.ok(Math.abs(learned(loaded)-6.2)<1e-8);assert.equal(loaded.run('game.disciplesState.roster[0].learningXpThisYear'),1.2);
+ year(loaded);assert.equal(learned(loaded),11);assert.equal(loaded.run('game.disciplesState.roster[0].learningXpThisYear'),0);
 });
 console.log(`\n${passed} passed, ${failed} failed`);process.exitCode=failed?1:0;

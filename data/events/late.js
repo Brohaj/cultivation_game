@@ -6,7 +6,7 @@ EVENTS.push(
     // === ВЫСШИЙ ТИР (реалм 8-9) ===
     {
         id: "nearby_tribulation",
-        text: "Небо почернело! Кто-то поблизости пытается преодолеть Небесную Кару. Остаточные молнии бьют повсюду!",
+        text: "На соседней вершине кто-то принимает Небесную Кару. После каждого удара на миг виден человек, стоящий во весь рост. Одна из молний сворачивает к вам.",
         type: "danger",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
@@ -22,7 +22,7 @@ EVENTS.push(
     },
     {
         id: "demon_lord_awakens",
-        text: "Древний демон-лорд пробудился в подземелье! Его аура затмила солнце.",
+        text: "Из-под каменных плит доносится тяжёлое дыхание. С каждым выдохом гаснет ещё один знак на печати, сдерживающей владыку демонов.",
         type: "danger",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
@@ -32,11 +32,11 @@ EVENTS.push(
                 g.stones += reward;
                 g.strength += strBonus;
                 g.flags.wonCombat = true;
-                return `Невероятно! Вы запечатали демон-лорда! +${reward} камней, +${strBonus} сила`;
+                return `Вы вдавили последнюю плиту на место. Дыхание под ней стихло. ${formatCountedReward(reward, "stones")}, +${strBonus} сила`;
             }
             const loss = Math.floor(g.qi * 0.35);
             g.qi = Math.max(0, g.qi - loss);
-            return `Демон-лорд слишком силён. Вы отступили. -${loss} ци`;
+            return `Плита приподнялась вместе с вами. Вы едва успели отскочить. −${loss} ци`;
         }
     },
     {
@@ -71,14 +71,14 @@ EVENTS.push(
     // === ВЫСШИЙ ТИР (доп. события) ===
     {
         id: "heavenly_dao_whisper",
-        text: "На вершине горы вы услышали шёпот Небесного Дао. Слова не имели смысла — но тело впитало их, как губка.",
+        text: "На вершине горы вы услышали шёпот Небесного Дао. Ни одного слова разобрать не удалось, зато дыхание само подстроилось под его ритм.",
         type: "reward",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
             const bonus = eventQiBonus(g,0.15);
             g.qi += bonus;
             g.spirit += 1;
-            return `+${bonus} ци, +1 дух. Небесное Дао говорит с теми, кто готов слушать.`;
+            return `К подножию вы спустились на одном выдохе. +${bonus} ци, +1 дух`;
         }
     },
     {
@@ -89,12 +89,12 @@ EVENTS.push(
         effect: (g) => {
             const stones = 25 + Math.floor(Math.min(100, Math.max(0, g.luck)) * 4);
             g.stones += stones;
-            return `+${stones} камней. Громовые минералы высоко ценятся.`;
+            return `${formatCountedReward(stones, "stones")}. Громовые минералы высоко ценятся.`;
         }
     },
     {
         id: "mahayana_pressure",
-        text: "Другой культиватор Махаяны решил испытать вас давлением ауры. Воздух загустел.",
+        text: "Встречный мастер Махаяны остановился и сложил руки в приветствии. Под тяжестью его ауры плиты дороги подались вниз.",
         type: "danger",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
@@ -118,7 +118,7 @@ EVENTS.push(
             g.qi += bonus;
             const stones = 15 + g.realmIndex * 3;
             g.stones += stones;
-            return `+${bonus} ци, +${stones} камней из кристаллов древней силы`;
+            return `+${bonus} ци, ${formatCountedReward(stones, "stones")} из кристаллов древней силы`;
         }
     },
     {
@@ -163,7 +163,7 @@ EVENTS.push(
                 const reward = 100 + g.realmIndex * 20;
                 g.stones += reward;
                 g.flags.wonCombat = true;
-                return `Вы вмешались и заслужили уважение обоих кланов! +${reward} камней`;
+                return `Вы вмешались и заслужили уважение обоих кланов! ${formatCountedReward(reward, "stones")}`;
             }
             const loss = Math.floor(g.qi * 0.2);
             g.qi = Math.max(0, g.qi - loss);
@@ -212,7 +212,7 @@ EVENTS.push(
                 const reward = 80 + g.realmIndex * 15;
                 g.stones += reward;
                 g.flags.wonCombat = true;
-                return `Вы доказали свою невиновность силой! +${strBonus} сила, +${reward} камней`;
+                return `Вы доказали свою невиновность силой! +${strBonus} сила, ${formatCountedReward(reward, "stones")}`;
             }
             const loss = Math.floor(g.qi * 0.3);
             g.qi = Math.max(0, g.qi - loss);
@@ -245,7 +245,7 @@ EVENTS.push(
             const stones = 50 + g.realmIndex * 10;
             g.stones += stones;
             g.pills += 8;
-            return `+${stones} камней, +8 пилюль из Бессмертного Царства`;
+            return `${formatCountedReward(stones, "stones")}, +8 пилюль из Бессмертного Царства`;
         }
     },
 
@@ -323,7 +323,7 @@ EVENTS.push(
                 g.stones += reward;
                 g.strength += 1;
                 g.flags.wonCombat = true;
-                return `Зверь повержен! +${reward} камней, +1 сила`;
+                return `Зверь повержен! ${formatCountedReward(reward, "stones")}, +1 сила`;
             }
             const loss = Math.floor(g.qi * 0.2);
             g.qi = Math.max(0, g.qi - loss);
@@ -344,15 +344,19 @@ EVENTS.push(
     },
     {
         id: "celestial_phenomenon",
-        text: "Девять солнц взошли одновременно! Небесная аномалия наполнила мир невиданной энергией.",
+        text: "От каждой травинки легло по девять теней. Вы подняли голову. Над горизонтом в ряд стояли девять солнц.",
         type: "reward",
-        condition: (g) => g.realmIndex >= 10,
+        condition: (g) => {
+            const last = g.prestige.lastNineSunsYear;
+            return g.realmIndex >= 10 && (!Number.isSafeInteger(last) || last < 0 || g.years - last >= 10000);
+        },
         effect: (g) => {
+            g.prestige.lastNineSunsYear = g.years;
             const bonus = eventQiBonus(g,0.2);
             g.qi += bonus;
             const stones = 30 + g.realmIndex * 5;
             g.stones += stones;
-            return `+${bonus} ци, +${stones} камней. Такое бывает раз в десять тысяч лет!`;
+            return `Летописцы ждут такого рассвета по десять тысяч лет. +${bonus} ци, ${formatCountedReward(stones, "stones")}`;
         }
     },
     {
@@ -376,7 +380,7 @@ EVENTS.push(
             const stones = 70 + g.realmIndex * 15;
             g.stones += stones;
             g.pills += 5;
-            return `+${stones} камней, +5 пилюль из межмирового хранилища`;
+            return `${formatCountedReward(stones, "stones")}, +5 пилюль из межмирового хранилища`;
         }
     },
     {

@@ -77,22 +77,25 @@ Object.assign(game, {
         };
     },
 
-    _rollArtifactTier() {
-        const tiers = Object.entries(ARTIFACT_TIERS);
-        const totalWeight = tiers.reduce((sum, [, t]) => sum + t.dropWeight, 0);
-        let roll = Math.random() * totalWeight;
-        for (const [key, t] of tiers) {
-            roll -= t.dropWeight;
-            if (roll <= 0) return key;
-        }
-        return "common";
+    _rollArtifactTier(qualityRolls = 1) {
+        // Лучший из N бросков не выше этого качества, только если все N не выше него.
+        // Одно случайное число сохраняет последовательность остальных наград.
+        const roll = Math.random();
+        const index = ARTIFACT_TIER_CDF.findIndex(limit => roll <= limit ** qualityRolls);
+        return ARTIFACT_TIER_ORDER[index];
     },
 
     // === ИНВЕНТАРЬ ===
 
-    addArtifact(artifact) {
-        if (this.artifacts.length >= ARTIFACT_MAX_INVENTORY) {
-            addLog("Инвентарь артефактов полон! Освободите место.", "danger");
+    hasArtifactSpace(forHuntTrophy = false) {
+        const reserved = this.expedition?.mode === "hunt" && !forHuntTrophy ? 1 : 0;
+        return this.artifacts.length < ARTIFACT_MAX_INVENTORY - reserved;
+    },
+
+    addArtifact(artifact, forHuntTrophy = false) {
+        if (!this.hasArtifactSpace(forHuntTrophy)) {
+            addLog(this.hasArtifactSpace(true) ? "Последнее место в инвентаре оставлено для трофея охоты."
+                : "Инвентарь артефактов полон! Освободите место.", "danger");
             return false;
         }
         this.artifacts.push(artifact);
@@ -337,10 +340,19 @@ Object.assign(game, {
         // Бонус Дао секты к разбору (Лунное Озеро)
         const sectDisBonus = this.getSectBonus("disassembleBonus");
         if (sectDisBonus > 0) {
-            dust = Math.floor(dust * (1 + sectDisBonus));
-            essence = Math.floor(essence * (1 + sectDisBonus));
+            // У Пути Алхимии целые проценты. При умножении на 1.15 терялась
+            // единица пыли даже при разборе божественной вещи (200 → 229).
+            const percent = 100 + Math.round(sectDisBonus * 100);
+            dust = Math.floor(dust * percent / 100);
+            essence = Math.floor(essence * percent / 100);
         }
         return { dust: dust + refundDust, essence: essence + refundEssence };
+    },
+
+    getDisassemblePreview(artifact) {
+        const dao = this.sect?.id === "moon_lake" && !this.gameOver && !this.pendingRebirth
+            ? Math.min(DISASSEMBLE_DAO[artifact.tier] || 0, this.getDaoProgressRoom()) : 0;
+        return { ...this.getDisassembleReward(artifact), dao };
     },
 
     disassembleArtifact(artifactId) {
@@ -356,13 +368,54 @@ Object.assign(game, {
             }
         }
 
-        const reward = this.getDisassembleReward(artifact);
+        const reward = this.getDisassemblePreview(artifact);
+        this._applyDisassembleReward([artifactId], reward);
+        return true;
+    },
+
+    // В порядке инвентаря, как при последовательном разборе вручную. Новый
+    // уровень Пути Алхимии усиливает материалы уже со следующего предмета.
+    getBulkDisassemblePreview(maxTier, selection = null) {
+        const max = BULK_DISASSEMBLE_TIERS.indexOf(maxTier);
+        const result = { ids: [], dust: 0, essence: 0, dao: 0 };
+        if (max < 0 || this.gameOver || this.pendingRebirth) return result;
+        const equipped = new Set(ARTIFACT_SLOTS.map(slot => this.equippedArtifacts[slot]?.id));
+        const preview = Object.create(this);
+        for (const art of this.artifacts) {
+            if (selection && !selection.has(art.id)) continue;
+            if (art.enhance > 0 || art.transcend > 0 || equipped.has(art.id)) continue;
+            const tier = BULK_DISASSEMBLE_TIERS.indexOf(art.tier);
+            if (tier < 0 || tier > max) continue;
+            const reward = preview.getDisassemblePreview(art);
+            result.ids.push(art.id);
+            result.dust += reward.dust;
+            result.essence += reward.essence;
+            if (reward.dao > 0) {
+                result.dao += reward.dao;
+                preview.daoProgress += reward.dao;
+                preview._checkDaoLevelUp({preview: true});
+            }
+        }
+        return result;
+    },
+
+    disassembleArtifacts(maxTier, selection = null) {
+        const reward = this.getBulkDisassemblePreview(maxTier, selection);
+        if (!reward.ids.length) return false;
+        this._applyDisassembleReward(reward.ids, reward);
+        return true;
+    },
+
+    _applyDisassembleReward(ids, reward) {
+        // Оба действия разрешены только для снятых предметов.
+        const removed = new Set(ids);
+        this.artifacts = this.artifacts.filter(art => !removed.has(art.id));
         this.artifactDust += reward.dust;
         this.daoEssence += reward.essence;
-        this.removeArtifact(artifactId);
-
-        // Без лога — итог виден в UI
-        return true;
+        if (reward.dao > 0) {
+            this.addDaoProgress(reward.dao);
+            this.checkMilestones();
+        }
     },
 
     // === СВИТКИ ВОЛИ ДАО ===
@@ -454,8 +507,14 @@ Object.assign(game, {
         }
         if (row.eraReq && !this.hasReachedEra(row.eraReq)) return { ...row, locked: true, eraLocked: true };
         if (this.realmIndex < row.realmReq) return { ...row, locked: true };
-        // Отшельник Дао: скидка на вознесение техник
-        return { ...row, essence: discountedEssence, locked: false };
+        const info = { ...row, essence: discountedEssence, locked: false };
+        if (tech.effects.lifespan && this.isTechEquipped(techId)) {
+            const lifespan = this.getTechBonus("lifespan", { id:techId, tier:row.to, level:1 });
+            info.ageBefore = this.maxAge();
+            info.ageAfter = this.maxAge(lifespan + this.getArtifactBonus("lifespan") * 0.01);
+            info.lethal = info.ageAfter <= this.characterAge();
+        }
+        return info;
     },
 
     ascendTechnique(techId) {
@@ -494,6 +553,7 @@ Object.assign(game, {
             if (autoDesc[info.to]) tech.description = autoDesc[info.to];
         }
         this.techLevels[techId] = 1;
+        this.finishTechniqueMemory(techId);
         this.techXP[techId] = 0;
         this.refreshTimers();
 

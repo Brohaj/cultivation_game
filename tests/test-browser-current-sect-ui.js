@@ -102,17 +102,22 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
                 assert.equal(await page.locator('#disciples-section select,#disciples-section [data-mode],#disciples-section [draggable="true"]').count(),0);
             }
             // Дополнительная высота только для снимка: размеры игрового экрана проверены выше.
-            await page.setViewportSize({width:1280,height:1200});
-            await page.locator('#disciples-section').scrollIntoViewIfNeeded();
-            await page.locator('#disciples-section').screenshot({path:path.join(PROJECT_ROOT,'docs','screenshots','current-sect-six-disciples.png')});
+            if (process.argv.includes('--screenshots')) {
+                await page.setViewportSize({width:1280,height:1200});
+                await page.locator('#disciples-section').scrollIntoViewIfNeeded();
+                await page.locator('#disciples-section').screenshot({path:path.join(PROJECT_ROOT,'docs','screenshots','current-sect-six-disciples.png')});
+            }
             await page.setViewportSize({width:1280,height:900});
         });
-        await check('Письмо и подтверждение ухода используют современный состав и переживают перерисовку',async()=>{
-            const id=(await view()).disciples[0].id;
-            await page.evaluate(id=>{game.daoEssence=25;game.triggerDiscipleLetterEvent(id);renderSects();},id);
-            assert.equal(await discipleCard(id).locator('.disciple-training-offer').count(),1);
-            await clickAcrossRefresh(discipleCard(id).locator('.disciple-training-offer .btn-primary'));
-            assert.equal(await page.evaluate(()=>game.daoEssence),5);assert.equal(await page.locator('.disciple-training-offer').count(),0);
+        await check('Письмо ученика остаётся в хронике, подтверждение ухода переживает перерисовку',async()=>{
+            await page.evaluate(()=>{
+                game.daoEssence=25;
+                game.sectMissions[0]={templateId:'prove_spirit',check:{spirit:1},reward:{stones:7},cooldown:0};
+                game.years++;game.tickDisciples();renderSects();
+            });
+            assert.equal(await page.locator('#event-log .log-event').filter({hasText:'Письмо от '}).count(),1);
+            assert.equal(await page.evaluate(()=>game.daoEssence),25);
+            assert.equal(await page.locator('.disciple-training-offer').count(),0);
             await clickAcrossRefresh(page.locator('#btn-leave-sect'));
             assert.match(await page.locator('#leave-sect-confirm').innerText(),/теряете учеников/i);
             await page.evaluate(()=>{renderSects();updateUI();});assert.equal(await page.locator('#leave-sect-confirm').isVisible(),true);

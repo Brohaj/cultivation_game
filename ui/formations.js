@@ -32,7 +32,9 @@
             combatPower: `+${amount}% к боевой мощи`,
             dangerReward: `+${amount}% к наградам опасных событий`,
             breakthroughBonus: `+${amount} п.п. к шансу прорыва`,
-            demonReduction: `−${amount} п.п. к шансу внутреннего демона при провале`
+            demonReduction: game.flags.abyssDemonChoice === "accepted"
+                ? `−${amount} п.п. к риску демона до его снижения вдвое`
+                : `−${amount} п.п. к шансу внутреннего демона при провале`
         };
         return effects[formation.effectKey] || formation.description;
     }
@@ -70,6 +72,17 @@
         effect.appendChild(document.createTextNode(effectText(formation, level || 1)));
         effect.title = formation.description;
         row.appendChild(effect);
+        if (formation.id === "wardCircle" && selected) {
+            const raw = game.getDemonChance();
+            const protection = game.getDemonProtection() + (maximum ? 0 : formation.effectPerLevel);
+            const after = game.getEffectiveDemonChance(protection);
+            const reserve = Math.max(0, protection - raw);
+            const pct = v => (v * 100).toLocaleString("ru-RU", {maximumFractionDigits: 2});
+            const preview = element("p", "v2-formation-bonus",
+                `Демон при провале: ${pct(game.getEffectiveDemonChance())}%${maximum ? "" : ` → ${pct(after)}%`}. Запас защиты${maximum ? "" : " после улучшения"}: ${pct(reserve)} п.п.`);
+            preview.title = "Запас — снижение сверх текущего риска. Он пригодится при более трудном прорыве.";
+            row.appendChild(preview);
+        }
 
         const action = element("div", "v2-formation-footer");
         if (!selected) {
