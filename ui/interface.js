@@ -6,11 +6,10 @@
     const byId = id => document.getElementById(id);
     const setText = (id, text) => { const node = byId(id); if (node && node.textContent !== text) node.textContent = text; };
     const important = entry => {
-        if (/log-(danger|breakthrough|cultivation)/.test(entry.className)) return true;
-        const text = entry.dataset.text || entry.textContent;
-        if (/слух|новый этап приключения|формация разблокирована|изучена .*техника|изучена техника|вступили в секту/i.test(text)) return true;
-        if (/артефакт.*(?:мистический|небесный|священный|божественный)/i.test(text)) return true;
-        return /свиток|свитки|карм[аы]|скрытый мастер|редк(?:ая|ие|ий|ое) наход/i.test(text);
+        if (entry.dataset.important != null) return entry.dataset.important === "1";
+        // Старые сохранения и сообщения без пометки различаем по типу, а не по словам.
+        if (entry.className.includes("log-lore-")) return !entry.className.includes("log-lore-observation");
+        return /\blog-(danger|breakthrough|cultivation)\b/.test(entry.className);
     };
     function readableLog(text) {
         return _v2UpdateCopy(text)
@@ -19,15 +18,68 @@
             .replace(/След\.:/g, "Следующая цена:");
     }
 
-    function refreshLogPreview() {
+    // В серии видна последняя дата. Исходные текст и время каждой поездки
+    // остаются в dataset для «Все», смены часов и сохранения.
+    function showTrip(entry, count) {
+        const data = entry.dataset;
+        const summary = count > 1
+            ? `${data.tripName} · ${count} ${_plural(count, "возвращение", "возвращения", "возвращений")}`
+            : data.text;
+        const text = `[${_getLogTimeLabel(data)}] ${summary}`;
+        if (entry.textContent !== text) entry.textContent = text;
+    }
+
+    let preview;
+    function filterEntry(entry) {
+        const data = entry.dataset;
+        const show = important(entry);
+        if (entry.hidden === show) entry.hidden = !show;
+        if (data.breakTrip) preview.lastTrip = null;
+        if (!show) return; // Старт, обычная добыча и наблюдения не прерывают серию.
+        preview.visible++;
+        if (!data.trip || !data.tripName || data.breakTrip) {
+            preview.lastTrip = null;
+            return;
+        }
+        const last = preview.lastTrip;
+        if (last && last.dataset.trip === data.trip && last.dataset.tripName === data.tripName) {
+            last.hidden = true;
+            preview.visible--;
+            preview.count++;
+        } else {
+            preview.count = 1;
+        }
+        preview.lastTrip = entry;
+        showTrip(entry, preview.count);
+    }
+
+    function refreshLogPreview(appended = false) {
         const log = byId("event-log");
         if (!log) return;
-        const entries = [...log.children];
-        for (const entry of entries) entry.hidden = logFilter === "important" && !important(entry);
-        const visibleCount = entries.filter(entry => !entry.hidden).length;
-        setText("v2-log-count", logFilter === "important" ? `${visibleCount} из ${entries.length}` : `${entries.length} записей`);
+        const total = log.children.length;
+        if (logFilter === "important") {
+            // При обычном добавлении достаточно одной строки. После загрузки,
+            // очистки или удаления начала длинной ленты пересчитываем серии.
+            if (appended && preview?.first === log.firstElementChild &&
+                preview.tail === log.lastElementChild.previousElementSibling) {
+                filterEntry(log.lastElementChild);
+            } else {
+                preview = { first: log.firstElementChild, visible: 0 };
+                for (const entry of log.children) filterEntry(entry);
+            }
+            preview.tail = log.lastElementChild;
+            setText("v2-log-count", `${preview.visible} из ${total}`);
+        } else {
+            preview = null;
+            if (!appended) for (const entry of log.children) {
+                if (entry.hidden) entry.hidden = false;
+                if (entry.dataset.trip) showTrip(entry, 1);
+            }
+            setText("v2-log-count", `${total} ${_plural(total, "запись", "записи", "записей")}`);
+        }
         updateUnreadIndicator();
     }
+    window.refreshLogPreview = refreshLogPreview;
 
     function updateUnreadIndicator() {
         const latest = byId("v2-log-latest");
@@ -38,11 +90,11 @@
     }
 
     const baseAddLog = window.addLog;
-    window.addLog = function(text, type) {
+    window.addLog = function(text, type, meta) {
         const log = byId("event-log");
         const follow = _isLogFollowing();
-        baseAddLog(readableLog(text), type);
-        refreshLogPreview();
+        baseAddLog(readableLog(text), type, meta);
+        refreshLogPreview(true);
         if (log) {
             if (follow) { _scrollLogToBottom(false); unreadLogs = 0; }
             else if (log.lastElementChild && !log.lastElementChild.hidden) unreadLogs++;
@@ -96,17 +148,49 @@
         setText("ascension-ending", window.v2GetBreakthroughLore(10, 1).text);
     }
 
+    function updateDaoProgress(sect, required, ready) {
+        const section = byId("dao-bar-section");
+        if (!section) return;
+        section.style.display = required ? "" : "none";
+        if (!required) return;
+
+        setText("dao-level", sect ? `Путь секты · ур. ${game.daoLevel}` : "Путь секты (Дао)");
+        setText("dao-requirement", `${ready ? "✓ " : ""}Для прорыва нужен ур. ${required}`);
+        byId("dao-requirement").classList.toggle("ready", ready);
+        section.querySelector(".dao-bar-container").hidden = !sect;
+        if (!sect) {
+            setText("dao-desc", "Вступите в секту, чтобы развивать Дао.");
+            syncTipText(byId("tip-dao-bar"));
+            return;
+        }
+
+        const needed = game.daoNeeded();
+        const room = game.getDaoProgressRoom();
+        const memory = room > 0 ? game.getDaoPracticeMemory() : 1;
+        byId("dao-bar").style.width = Math.min(100, game.daoProgress / needed * 100) + "%";
+        const stone = game.isStoneMeditationActive();
+        const speed = memory * (stone ? 1.5 : 1);
+        const boost = speed > 1 ? ` · практика ×${speed.toLocaleString("ru-RU")}` : "";
+        setText("dao-text", `Опыт Дао · ${Math.floor(game.daoProgress)} / ${needed}${boost}`);
+        const activity = _v2SectTrainingText(sect);
+        setText("dao-desc", ready ? "" : `Рост Дао · ${activity.replace(/\.$/, "")}`);
+
+        syncTipText(byId("tip-dao-bar"));
+    }
+
     window.updateV2Summary = function() {
         if (!byId("v2-goal-title")) return;
         updateAscensionStory();
         const top = game.realmIndex >= REALMS.length - 1;
         const nextRealm = game.subLevel === SUB_LEVELS ? game.realmIndex + 1 : game.realmIndex;
         const qiNeeded = game.qiNeeded();
-        const requiredDao = game.getRequiredDaoLevel();
-        const daoReady = !requiredDao || (game.sect && game.daoLevel >= requiredDao);
+        const lifeEnded = !!(game.gameOver || game.pendingRebirth);
+        const sect = game.sect && SECTS.find(item => item.id === game.sect.id);
+        const requiredDao = top || lifeEnded ? 0 : game.getRequiredDaoLevel();
+        const daoReady = !requiredDao || (!!sect && game.daoLevel >= requiredDao);
+        updateDaoProgress(sect, requiredDao, daoReady);
         const barrierReady = game.subLevel !== SUB_LEVELS || game.meetsRealmRequirement(nextRealm);
         const checks = [];
-        const lifeEnded = !!(game.gameOver || game.pendingRebirth);
         const title = lifeEnded ? "Следующая жизнь" : top ? "Золотой Бессмертный · вершина пути" : `${REALMS[game.realmIndex].name} · ${SUB_LEVEL_NAMES[game.subLevel - 1].toLowerCase()}`;
         setText("v2-goal-title", title);
         const scene = window.v2GetBreakthroughLore?.(game.realmIndex, game.subLevel);
@@ -118,23 +202,32 @@
         setText("v2-next-step", lifeEnded ? "Пламя этой жизни угасло. Впереди — новое рождение." : description);
         const readEnding = byId("read-ascension");
         if (readEnding) readEnding.hidden = lifeEnded || scene?.kind !== "ascension" || !game.prestige.firstAscension;
-        if (!top && !lifeEnded) {
-            if (requiredDao) checks.push({ ready: !!daoReady, text: game.sect ? `Путь секты ${game.daoLevel} / ${requiredDao}` : "Нужна секта" });
-            if (!barrierReady) {
-                const req = game.getRealmPrestigeRequirement(nextRealm);
-                const qualified = game.getQualifiedRebirths();
-                checks.push({ ready: qualified >= req.rebirths, text: `Зачётные жизни ${qualified} / ${req.rebirths}` });
-                const earnedKarma = game.prestige.karma + game._getTotalKarmaSpent();
-                checks.push({ ready: earnedKarma >= req.karma, text: `Карма ${earnedKarma} / ${req.karma}` });
-            }
+        if (!top && !lifeEnded && !barrierReady) {
+            const req = game.getRealmPrestigeRequirement(nextRealm);
+            const qualified = game.getQualifiedRebirths();
+            checks.push({ ready: qualified >= req.rebirths, text: `Зачётные жизни ${qualified} / ${req.rebirths}` });
+            const earnedKarma = game.prestige.karma + game._getTotalKarmaSpent();
+            checks.push({ ready: earnedKarma >= req.karma, text: `Карма ${earnedKarma} / ${req.karma}` });
         }
         drawChecks(checks);
         const btBtn = byId("btn-breakthrough");
         if (byId("breakthrough-chance")) byId("breakthrough-chance").hidden = game.realmIndex < 3 || top || lifeEnded;
         if (btBtn) {
-            btBtn.textContent = top ? "Последняя ступень" : "Совершить прорыв";
-            // canBreakthrough проверяет ци; дополнительные запреты берём из механики.
+            setText("btn-breakthrough", top ? "Последняя ступень" : "Совершить прорыв");
             btBtn.disabled = !game.canBreakthrough() || !daoReady || !barrierReady;
+            btBtn.parentElement.tabIndex = btBtn.disabled ? 0 : -1;
+            const missing = [];
+            if (game.qi < qiNeeded) missing.push(`Накопите ещё ${Math.ceil(qiNeeded - game.qi)} ци.`);
+            if (!daoReady) missing.push(sect
+                ? `Для прорыва нужен уровень Дао ${requiredDao}. Сейчас ${game.daoLevel}. ${_v2SectTrainingText(sect)}`
+                : `Вступите в секту и развейте Дао до уровня ${requiredDao}.`);
+            if (checks.length) missing.push("Небесный Барьер · " + checks.map(check => check.text).join(" · "));
+            setText("tip-breakthrough", game.pendingRebirth ? "Выберите происхождение для нового пути."
+                : game.gameOver ? "Жизнь завершена. Начните новый путь."
+                : top ? "Вы достигли последней ступени."
+                : game.flags.abyssDemonChoice === "pending" ? "Сначала решите судьбу внутреннего демона."
+                : missing.length ? missing.join(" | ")
+                : requiredDao ? "Ци и Дао достаточно для попытки прорыва." : "До Золотого Ядра прорыв всегда успешен.");
             const badge = byId("breakthrough-badge");
             if (badge) badge.style.display = btBtn.disabled ? "none" : "";
         }
@@ -168,7 +261,6 @@
             if (!activityHelp.hidden) setText("v2-activity-help", expeditionPracticeHint());
         }
         const purposes = { meditation: "Накапливает ци", body: "Повышает силу", dao: "Повышает дух", fate: "Повышает удачу" };
-        const sect = game.sect && SECTS.find(item => item.id === game.sect.id);
         const sectActivities = sect?.id === "hidden_hermit" ? ["body", "dao", "fate"]
             : Array.isArray(sect?.daoActivity) ? sect.daoActivity : [sect?.daoActivity];
         for (const [key, purpose] of Object.entries(purposes)) {
@@ -189,13 +281,14 @@
                 : developsSect ? `${game.currentActivity === key ? "✓ " : "☯ "}Путь секты` : game.currentActivity === key ? "✓ Выбрано" : purpose);
         }
         const supplies = byId("v2-supplies");
-        if (supplies) supplies.hidden = !(game.pills || game.refinedPills || game.spiritualPills || game.heavenlyPills || game.prestige.totalRebirths);
+        if (supplies) supplies.hidden = !(game.realmIndex >= 1 || game.prestige.totalRebirths ||
+            game.pills || game.refinedPills || game.spiritualPills || game.heavenlyPills);
         const maxAge = game.maxAge(), age = game.characterAge();
         document.querySelector(".v2-age")?.classList.toggle("v2-age-warning", Number.isFinite(maxAge) && maxAge - age <= 15);
-        setText("v2-tip-essence", window.V2_TERMS?.essence?.text || "Материал из походов и разбора артефактов. Нужен для обучения техник и улучшения предметов.");
-        setText("v2-tip-dust", window.V2_TERMS?.dust?.text || "Материал из походов и разбора артефактов. Нужен для заточки, слияния и очистки пилюль.");
-        setText("v2-tip-scrolls", "Свитки Воли Дао увеличивают шанс заточки на 2 процентных пункта каждый. До 10 свитков на попытку; бонус расходуется при успехе.");
-        setText("tip-pills-all", "Пилюли дают ци сразу. Духовные также помогают пути секты и следующему прорыву; небесные повышают наименьшую характеристику.");
+        setText("v2-tip-essence", "Для техник, заточки и слияния.");
+        setText("v2-tip-dust", "Для заточки, слияния и очистки пилюль.");
+        setText("v2-tip-scrolls", "Свиток Воли Дао · +2% к шансу заточки до первого успеха.");
+        setText("tip-pills-all", "Мгновенно восполняют ци.");
         for (const [kind, amount] of [["refined", game.refinedPills], ["spiritual", game.spiritualPills], ["heavenly", game.heavenlyPills]]) {
             setText(`v2-${kind}-stock`, amount || 0);
             if (byId(`v2-${kind}-stock-row`)) byId(`v2-${kind}-stock-row`).hidden = !amount;
@@ -217,18 +310,6 @@
             byId("ascension-toggle").focus({ preventScroll: true });
             byId("first-ascension").scrollIntoView({ block: "center" });
         });
-        const glossary = byId("v2-glossary");
-        if (glossary) {
-            for (const term of Object.values(window.V2_TERMS || {})) {
-                const article = document.createElement("article");
-                const heading = document.createElement("h4");
-                const description = document.createElement("p");
-                heading.textContent = term.label;
-                description.textContent = term.text;
-                article.append(heading, description);
-                glossary.appendChild(article);
-            }
-        }
         document.querySelectorAll("[data-log-filter]").forEach(button => {
             button.addEventListener("click", () => {
                 logFilter = button.dataset.logFilter;

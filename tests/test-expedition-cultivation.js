@@ -124,24 +124,24 @@ test('Заполненный потолок Дао не начисляет и н
 });
 
 test('Переход через последний уровень усваивает только остаток вместимости и логирует фактическую сумму', () => {
-    const ctx = setup(`game.subLevel=1;game.daoLevel=20;game.daoProgress=1890;
-        game.getDaoSpeedMultiplier=()=>10;
+    const ctx = setup(`game.subLevel=1;game.daoLevel=20;game.daoProgress=6640;
+        game.getDaoSpeedMultiplier=()=>20;
         const captured=[];addLog=(message,type)=>captured.push({message,type});`, true);
-    assert.equal(ctx.run('game.daoNeeded(20)'), 1900);
-    assert.equal(ctx.run('game.daoNeeded(21)'), 2150);
-    assert.equal(ctx.run('game.getDaoProgressRoom()'), 2159); // 10 до перехода + 2149 последней полоски.
+    assert.equal(ctx.run('game.daoNeeded(20)'), 6650);
+    assert.equal(ctx.run('game.daoNeeded(21)'), 7525);
+    assert.equal(ctx.run('game.getDaoProgressRoom()'), 7534); // 10 до перехода + 7524 последней полоски.
     start(ctx);
-    assert.equal(reward(ctx).daoMin, 4260);
-    assert.equal(reward(ctx).daoMax, 6390);
+    assert.equal(reward(ctx).daoMin, 8520);
+    assert.equal(reward(ctx).daoMax, 12780);
     ctx.run('game._completeExpedition();');
     assert.equal(ctx.run('game.daoLevel'), 21);
-    assert.equal(ctx.run('game.daoProgress'), 2149);
+    assert.equal(ctx.run('game.daoProgress'), 7524);
     assert.equal(ctx.run('game.getDaoProgressRoom()'), 0);
-    const absorbed = ctx.run('game.daoNeeded(20)-1890+game.daoProgress');
-    assert.equal(absorbed, 2159);
-    assert.ok(json(ctx,'game.lastExpeditionReward.rewards').includes('+2159 постижение Дао'));
-    assert.equal(ctx.run("captured.some(entry=>entry.type==='reward'&&entry.message.includes('+2159 постижение Дао'))"), true);
-    assert.equal(ctx.run("captured.some(entry=>entry.type==='reward'&&entry.message.includes('+5325 постижение Дао'))"), false);
+    const absorbed = ctx.run('game.daoNeeded(20)-6640+game.daoProgress');
+    assert.equal(absorbed, 7534);
+    assert.ok(json(ctx,'game.lastExpeditionReward.rewards').includes('+7534 постижение Дао'));
+    assert.equal(ctx.run("captured.some(entry=>entry.type==='reward'&&entry.message.includes('+7534 постижение Дао'))"), true);
+    assert.equal(ctx.run("captured.some(entry=>entry.type==='reward'&&entry.message.includes('+10650 постижение Дао'))"), false);
 });
 
 test('Предпросмотр и выдача используют один снимок после смены статов, эпохи и длительности', () => {
@@ -248,7 +248,8 @@ test('Ци при успешном возвращении не переполн�
 test('Уход в другую секту не переносит постижение старого Пути, ци сохраняется', () => {
     const ctx = setup();
     start(ctx);
-    ctx.run("game.leaveSect();game.joinSect('crimson_flame');");
+    ctx.run("game.milestones.push('win_combat')");
+    assert.ok(ctx.run("game.leaveSect() && game.joinSect('crimson_flame')"));
     assert.equal(ctx.run("game.getExpeditionDaoReward(LOCATIONS.find(l=>l.id==='immortal_palace')).max"), 0);
     ctx.run('game._completeExpedition();');
     assert.equal(ctx.run('game.daoProgress'), 0);

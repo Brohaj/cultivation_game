@@ -213,6 +213,20 @@ test('Старые семена переживают JSON; pendingRebirth нач
     assert.equal(ctx.run('!!game.flags.dao_tree_seed || !!game.flags.ancient_tree_seed'),false);
 });
 
+test('Два семени различимы до выбора, прежние подписи ведут к тем же наградам', () => {
+    const ctx = createContext();
+    for (const [id, label, previous] of [
+        ['ascend_spirit_forest', 'Семя Жизни', 'Попросить у Древа семя. Связать эту жизнь со следующей'],
+        ['forgotten_garden', 'семя Древа Дао', 'Попросить семя. Связать эту жизнь со следующей']
+    ]) {
+        const adventure = ctx.run(`ADVENTURES.find(a => a.id === '${id}')`);
+        const choice = adventure.steps[1].choices.find(c => c.text.includes(label));
+        assert.ok(choice, id);
+        const legacy = { completedSteps: [{ stepIdx: 1, choiceText: previous, passed: true }] };
+        assert.equal(ctx.run('game')._getAdventureRewardOutcome(legacy, adventure), choice.success);
+    }
+});
+
 test('Оплаченный финал семени из старого сейва узнаёт прежний текст и не теряет эффект', () => {
     let ctx=start('ascend_spirit_forest');
     ctx.run(`game.chooseAdventureOption(0,0);game.chooseAdventureOption(0,1);

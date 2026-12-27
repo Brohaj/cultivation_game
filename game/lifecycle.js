@@ -4,6 +4,7 @@
 // ============================================================
 
 const TICK_RATE = 5; // тиков в секунду (200ms каждый)
+const GAME_SECONDS_PER_YEAR = 5;
 
 Object.assign(game, {
     _getBestArtifact() {
@@ -63,9 +64,16 @@ Object.assign(game, {
                         if (this.jadeMeditationTicks % prep.ticksPerPoint === 0) updateUI();
                     }
                 }
-                this.qi += this.qiPerSec() * tickFraction;
+                if (this.getMirrorSect() === "jade_purity" && this.qi >= this.qiNeeded()) {
+                    const ticks = this.flags.mirrorJadeTicks || 0;
+                    const perPoint = this.getJadePreparation().ticksPerPoint;
+                    if (ticks < perPoint * 15) {
+                        this.flags.mirrorJadeTicks = ticks + 1;
+                        if ((ticks + 1) % perPoint === 0) updateUI();
+                    }
+                }
+                this.addQi(this.qiPerSec() * tickFraction);
                 this.totalMeditations++;
-                this.checkQiCap();
             }
 
             // У выбранной характеристики полная скорость, у остальных — PASSIVE_STAT_RATE.
@@ -87,7 +95,7 @@ Object.assign(game, {
                     } else if (activities.includes(this.currentActivity)) {
                         givesDao = true;
                     }
-                    if (givesDao) this.daoProgress += this.getDaoTrainingGain(tickFraction / 5);
+                    if (givesDao) this.daoProgress += this.getDaoTrainingGain(tickFraction / GAME_SECONDS_PER_YEAR);
                 }
             }
             this._checkDaoLevelUp();
@@ -110,22 +118,25 @@ Object.assign(game, {
         {
             if (this.gameOver) return;
             this.years++;
+            if (this.flags.moonSoul) this.tickMoonSoul();
+            if (this.flags.secondBreath) this.syncSecondBreath();
 
             // === Доход камней ===
-            let income = this._calcStoneIncome();
-            if (this.worldEvent && this.worldEvent.modifiers.stoneIncome) {
-                income = Math.floor(income * this.worldEvent.modifiers.stoneIncome);
-            }
-            this.stones += income;
+            const income = Math.round(this._calcStoneIncome() * STONE_INCOME_UNITS)
+                + (this.flags.stoneIncomeCarry || 0);
+            this.stones += Math.floor(income / STONE_INCOME_UNITS);
+            const carry = income % STONE_INCOME_UNITS;
+            if (carry) this.flags.stoneIncomeCarry = carry;
+            else if (this.flags.stoneIncomeCarry) delete this.flags.stoneIncomeCarry;
 
             // Трекинг лет медитации (для заданий секты) — постижение Дао тоже считается
             if (!this.expedition && (this.currentActivity === "meditation" || this.currentActivity === "dao")) {
                 this.meditationYears++;
             }
 
-            // === Атмосферный лог каждые 50 лет ===
+            // Личные даты считаются от рождения, в журнале остаётся год мира.
             const charAge = this.characterAge();
-            if (charAge % 50 === 0 && charAge > 0) {
+            if (charAge > 0 && (charAge % 50 === 0 || CHRONICLE_LIFE.milestones[charAge])) {
                 this._logLifeUpdate(charAge);
             }
 
@@ -136,7 +147,7 @@ Object.assign(game, {
                 this._lastEra = era.id;
                 if (prevEra) {
                     addLog(`\u2550\u2550\u2550 Наступила новая эпоха: ${era.name} \u2550\u2550\u2550`, "breakthrough");
-                    addLog(era.description, "system");
+                    addLog(era.description, "system", { important: true });
                     this._onEraChange(era);
                 }
             }
@@ -149,7 +160,7 @@ Object.assign(game, {
                 if (this.getCombatPower() >= power) {
                     this.flags.wonCombat = true;
                     this.stones += 5;
-                    addLog("На дороге вас атаковал демонический зверь — и вы его одолели! +5 камней. (Первая Победа!)", "event");
+                    addLog("Демонический зверь преградил вам дорогу. Первым ударом вы сбили его с ног. Второй не понадобился. Первая победа в этой жизни. +5 камней.", "event", { important: true });
                 }
             }
             this.checkMilestones();
@@ -163,7 +174,10 @@ Object.assign(game, {
             // Авто-рефайн пилюль (Архиалхимик ★3, тоггл)
             if (autoPerks.autoRefine && this._autoRefineEnabled !== false) {
                 for (let t = 1; t <= 3; t++) {
-                    while (this.canRefinePill(t)) this.refinePillTier(t);
+                    // Оставляем материал хотя бы на один заказ Озера.
+                    const reserve = t === 2 && this.sect?.id === "moon_lake"
+                        ? Math.max(...Object.values(MOON_BATCHES).map(b => b.refined)) : 0;
+                    while (this.canRefinePill(t) && (!reserve || this.refinedPills >= reserve + this.getRefineCount())) this.refinePillTier(t);
                 }
             }
             // Авто-вознесение техник (Воплощение Дао)
@@ -205,9 +219,12 @@ Object.assign(game, {
             // Смерть (по возрасту персонажа, не мировому времени)
             const maxAge = this.maxAge();
             if (maxAge !== Infinity && charAge >= maxAge) {
-                addLog("Ваше тело не выдержало бремени времени...", "danger");
-                addLog(`Прожито ${charAge} лет. Мировой год: ${this.years}. Ступень: «${REALMS[this.realmIndex].name}», ${SUB_LEVEL_NAMES[this.subLevel - 1]}.`, "system");
-                addLog("Но путь не заканчивается... Перерождение ждёт.", "system");
+                const farewell = "На выдохе тепло уходит из ладоней. Следующего вдоха вы уже не делаете.";
+                const summary = `Прожито ${charAge} лет. Мировой год: ${this.years}. Ступень: «${REALMS[this.realmIndex].name}», ${SUB_LEVEL_NAMES[this.subLevel - 1]}.`;
+                this.recordPersonalEvent("death", farewell + " " + summary);
+                addLog(farewell, "danger", { important: true });
+                addLog(summary, "system", { important: true });
+                addLog("Эта жизнь завершена. Можно выбрать новое рождение.", "system");
                 this.gameOver = true;
                 this.flags.diedNaturally = true;
                 this.stop();
@@ -217,7 +234,7 @@ Object.assign(game, {
             }
 
             if (maxAge !== Infinity && maxAge - charAge === 10) {
-                addLog("Вы чувствуете приближение старости. Осталось мало времени...", "danger");
+                addLog("До предела жизни осталось десять лет. Теперь вы замечаете каждую весну.", "danger");
             } else if (maxAge !== Infinity && charAge === Math.floor(maxAge * 0.75)) {
                 const remaining = maxAge - charAge;
                 addLog(`Тело стареет. Осталось ~${remaining} лет жизни. Подумайте о прорыве или перерождении.`, "danger");
@@ -237,8 +254,8 @@ Object.assign(game, {
     },
 
     _getTimerIntervals(totalSpeed) {
-        const yearMs = Math.max(1, Math.floor(5000 / totalSpeed));
-        return { tickMs: yearMs / (5 * TICK_RATE), yearMs, eventMs: 3 * yearMs };
+        const yearMs = Math.max(1, Math.floor(GAME_SECONDS_PER_YEAR * 1000 / totalSpeed));
+        return { tickMs: yearMs / (GAME_SECONDS_PER_YEAR * TICK_RATE), yearMs, eventMs: 3 * yearMs };
     },
     _getTimerProgress(now = Date.now()) {
         const intervals = this._timerIntervals || this._getTimerIntervals(this.getSpeedMultiplier() * (this.debugSpeed || 1));
@@ -343,7 +360,7 @@ Object.assign(game, {
     // Считаем сроки в долях миллисекунды, чтобы год всегда включал 25 тиков.
     // Это важно при ×100, когда браузер вызывает таймер реже, чем раз в 2 мс.
     _advanceClock(background) {
-        const scale = 5 * TICK_RATE;
+        const scale = GAME_SECONDS_PER_YEAR * TICK_RATE;
         const now = Date.now() * scale;
         const intervals = this._timerIntervals || this._getTimerIntervals(this.getSpeedMultiplier() * (this.debugSpeed || 1));
         const schedule = (key, last, run) => {
@@ -550,12 +567,16 @@ Object.assign(game, {
         this.prestige.qualifiedRebirths ??= 0;
         this.prestige.lifetimeBreakthroughs ??= 0;
         this.prestige.expeditionsCompleted ??= 0;
+        this.prestige.lore ??= emptyLore();
+        this.prestige.loreUnread ??= [];
+        this.prestige.personalHistory ??= [];
         this.prestige.previousLife ??= null;
         this.prestige.firstAscension ??= null;
         this.prestige.lastNineSunsYear ??= null;
         this.prestige.bodyLives ||= {};
         this.prestige.hiddenTechMemory ||= {};
         this.prestige.moonArmorPriority ??= false;
+        this.prestige.soulTainted ??= false;
         this.daoMemoryRecords = { ...this.prestige.daoLevels };
         this.prestige.heavenlyStats ||= {};
         // Восстановить достижения из перманентных
@@ -567,14 +588,13 @@ Object.assign(game, {
     // === ДОХОД КАМНЕЙ ===
 
     _calcStoneIncome() {
-        // Реалм: экспоненциальный рост (1, 1, 2, 2, 3, 4, 5, 7, 9, 12, 16, 21, 27, 35, 46)
+        // Сначала считаем годовой доход со всеми личными бонусами.
         let base = Math.max(1, Math.floor(Math.pow(1.3, this.realmIndex)));
 
         // Секта: стипендия (зависит от ранга)
         if (this.sect) {
             const rankIdx = this.getSectRankIndex();
-            const stipends = [1, 2, 4, 8, 15]; // Внешний → Глава Секты
-            base += stipends[rankIdx] || 0;
+            base += DISCIPLE_CONFIG.stipends[rankIdx] || 0;
         }
 
         // Активность: небольшой бонус
@@ -595,77 +615,9 @@ Object.assign(game, {
 
         // Бонус эпохи: Золотая Эра +1
         base += this.getEraStoneIncomeBonus();
-
-        return base;
-    },
-
-    // === АТМОСФЕРНЫЕ ЛОГИ ===
-
-    _logLifeUpdate(charAge) {
-        const realm = REALMS[this.realmIndex];
-        const realmName = realm ? realm.name : "";
-
-        // Фразы зависят от контекста
-        if (charAge === 50) {
-            addLog("Полвека прошло с начала вашего пути. Мир вокруг тот же — но вы уже другой.", "year");
-        } else if (charAge === 100) {
-            addLog("Сто лет. Ваши ровесники давно в земле, а вы всё ещё идёте по Пути.", "year");
-        } else if (charAge === 500) {
-            addLog("Пять веков. Королевства рождались и гибли, пока вы медитировали в горах.", "year");
-        } else if (charAge === 1000) {
-            addLog("Тысяча лет. Ваше имя стало легендой — или забытым шёпотом в руинах.", "year");
-        } else if (charAge === 5000) {
-            addLog("Пять тысячелетий. Вы помните мир, которого больше нет.", "year");
-        } else if (charAge === 10000) {
-            addLog("Десять тысяч лет. Время потеряло значение — остался только Путь.", "year");
-        } else {
-            // Обычные вехи — короткие атмосферные фразы
-            const phrases = this._getLifePhrases();
-            const phrase = phrases[Math.floor(Math.random() * phrases.length)];
-            addLog(`${phrase} [${charAge} лет, ${realmName}]`, "year");
-        }
-    },
-
-    _getLifePhrases() {
-        const base = [
-            "Годы текут, как вода в горном ручье.",
-            "Ещё одна веха на бесконечном пути.",
-            "Мир изменился. Вы — тоже.",
-            "Тишина практики нарушается лишь сменой сезонов.",
-        ];
-
-        // Фразы по активности
-        if (this.currentActivity === "meditation") {
-            base.push(
-                "Ци течёт ровнее с каждым годом медитации.",
-                "В тишине медитации время течёт незаметно.",
-                "Даньтянь расширяется, вмещая всё больше энергии.",
-            );
-        } else if (this.currentActivity === "body") {
-            base.push(
-                "Тело закалилось — каждая мышца подобна стальному тросу.",
-                "Физическая практика укрепляет не только плоть, но и волю.",
-            );
-        } else if (this.currentActivity === "dao") {
-            base.push(
-                "Постижение Дао открывает новые грани реальности.",
-                "Мудрость накапливается, как снег на горных вершинах.",
-            );
-        } else if (this.currentActivity === "fate") {
-            base.push(
-                "Вы чувствуете, как нити судьбы переплетаются вокруг вас.",
-                "Удача — не случайность, а мастерство чтения потоков мира.",
-            );
-        }
-
-        // Фразы по секте
-        if (this.sect) {
-            base.push(
-                "Секта поддерживает вас ресурсами и знаниями.",
-                "Жизнь в секте имеет свой ритм — задания, практика, рост.",
-            );
-        }
-
-        return base;
+        const eventMult = this.worldEvent?.modifiers.stoneIncome;
+        if (eventMult) base = Math.floor(base * eventMult);
+        // Хозяйство учеников, походы и разовые награды начисляются отдельно.
+        return base * this.getStoneIncomeMult("year", this.realmIndex, this.stones);
     },
 });

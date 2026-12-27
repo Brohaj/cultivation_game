@@ -1,0 +1,16 @@
+[
+  {
+    "name": "no",
+    "mode": "adaptive",
+    "buySlots": false
+  },
+  {
+    "name": "three",
+    "mode": "adaptive",
+    "maxSlots": 3
+  },
+  {
+    "name": "free",
+    "mode": "adaptive"
+  }
+]

@@ -1,0 +1,114 @@
+{
+  "series": "palace",
+  "title": "Дворец Павшего Бессмертного · До ужина",
+  "generator": "built-in image_gen",
+  "prompts": "prompts.json",
+  "gallery": "../preview.html#palace",
+  "items": [
+    {
+      "file": "palace_bench.png",
+      "name": "Скамья у ворот",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 62,
+        "width": 212,
+        "height": 132
+      },
+      "bytes": 56600
+    },
+    {
+      "file": "palace_bowls.png",
+      "name": "Две миски лапши",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 42,
+        "width": 212,
+        "height": 172
+      },
+      "bytes": 72093
+    },
+    {
+      "file": "palace_lamp.png",
+      "name": "Фонарь привратника",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 74,
+        "top": 22,
+        "width": 108,
+        "height": 212
+      },
+      "bytes": 41197
+    },
+    {
+      "file": "palace_plan.png",
+      "name": "План лестницы",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 43,
+        "width": 212,
+        "height": 169
+      },
+      "bytes": 74643
+    },
+    {
+      "file": "palace_tray.png",
+      "name": "Поднос с ножками",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 57,
+        "width": 212,
+        "height": 142
+      },
+      "bytes": 47327
+    },
+    {
+      "file": "palace_order.png",
+      "name": "Заказ плотнику",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 29,
+        "top": 22,
+        "width": 198,
+        "height": 212
+      },
+      "bytes": 76841
+    },
+    {
+      "file": "palace_supper.png",
+      "name": "Последняя запись повара",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 41,
+        "top": 22,
+        "width": 173,
+        "height": 212
+      },
+      "bytes": 79847
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // ============================================================
 // GAME/TECHNIQUES.JS — Управление техниками (слоты)
 // Только экипированные техники дают бонусы и качаются
-// Зависит от: game/state.js, data/core.js (getTechSlots)
+// Зависит от: game/state.js, data/core.js (BASE_TECH_SLOTS)
 // ============================================================
 
 // Силовые бонусы растут быстрее поддержки: процентные пункты шанса,
@@ -12,10 +12,60 @@ const TECH_POWER_TIER_MULTIPLIERS = {
 const TECH_SUPPORT_TIER_MULTIPLIERS = {
     common: 1, uncommon: 1.25, rare: 1.5, epic: 1.8, legendary: 2.1, divine: 2.5,
 };
-const TECH_POWER_EFFECTS = new Set(["qi", "combatPower", "strength", "spirit", "statXpSpeed"]);
+const TECH_POWER_EFFECTS = new Set(["qi", "combatPower", "strength", "spirit"]);
 const HIDDEN_TRAINING_LIMIT = 4;
+const TECH_STACK_WEIGHTS = [1, 0.6, 0.4, 0.25, 0.15];
 
 Object.assign(game, {
+    // Учитываем уже изученные свитки, дар тела и выбор из Книги. Выбор
+    // принадлежит жизни, поэтому повторное достижение Ядра его не обновляет.
+    getCoreTechniqueOffer() {
+        if (this.realmIndex < 3 || !this.spiritualRoot || this.gameOver || this.pendingRebirth
+            || this.flags.abyssDemonChoice === "pending") return null;
+        const ids = CORE_TECHNIQUES.filter(id => !this.hasTechnique(id));
+        if (!ids.length) return null;
+        const cost = this.flags.coreTechniqueChoice ? CORE_TECHNIQUE_PRICE : 0;
+        return { ids, cost, price: CORE_TECHNIQUE_PRICE, affordable: this.daoEssence >= cost };
+    },
+
+    learnCoreTechnique(id) {
+        const offer = this.getCoreTechniqueOffer();
+        if (!offer?.affordable || !offer.ids.includes(id) || !this.learnTechnique(id)) return false;
+        if (offer.cost) this.daoEssence -= offer.cost;
+        else this.flags.coreTechniqueChoice = id;
+        const { name, coreLesson } = TECHNIQUES.find(t => t.id === id);
+        const price = offer.cost ? ` Потрачено ${offer.cost} эссенции Дао.` : "";
+        const practice = this.isTechEquipped(id) ? "" : " Чтобы практиковать её, освободите место.";
+        addLog(`Изучена техника «${name}».${price} ${coreLesson}${practice}`, "reward", { important: true });
+        saveGame();
+        updateUI();
+        return true;
+    },
+
+    isBreathingBoostActive() {
+        return this.realmIndex >= 3 && this.realmIndex < REALMS.length - 1
+            && !this.flags.attemptedBreakthrough && this.isTechEquipped("basic_breathing");
+    },
+
+    isStoneMeditationActive(level = this.daoLevel) {
+        return this.realmIndex >= 3 && !!this.sect && level < this.getRequiredDaoLevel()
+            && this.qi >= this.qiNeeded() && this.isTechEquipped("stone_meditation");
+    },
+
+    getIronBodyCharge() {
+        if (this.realmIndex < 3 || !this.flags.ironBodyShare) return 0;
+        return Math.min(1, this.flags.ironBodyShare * this.qi / this.qiNeeded());
+    },
+
+    // Только ци. Сохранение опыта Дао и защита характеристик используют
+    // исходное удержание. Техника должна быть активна и в момент броска.
+    getQiRetentionOnFailure(includeSpring = true) {
+        const base = this.getQiRetention();
+        const charge = this.isTechEquipped("iron_body") ? this.getIronBodyCharge() : 0;
+        const retained = Math.min(.95, base + (1 - base) * charge / 3);
+        return includeSpring && this.getSpringLevel() >= 2 ? retained + (1 - retained) * .35 : retained;
+    },
+
     // Учитываем долю каждого уровня, полученную именно от практики в Скрытой секте.
     // Перейти в школу за тик до повышения или купить уровень Озарениями недостаточно.
     recordHiddenTraining(techId, fraction) {
@@ -35,6 +85,7 @@ Object.assign(game, {
     },
 
     commitHiddenTraining() {
+        this.commitMirrorLessons();
         for (const id of Object.keys(this.flags.hiddenTraining || {})) {
             const level = this.getHiddenTrainingRecord(id);
             if (level > 1) (this.prestige.hiddenTechMemory ||= {})[id] = level;
@@ -76,6 +127,7 @@ Object.assign(game, {
             gain = xp + gain - needed;
             xp = 0;
             this.techLevels[id] = ++level;
+            if (this.flags.secondBreath && this.getTechniqueEffects(tech).lifespan) this.syncSecondBreath();
             // Сверх порога оставшаяся часть тика снова идёт с обычной скоростью.
             if (multiplier > 1) gain *= this.getTechniqueMemoryMultiplier(id) / multiplier;
             if (level >= tech.maxLevel) {
@@ -93,12 +145,22 @@ Object.assign(game, {
         return curve[tier] || 1;
     },
 
+    // Зеркало остаётся техникой Ветра своего качества. Чужие значения
+    // берём из каталога, не регистрируя технику другой школы в этой жизни.
+    getTechniqueEffects(tech) {
+        return tech.id === MIRROR_TECHNIQUE ? this.getMirrorTechnique()?.effects || tech.effects : tech.effects;
+    },
+
     // Общий расчёт для игрового эффекта и карточки техники.
     getTechniqueEffectBonus(techOrId, effectKey, level = null) {
         const tech = typeof techOrId === "string" ? TECHNIQUES.find(t => t.id === techOrId) : techOrId;
-        if (!tech || !tech.effects[effectKey]) return 0;
-        const effectiveLevel = level ?? this.techLevels[tech.id] ?? 1;
-        let bonus = tech.effects[effectKey] * effectiveLevel * this.getTechniqueTierMultiplier(tech.tier, effectKey);
+        if (!tech) return 0;
+        const source = tech.id === MIRROR_TECHNIQUE ? this.getMirrorTechnique() : null;
+        const value = (source || tech).effects[effectKey];
+        if (!value) return 0;
+        const current = level ?? this.techLevels[tech.id] ?? 1;
+        const effectiveLevel = source ? MIRROR_EFFECT * Math.min(source.maxLevel, current) : current;
+        let bonus = value * effectiveLevel * this.getTechniqueTierMultiplier(tech.tier, effectKey);
         if (tech.element && this.spiritualRoot?.elements?.includes(tech.element)) bonus *= 1.25;
         return bonus;
     },
@@ -121,29 +183,31 @@ Object.assign(game, {
     },
 
     getMaxTechSlots() {
-        const base = getTechSlots(this.realmIndex);
-        const karmaSlots = this.prestige.karmaUpgrades.techSlots || 0;
-        const freeLevel = this.getActiveBodyPerks().freeUpgradeLevel || 0;
-        const eraBonus = this.getEraTechSlotBonus();
-        return base + karmaSlots + freeLevel + eraBonus;
+        const slots = BASE_TECH_SLOTS + (this.prestige.karmaUpgrades.techSlots || 0);
+        return this.isSoulTainted() ? Math.max(1, slots - 1) : slots;
     },
 
     equipTechnique(techId) {
-        if (this.gameOver || this.pendingRebirth) return false;
+        if (this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return false;
         if (!this.hasTechnique(techId)) return false;
         if (this.isTechEquipped(techId)) return false;
         if (this.equippedTechniques.length >= this.getMaxTechSlots()) return false;
         this.equippedTechniques.push(techId);
+        if (this.flags.secondBreath) this.syncSecondBreath();
         const tech = TECHNIQUES.find(t => t.id === techId);
         if (tech && tech.effects.timeSpeed) this.refreshTimers();
         return true;
     },
 
     unequipTechnique(techId) {
-        if (this.gameOver || this.pendingRebirth) return false;
+        if (this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return false;
         const idx = this.equippedTechniques.indexOf(techId);
         if (idx === -1) return false;
         this.equippedTechniques.splice(idx, 1);
+        // Сгорает только незавершённая практика. Уровень, качество и память
+        // уже освоенных уровней сохраняются, как и опыт остальных техник.
+        this.techXP[techId] = 0;
+        if (this._pendingInsightXP) delete this._pendingInsightXP[techId];
         const tech = TECHNIQUES.find(t => t.id === techId);
         if (tech && tech.effects.timeSpeed) this.refreshTimers();
         return true;
@@ -163,6 +227,7 @@ Object.assign(game, {
         // Авто-экипировка если есть свободный слот
         if (this.equippedTechniques.length < this.getMaxTechSlots()) {
             this.equippedTechniques.push(techId);
+            if (this.flags.secondBreath) this.syncSecondBreath();
         }
         if (tech.effects.timeSpeed && this.isTechEquipped(techId)) this.refreshTimers();
         return true;
@@ -174,17 +239,16 @@ Object.assign(game, {
         for (const techId of this.equippedTechniques) {
             if (preview?.excludeIds?.includes(techId)) continue;
             const tech = TECHNIQUES.find(t => t.id === techId);
-            if (!tech || !tech.effects[effectKey]) continue;
+            if (!tech || !this.getTechniqueEffects(tech)[effectKey]) continue;
             const projected = preview?.id === techId;
             bonuses.push(this.getTechniqueEffectBonus(projected ? { ...tech, tier:preview.tier } : tech,
                 effectKey, projected ? preview.level : null));
         }
         // Diminishing returns: 1-я техника 100%, 2-я 60%, 3-я 40%, 4-я 25%, 5-я+ 15%
-        const TECH_STACK_WEIGHTS = [1.0, 0.6, 0.4, 0.25, 0.15];
         bonuses.sort((a, b) => b - a); // сильнейшая первая
         let total = 0;
         for (let i = 0; i < bonuses.length; i++) {
-            const w = i < TECH_STACK_WEIGHTS.length ? TECH_STACK_WEIGHTS[i] : 0.15;
+            const w = TECH_STACK_WEIGHTS[Math.min(i, TECH_STACK_WEIGHTS.length - 1)];
             total += bonuses[i] * w;
         }
         return total;

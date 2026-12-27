@@ -42,6 +42,9 @@ function createContext(saved) {
     });
     vm.runInContext('window = globalThis;', context);
     for (const script of scripts) {
+        // Раскладка ПК перемещает готовые узлы страницы. В симуляторе нет
+        // браузерной разметки. Проверка синтаксиса по списку scripts остаётся.
+        if (script === 'ui/layouts.js' && !context.matchMedia) continue;
         vm.runInContext(fs.readFileSync(path.join(PROJECT_ROOT, script), 'utf8'), context, { filename: script });
     }
     vm.runInContext(`

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пока меня не было · Лес Духовных Трав</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f1ead4;--gold:#e4bd7d;--sage:#add0bc;--line:#364c42;--paper:#13221e}
+body{margin:0;background:#0b1412;color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{width:min(1060px,94%);margin:28px auto 60px}
+header{background:linear-gradient(90deg,rgba(8,22,18,.96),rgba(8,22,18,.76) 42%,rgba(8,22,18,.08)),url(../assets/art/expeditions/spirit_forest-0.webp) center 52%/cover;border:1px solid var(--line);border-radius:12px;padding:32px clamp(20px,4vw,48px)}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,.prose{font-family:Georgia,"Times New Roman",serif;font-weight:400}
+h1{font-size:clamp(35px,5vw,55px);line-height:1.15;margin:10px 0 16px}
+h2{font-size:clamp(25px,3vw,34px);line-height:1.24}
+h3{font-size:23px;margin-top:18px}
+.tag,summary,small{color:var(--sage);font-size:13px;font-weight:600;letter-spacing:.045em}
+header .tag{letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+header p{max-width:38ch;color:#d0dfd6;font-size:14px}
+nav,.switches{display:flex;flex-wrap:wrap;gap:7px;margin:18px 0}
+button,select{background:#152720;color:#d9e7dc;font:inherit;font-size:14px;cursor:pointer;border:1px solid var(--line);padding:9px 14px;border-radius:7px}
+button:hover,select:hover{border-color:var(--sage)}
+button[aria-pressed=true]{color:var(--gold);border-color:#b99a61;background:#29281e}
+:focus-visible{outline:2px solid #f4d18c;outline-offset:3px}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.grid button{display:flex;flex-direction:column;align-items:center;padding:11px 5px;font:14px/1.32 Georgia,serif;text-align:center}
+.grid img{width:clamp(54px,8vw,82px);margin-bottom:5px}
+article{background:var(--paper);border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:26% minmax(0,1fr);align-items:center;gap:3%;margin-top:14px;padding:clamp(16px,3vw,32px)}
+.art{display:block;width:100%;max-width:244px;margin:auto}
+.prose{white-space:pre-line;font-size:clamp(18px,2vw,21px);line-height:1.55;max-width:63ch}
+.prose p{margin-top:14px}
+.log{display:flex;align-items:flex-start;gap:10px;margin:16px 0;padding:12px 14px;background:#0d1a17;border-left:2px solid #779f8b;color:#d2e6d9;font:15px/1.48 system-ui,sans-serif}
+.log img{width:32px;flex-shrink:0}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer}
+.facts{font:14px/1.5 system-ui,sans-serif;color:var(--gold)}
+#notes h2{margin-bottom:10px}
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:9px}
+.notes div{background:var(--paper);padding:16px 18px;border:1px solid var(--line);border-radius:8px}
+.notes p{margin-top:7px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:9px 18px;color:var(--sage);margin-bottom:12px;font-size:14px}
+label{display:flex;align-items:center;gap:8px}
+input{max-width:120px;accent-color:var(--gold)}
+footer{color:#99b6a7;font-size:13px;margin-top:24px}
+[hidden]{display:none!important}
+@media(max-width:720px){
+main{margin-top:12px}
+header{padding:21px 16px}
+header p{max-width:31ch}
+.grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.grid button{font-size:13px;padding:7px 3px}
+article{grid-template-columns:1fr;gap:12px}
+.art{max-width:112px}
+button,select{padding:9px 10px}
+.log{font-size:14px}
+}
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <div class="tag">Лес Духовных Трав</div>
+        <h1>Пока меня не было</h1>
+        <p>Авторский просмотр со спойлерами. Все записи открыты. Игровое сохранение не используется.</p>
+    </header>
+    <nav aria-label="Разделы">
+        <button data-tab="book" aria-pressed="true">Семь находок</button>
+        <button data-tab="time" aria-pressed="false">А-Лань и возвращение</button>
+        <button data-tab="notes" aria-pressed="false">Наблюдения</button>
+    </nav>
+    <section id="book">
+        <div id="items" class="grid" aria-label="Находки"></div>
+        <article id="finding" aria-live="polite"></article>
+    </section>
+    <section id="time" hidden>
+        <div class="switches" id="years" aria-label="Разные посещения рощи"></div>
+        <article id="moment" aria-live="polite"></article>
+        <h3>Чья дощечка висит на иве?</h3>
+        <div id="paths" class="switches" aria-label="История семени"></div>
+        <div class="controls" id="dates">
+            <label>Между жизнями <input type="range" min="20" max="99" value="47" id="gap"><output for="gap" id="value"></output></label>
+            <label><input id="met" type="checkbox" checked> Знакомство с А-Лань до посадки в той же жизни</label>
+            <label><input id="late" type="checkbox"> Пропущено целое воплощение</label>
+        </div>
+        <article id="ending" aria-live="polite"></article>
+    </section>
+    <section id="notes" hidden>
+        <div class="controls"><label>Источник <select id="group"></select></label><span id="amount"></span></div>
+        <div class="notes" id="entries"></div>
+    </section>
+    <footer>Это макет для чтения. Тёмная полоса показывает строку хроники. Под ней — подробности из Летописи.</footer>
+</main>
+<script src="../data/lore/forest.js"></script>
+<script>
+const { findings, additions, observations, art, controls } = FOREST_LORE;
+const el = id => document.getElementById(id);
+function node(tag, value = "", css = "") {
+    const n = document.createElement(tag);
+    n.className = css;
+    n.textContent = value;
+    return n;
+}
+function icon(item, css = "") {
+    const img = node("img", "", css);
+    img.src = "../" + art + item.icon;
+    img.alt = "";
+    return img;
+}
+function render(where, title, row, extra = []) {
+    const item = row.target ? findings[row.target] : row;
+    const text = node("div", "", "prose");
+    const log = node("div", "", "log");
+    log.append(icon(item), node("span", row.log));
+    text.append(node("h2", title), log, node("p", row.entry));
+    for (const piece of extra) text.append(piece);
+    el(where).replaceChildren(icon(item, "art"), text);
+}
+function choose(parent, values, show) {
+    const buttons = Object.entries(values).map(([id, title]) => {
+        const button = node("button", title);
+        if (parent === "items") button.prepend(icon(findings[id]));
+        button.onclick = () => {
+            for (const b of buttons) b.setAttribute("aria-pressed", String(b === button));
+            show(id);
+        };
+        el(parent).append(button);
+        return button;
+    });
+    buttons[0].click();
+}
+for (const tab of document.querySelectorAll("[data-tab]")) tab.onclick = () => {
+    for (const b of document.querySelectorAll("[data-tab]")) {
+        el(b.dataset.tab).hidden = b !== tab;
+        b.setAttribute("aria-pressed", String(b === tab));
+    }
+};
+choose("items", Object.fromEntries(Object.entries(findings).map(([k,f]) => [k,f.title])), k => {
+    const f = findings[k];
+    render("finding", f.title, f);
+    if (k === "seed") {
+        const d = node("details");
+        d.open = true;
+        d.append(node("summary", "Если вы сами получили семя"), node("p", additions.seed_held.log),
+            node("p", additions.seed_held.entry), node("p", controls.plant + " · " + controls.hint, "facts"));
+        el("finding").lastChild.append(d);
+    }
+});
+const ages = {hat:"Встреча у колодца",hat_work:"Через 20 лет",hat_fit:"Через 60 лет",hat_legacy:"Через век"};
+choose("years", ages, k => render("moment", ages[k], k === "hat" ? findings.hat : additions[k]));
+const routes = {home:"Возвращение",entrusted:"Посадка",tablet:"Чужая история"};
+function home() {
+    const gap = Number(el("gap").value);
+    el("value").textContent = gap + " г.";
+    const h = additions.home;
+    const facts = h.dates.replace("{end}", "680").replace("{birth}", String(680 + gap)).replace("{rings}", String(gap));
+    const more = [node("p", facts, "facts")];
+    if (el("late").checked) more.push(node("p", h.late));
+    more.push(node("p", h.register), node("p", el("met").checked ? h.letter : h.village));
+    render("ending", "Пока меня не было", h, more);
+}
+el("dates").oninput = home;
+choose("paths", routes, k => {
+    el("dates").hidden = k !== "home";
+    if (k === "home") home();
+    else if (k === "entrusted") render("ending", controls.planted, additions.entrusted, [node("p", controls.returnHint, "facts")]);
+    else render("ending", findings.tablet.title, findings.tablet);
+});
+const labels = {
+    jade_purity:"Нефритовая Чистота",crimson_flame:"Алое Пламя",moon_lake:"Лунное Озеро",abyss_cult:"Культ Бездны",hidden_hermit:"Скрытая Секта",
+    stone_meditation:"Медитация Каменного Будды",wood_rejuvenation:"Восстановление Древесной Ци",basic_breathing:"Базовая Техника Дыхания",
+    qiPillar:"Нефритовый Столб Ци",alchemyFurnace:"Алхимическая Печь",wisdomLibrary:"Библиотека Мудрости",
+    peace:"Мирная Эпоха",conflict:"Эпоха Конфликта",invasion:"Демоническое Нашествие",golden:"Золотая Эра",twilight:"Сумерки Богов",heavenly_schism:"Раскол Небес"
+};
+const groups = {all:"Все",forest:"Лес",sect:"Секты",technique:"Техники",formation:"Формации",era:"Эпохи"};
+for (const [k,v] of Object.entries(groups)) el("group").add(new Option(v,k));
+function list() {
+    const box = el("entries");
+    box.replaceChildren();
+    for (const o of observations) {
+        const key = ["sect","technique","formation","era"].find(k => o[k]) || "forest";
+        if (el("group").value !== "all" && el("group").value !== key) continue;
+        const tags = [labels[o[key]], [null,"Сердце и глубже","Корень Мира"][o.minDepth], findings[o.has]?.title].filter(Boolean);
+        const item = node("div");
+        item.append(node("small", tags.join(" · ") || "Любая глубина"), node("p", o.text));
+        box.append(item);
+    }
+    el("amount").textContent = box.childElementCount + " из " + observations.length;
+}
+el("group").onchange = list;
+list();
+if (location.hash === "#time") document.querySelector('[data-tab="time"]').click();
+</script>
+</body>
+</html>

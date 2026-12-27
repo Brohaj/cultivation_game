@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Карта стен · До бессмертия</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --text: #193832;
+        --soft: #586d67;
+        --jade: #046a54;
+        --line: #e2e8e4;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.45 system-ui,
+          'Segoe UI',
+          sans-serif;
+        color: var(--text);
+        background: #f4f6f2;
+        font-variant-numeric: tabular-nums;
+      }
+      main {
+        width: min(850px, 94%);
+        margin: clamp(20px, 7vh, 65px) auto;
+      }
+      header,
+      footer,
+      .filters,
+      .line,
+      .tabs {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font:
+          400 38px/1.25 Georgia,
+          serif;
+        letter-spacing: -0.03em;
+      }
+      h2 {
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      button,
+      select {
+        cursor: pointer;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        font: inherit;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #bc8627;
+        outline-offset: 3px;
+      }
+      .tabs {
+        gap: 0;
+        padding: 3px;
+        background: #e6ebe7;
+        border-radius: 9px;
+      }
+      .tabs button {
+        padding: 7px 15px;
+        border-radius: 7px;
+        font-size: 14px;
+        font-weight: 550;
+        color: var(--soft);
+      }
+      .tabs button[aria-pressed='true'] {
+        background: white;
+        color: var(--jade);
+        box-shadow: 0 1px 3px #162b2517;
+      }
+      .tabs button:hover,
+      footer button:hover,
+      a:hover {
+        color: var(--jade);
+        text-decoration: underline;
+      }
+      section,
+      dialog {
+        background: white;
+        border: 1px solid #dae3dd;
+        border-radius: 14px;
+      }
+      section {
+        margin: 18px 0 12px;
+        padding: 22px 26px 12px;
+      }
+      select {
+        border: 1px solid #ccd9d2;
+        background: white;
+        border-radius: 8px;
+        padding: 9px 28px 9px 12px;
+        font-size: 15px;
+        font-weight: 550;
+        max-width: 51%;
+      }
+      select:hover {
+        border-color: var(--jade);
+      }
+      #school {
+        color: var(--jade);
+      }
+      .filters {
+        margin-bottom: 17px;
+      }
+      table {
+        width: 100%;
+        border-spacing: 0;
+        border-collapse: collapse;
+        table-layout: fixed;
+        text-align: center;
+      }
+      th,
+      td {
+        font-weight: 400;
+        padding: 9px 3px;
+        line-height: 1.28;
+      }
+      thead th {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      tbody th,
+      td {
+        border-top: 1px solid var(--line);
+      }
+      tr > :first-child {
+        width: 42%;
+        text-align: left;
+        padding-left: 4px;
+      }
+      tbody th {
+        font-weight: 500;
+        font-size: 16px;
+      }
+      td button {
+        font-size: 17px;
+        font-weight: 550;
+        border-radius: 8px;
+        width: 100%;
+        padding: 11px 1px;
+        white-space: nowrap;
+      }
+      td button:hover {
+        background: #f2f6f3;
+        box-shadow: inset 0 0 0 1px #b4c6bc;
+      }
+      td button.best {
+        color: var(--jade);
+        background: #e2f4eb;
+        font-weight: 700;
+      }
+      td button.empty {
+        color: #7d8c86;
+        font-weight: 400;
+      }
+      td small {
+        font-weight: 500;
+        color: #985337;
+        font-size: 12px;
+        white-space: nowrap;
+        margin-left: 6px;
+      }
+      footer,
+      footer a,
+      small {
+        font-size: 13px;
+        color: var(--soft);
+      }
+      footer a {
+        text-decoration: none;
+      }
+      footer {
+        padding: 0 4px;
+        flex-wrap: wrap;
+      }
+      footer .line {
+        gap: 16px;
+      }
+      table.search td, table.search tbody th {
+        padding: 4px;
+        font-size: 15px;
+      }
+      table.search td button {
+        padding-block: 6px;
+        font-size: 16px;
+      }
+      table.search tr > :first-child {
+        width: 49%;
+      }
+      th small {
+        display: block;
+        font-weight: normal;
+      }
+      dialog {
+        max-width: min(475px, 90%);
+        min-width: 330px;
+        color: var(--text);
+        padding: 22px 26px;
+        box-shadow: 0 20px 80px #0929202a;
+      }
+      dialog::backdrop {
+        background: #0d2f294d;
+      }
+      dialog .line {
+        align-items: flex-start;
+      }
+      dialog button {
+        font: 25px/1 system-ui;
+        color: var(--soft);
+        padding: 0 3px;
+      }
+      dialog p {
+        margin: 12px 0 0;
+        color: var(--soft);
+        font-size: 14px;
+      }
+      dl {
+        margin: 14px 0 0;
+      }
+      dl div {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 8px 0;
+        border-top: 1px solid var(--line);
+      }
+      dt {
+        color: var(--soft);
+      }
+      dd {
+        margin: 0;
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>До бессмертия</h1>
+        <div class="tabs" role="group" aria-label="Серия">
+          <button id="core" aria-pressed="true">Основные</button>
+          <button id="search" aria-pressed="false">Поиск</button>
+        </div>
+      </header>
+      <section>
+        <div class="filters">
+          <select id="school" aria-label="Секта"></select>
+          <select id="metric" aria-label="Показатель">
+            <option value="years">Время с нуля</option>
+            <option value="wins">Победы</option>
+            <option value="clicks">Действия до победы</option>
+            <option value="tech_ascensions">Вознесения техник</option>
+            <option value="technique_clicks">Смена техник</option>
+            <option value="gear_clicks">Смена артефактов</option>
+            <option value="practice_clicks">Смена занятия</option>
+            <option value="fast">Победы за три жизни</option>
+            <option value="unlock">Получили тело</option>
+            <option value="body_year">Время до тела</option>
+            <option value="lives">Жизни</option>
+            <option value="deaths">Смерти</option>
+            <option value="retirements">Рассеивания</option>
+            <option value="setbacks">Откаты демона</option>
+          </select>
+        </div>
+        <table id="results"></table>
+      </section>
+      <footer>
+        <span id="caption"></span>
+        <div class="line">
+          <a href="balance.md">Отчёт</a><button id="rules">Условия</button><a href="balance_runs.csv" download>CSV ↓</a>
+        </div>
+      </footer>
+    </main>
+    <dialog id="popup" aria-labelledby="heading">
+      <div class="line">
+        <h2 id="heading"></h2>
+        <button aria-label="Закрыть" id="close">×</button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <script src="data.js"></script>
+    <script>
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const schools = ['Нефритовая Чистота', 'Алое Пламя', 'Лунное Озеро', 'Культ Бездны', 'Скрытая Секта'];
+      const names = [
+        'Сын Торговца',
+        'Ученик Бродячего Мастера',
+        'Странствующий Воин',
+        'Дитя Фортуны',
+        'Вечная Весна IV',
+      ];
+      const search = [
+        ['Наследник Алхимика', 12], ['Отшельник Дао', 12], ['Сосуд Небесного Демона', 12],
+        ['Гений Секты', 12], [names[0], 10], [names[0], 16], [names[2], 16],
+        ['Торговец + Доверие', 12], ['Воин + Доверие', 12], [names[3], 8],
+      ];
+      const route = (i) => i >= 10 ? search[i - 10] : [names[i >> 1], i % 2 ? 12 : 0];
+      const title = (i) => route(i)[0] + (route(i)[1] ? ' · Круг ' + route(i)[1] : ' без Круга');
+      const numbers = Array.from({ length: 10 }, (_, i) => i);
+      const table = $('results'),
+        pick = $('school'),
+        metric = $('metric'),
+        dialog = $('popup');
+      pick.innerHTML = [3, 0, 1, 2, 4].map((s) => `<option value="${s}">${schools[s]}</option>`).join('');
+      let data,
+        explore = false,
+        shown = null;
+      function time(y) {
+        if (y == null) return '—';
+        const m = Math.round(y / 12);
+        if (m < 60) return m ? m + ' мин' : y > 0 ? 'меньше минуты' : '0 мин';
+        return Math.floor(m / 60) + ' ч ' + String(m % 60).padStart(2, '0') + ' мин';
+      }
+      const fmt = (x) => (x == null ? '—' : x.toLocaleString('ru-RU', { maximumFractionDigits: 1 }));
+      function median(values) {
+        const a = values.filter((x) => x != null).sort((a, b) => a - b),
+          n = a.length;
+        return n ? (a[Math.floor(n / 2)] + a[Math.floor((n - 1) / 2)]) / 2 : null;
+      }
+      function group(i) {
+        const runs = data[pick.value][i],
+          w = runs.filter(r => r.stop === 'target');
+        const won = key => median(w.map(r => r[key]));
+        const m = (k) => median(runs.map((r) => r[k]));
+        return {
+          i,
+          runs,
+          clicks: won('clicks'),
+          tech_ascensions: won('tech_ascensions'),
+          ascend_essence: won('ascend_essence'),
+          finish_ward: won('finish_ward'),
+          practice_clicks: won('practice_clicks'),
+          gear_clicks: won('gear_clicks'),
+          technique_clicks: won('technique_clicks'),
+          n: runs.length,
+          wins: w.length,
+          years: median(w.map((r) => r.years)),
+          fast: w.filter((r) => r.lives <= 3).length,
+          unlock: runs.filter((r) => r.body_year != null).length,
+          body_year: m('body_year'),
+          lives: m('lives'),
+          deaths: m('deaths'),
+          retirements: m('retirements'),
+          demons: m('demons'),
+          setbacks: m('setbacks'),
+          realm_setbacks: m('realm_setbacks'),
+        };
+      }
+      const rank = (a, b) => b.wins - a.wins || (a.years ?? Infinity) - (b.years ?? Infinity) || a.i - b.i;
+      function cell(a, best) {
+        const k = metric.value,
+          v = a[k],
+          ratio = ['fast', 'wins', 'unlock'].includes(k);
+        const label = ratio ? v + '/' + a.n : ['years', 'body_year'].includes(k) ? time(v) : fmt(v);
+        const rare = !explore && k === 'years' && a.wins > 0 && a.wins < a.n;
+        const hint = title(a.i) + ' · победы ' + a.wins + '/' + a.n;
+        const css = v == null ? 'empty' : best?.i === a.i ? 'best' : '';
+        return `<td><button class="${css}" data-id="${a.i}" title="${hint}" aria-label="${title(a.i)}, ${label}, подробнее">${label}${rare ? `<small>${a.wins}/${a.n}</small>` : ''}</button></td>`;
+      }
+      function render() {
+        $('core').setAttribute('aria-pressed', !explore);
+        $('search').setAttribute('aria-pressed', explore);
+        table.classList.toggle('search', explore);
+        const main = numbers.map(i => group(explore ? i + 10 : i));
+        const k = metric.value, n = main[0].n;
+        const best = k === 'years' ? main.slice().sort(rank)[0] : null;
+        const head = explore
+          ? ['Сборка', k === 'wins' ? 'Время с нуля' : 'Победы', metric.selectedOptions[0].textContent]
+          : ['Тело', 'Без Круга', 'Круг до 12'];
+        const rows = explore
+          ? main.sort(rank).map(a => {
+              const summary = k === 'wins' ? time(a.years) : a.wins + '/' + a.n;
+              return `<tr><th scope="row">${title(a.i)}</th><td>${summary}</td>${cell(a, best)}</tr>`;
+            })
+          : names.map((name, i) =>
+            `<tr><th scope="row">${name}</th>${cell(main[2 * i], best)}${cell(main[2 * i + 1], best)}</tr>`);
+        table.innerHTML =
+          '<thead><tr>' +
+          head.map((s) => '<th scope="col">' + s + '</th>').join('') +
+          '</tr></thead><tbody>' +
+          rows.join('') +
+          '</tbody>';
+        const note =
+          {
+            years: 'Медиана побед на ×1',
+            tech_ascensions: 'Медиана до победы',
+            fast: 'До конца третьей жизни',
+            wins: 'Дошли до 10.1',
+            unlock: 'Хотя бы один раз',
+            body_year: 'Медиана до первого получения на ×1',
+          }[k] || (k.endsWith('clicks') ? 'Медиана действий в победных стартах' : 'Медиана по всем стартам');
+        $('caption').textContent = note + ' · ' + n + ' стартов на сборку · 1 с на действие';
+        if (dialog.open && shown != null) detail(shown);
+      }
+      function popup(heading, html) {
+        $('heading').textContent = heading;
+        $('body').innerHTML = html;
+        if (!dialog.open) dialog.showModal();
+      }
+      function detail(i) {
+        shown = i;
+        const a = group(i),
+          spring = i === 8 || i === 9;
+        const pairs = [
+          ['Победы', a.wins + '/' + a.n],
+          ['За три жизни', a.fast + '/' + a.n],
+          ['Время до победы', time(a.years)],
+          ['Действия до победы', fmt(a.clicks)],
+          ['Вознесения техник', fmt(a.tech_ascensions)],
+          ['Затраты эссенции на них', fmt(a.ascend_essence)],
+          ['Смена техник / артефактов', fmt(a.technique_clicks) + ' / ' + fmt(a.gear_clicks)],
+          ['Время до тела', time(a.body_year)],
+          ...(route(i)[1] ? [['Круг на финише', fmt(a.finish_ward)]] : []),
+          ['Смерти', fmt(a.deaths)],
+          ['Рассеивания', fmt(a.retirements)],
+          ['Демон после защит', fmt(a.demons)],
+          ['Откаты / со сменой ступени', fmt(a.setbacks) + ' / ' + fmt(a.realm_setbacks)],
+        ];
+        const loss =
+          a.wins < a.n
+            ? `<p>Не получили тело — ${a.n - a.unlock}. Получили, но не дошли до цели — ${a.unlock - a.wins}.</p>`
+            : '';
+        const story = spring
+          ? '<p>Включено время на семя, возвращение к иве и открытие всех четырёх свойств.</p>'
+          : '';
+        const trust = i === 17 || i === 18
+          ? '<p>Бот откладывает карму на Доверие старейшин. Чертёж доступен на ранг раньше.</p>' : '';
+        popup(
+          title(i),
+          `<p>${schools[pick.value]} · медиана жизней — ${fmt(a.lives)}</p>
+  <dl>${pairs.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>${loss}${story}${trust}`,
+        );
+      }
+      $('rules').onclick = () => {
+        shown = null;
+        popup(
+          'Условия сравнения',
+          `<p>Бот начинает с нуля. Победа — первый прорыв с Махаяны на 10.1 в выбранном теле и секте. Лимит — 20 жизней или 30 000 лет.</p>
+ <p>Время включает все жизни до победы, получение тела и визит в Культ за чертежом. На ×1 год занимает 5 секунд. Круг покупается за камни с учётом Дао. Число у Круга — верхняя граница покупки.</p>
+ <p>В режиме времени зелёным отмечена сборка с наибольшим числом побед и лучшим временем при равенстве. Если были поражения, рядом со временем видна доля побед. Прочерк означает отсутствие результата.</p>
+ <p>На каждую основную сборку приходится 100 стартов, на поисковую — 20. В разделе «Поиск» строки отсортированы по победам, затем по времени. Смена техник разрешена боту раз в минуту. При снятии теряется опыт до следующего уровня. Бот может возносить активные техники за эссенцию.</p>
+ <p>После каждого принятого действия проходит секунда игрового времени. Чтение и переходы по меню не учтены. На паузе время стоит.</p>
+ <p>Действия, вознесения, эссенция и Круг на финише посчитаны среди победителей. Смерти, откаты, жизни и рассеивания — по всем стартам. Время до тела — среди получивших его. Откат засчитан, только если герой потерял хотя бы подуровень.</p>`,
+        );
+      };
+      $('close').onclick = () => dialog.close();
+      dialog.onclick = (e) => {
+        if (e.target === dialog) {
+          const b = dialog.getBoundingClientRect();
+          if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom)
+            dialog.close();
+        }
+      };
+      table.onclick = (e) => {
+        const btn = e.target.closest('button[data-id]');
+        if (btn) detail(+btn.dataset.id);
+      };
+      $('core').onclick = () => { explore = false; render(); };
+      $('search').onclick = () => { explore = true; render(); };
+      pick.onchange = metric.onchange = render;
+      const { keys, rows } = window.META;
+      data = schools.map(() => Array.from({ length: 20 }, () => []));
+      for (const row of rows) {
+        const r = Object.fromEntries(keys.map((k, i) => [k, row[i]]));
+        data[r.school][r.id].push(r);
+      }
+      render();
+    </script>
+  </body>
+</html>

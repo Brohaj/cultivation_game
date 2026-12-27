@@ -35,11 +35,20 @@ function checkBalance(config, run = simulate, log = console.log) {
         for (const [index, rule] of lives.entries()) {
             const row = rows[index];
             if (row?.life !== rule.life || !metrics.every(key => Number.isSafeInteger(row[key]) && row[key] >= 0)
+                || !Number.isSafeInteger(row.peakRealm) || row.peakRealm < row.realm
+                || !Number.isSafeInteger(row.setbacks) || row.setbacks < 0 || typeof row.dead !== 'boolean'
+                || (row.peakRealm > row.realm && !row.setbacks)
                 || !row.age || !Number.isSafeInteger(row.adventures) || row.adventures < 0) {
                 throw new Error(`seed=${seed}, жизнь ${rule.life} — некорректные данные`);
             }
-            if (row.realm < rule.minRealm || row.stones === 0) {
-                failures.push(`seed=${seed}, жизнь ${row.life} — ступень ${row.realm} (минимум ${rule.minRealm}), камни ${row.stones} (нужен остаток)`);
+            // Дойти до ступени и удержать её после встречи с демоном — разные результаты.
+            // В среднее ниже всегда идёт итоговая ступень, со всеми потерями.
+            if (row.peakRealm < rule.minRealm) {
+                failures.push(`seed=${seed}, жизнь ${row.life} — достигнута ступень ${row.peakRealm}, минимум ${rule.minRealm}`);
+            }
+            if (row.stones === 0) failures.push(`seed=${seed}, жизнь ${row.life} — не осталось камней`);
+            if (row.peakRealm > row.realm) {
+                log(`seed=${seed}, жизнь ${row.life} · после отката ${row.peakRealm} → ${row.realm} · ${row.dead ? "смерть" : "лимит наблюдения"}`);
             }
             completed += row.adventures;
         }
@@ -54,7 +63,9 @@ function checkBalance(config, run = simulate, log = console.log) {
             if (mean < low || mean > high) failures.push(`Жизнь ${rule.life}, ${key} — ${mean} вне [${low}, ${high}]`);
             summary.push(mean);
         }
-        log(`Жизнь ${rule.life} в среднем · возраст ${summary[0]}, ступень ${summary[1]}, камни ${summary[2]}`);
+        const setbacks = series.reduce((sum, rows) => sum + rows[index].setbacks, 0);
+        const deaths = series.filter(rows => rows[index].dead).length;
+        log(`Жизнь ${rule.life} в среднем · возраст ${summary[0]}, итоговая ступень ${summary[1]}, камни ${summary[2]} · всего откатов ${setbacks}, смертей ${deaths}/${seeds.length}`);
     }
     log(`Завершено приключений за ${series.length * lives.length} жизней — ${completed}`);
     if (completed < adventures.range[0] || completed > adventures.range[1]) {

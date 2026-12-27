@@ -1,0 +1,186 @@
+{
+  "exported": 7,
+  "target": 7,
+  "lighting": "upper-left / 10 o clock",
+  "targetOccupancy": [
+    0.82,
+    0.84
+  ],
+  "items": [
+    {
+      "file": "cave_tally.png",
+      "name": "Дощечка дозора",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "channels": 4,
+      "hasAlpha": true,
+      "occupancy": 0.82813,
+      "bounds": {
+        "left": 22,
+        "top": 38,
+        "width": 212,
+        "height": 180
+      },
+      "transparentPixels": 37921,
+      "opaquePixels": 673,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 78365
+    },
+    {
+      "file": "cave_whistle.png",
+      "name": "Глиняная свистулька",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "channels": 4,
+      "hasAlpha": true,
+      "occupancy": 0.82813,
+      "bounds": {
+        "left": 22,
+        "top": 25,
+        "width": 212,
+        "height": 205
+      },
+      "transparentPixels": 37470,
+      "opaquePixels": 485,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 83972
+    },
+    {
+      "file": "cave_map.png",
+      "name": "Карта нижней тропы",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "channels": 4,
+      "hasAlpha": true,
+      "occupancy": 0.82813,
+      "bounds": {
+        "left": 22,
+        "top": 53,
+        "width": 212,
+        "height": 149
+      },
+      "transparentPixels": 43232,
+      "opaquePixels": 406,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 62727
+    },
+    {
+      "file": "cave_bracer.png",
+      "name": "Правый наруч",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "channels": 4,
+      "hasAlpha": true,
+      "occupancy": 0.82813,
+      "bounds": {
+        "left": 22,
+        "top": 53,
+        "width": 212,
+        "height": 149
+      },
+      "transparentPixels": 40605,
+      "opaquePixels": 426,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 69131
+    },
+    {
+      "file": "cave_arrow.png",
+      "name": "Стрела без острия",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "channels": 4,
+      "hasAlpha": true,
+      "occupancy": 0.82813,
+      "bounds": {
+        "left": 25,
+        "top": 22,
+        "width": 206,
+        "height": 212
+      },
+      "transparentPixels": 58934,
+      "opaquePixels": 392,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 24434
+    },
+    {
+      "file": "cave_lamp.png",
+      "name": "Жестяная лампа",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "channels": 4,
+      "hasAlpha": true,
+      "occupancy": 0.82813,
+      "bounds": {
+        "left": 75,
+        "top": 22,
+        "width": 106,
+        "height": 212
+      },
+      "transparentPixels": 49975,
+      "opaquePixels": 801,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 47855
+    },
+    {
+      "file": "cave_knife.png",
+      "name": "Нож с рыбкой",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "channels": 4,
+      "hasAlpha": true,
+      "occupancy": 0.82813,
+      "bounds": {
+        "left": 22,
+        "top": 37,
+        "width": 212,
+        "height": 182
+      },
+      "transparentPixels": 51010,
+      "opaquePixels": 352,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 38116
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "series": "abyss",
+  "title": "Бездна Демонов · Плата за тишину",
+  "generator": "built-in image_gen",
+  "prompts": "prompts.json",
+  "gallery": "../preview.html#abyss",
+  "items": [
+    {
+      "file": "abyss_drum.png",
+      "name": "Барабанчик на ручке",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 48,
+        "top": 22,
+        "width": 159,
+        "height": 212
+      },
+      "bytes": 56794
+    },
+    {
+      "file": "abyss_spout.png",
+      "name": "Чашка с носиком",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 48,
+        "width": 212,
+        "height": 160
+      },
+      "bytes": 67669
+    },
+    {
+      "file": "abyss_wages.png",
+      "name": "Уговор с бабушкой Доу",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 33,
+        "top": 22,
+        "width": 189,
+        "height": 212
+      },
+      "bytes": 92998
+    },
+    {
+      "file": "abyss_nests.png",
+      "name": "Каменные гнёзда",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 35,
+        "width": 212,
+        "height": 185
+      },
+      "bytes": 87238
+    },
+    {
+      "file": "abyss_drawing.png",
+      "name": "Рисунок углём",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 39,
+        "top": 22,
+        "width": 177,
+        "height": 212
+      },
+      "bytes": 71885
+    },
+    {
+      "file": "abyss_thimble.png",
+      "name": "Синий напёрсток",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 25,
+        "top": 22,
+        "width": 206,
+        "height": 212
+      },
+      "bytes": 90405
+    },
+    {
+      "file": "abyss_barrel.png",
+      "name": "Пустая бочка",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 27,
+        "width": 212,
+        "height": 201
+      },
+      "bytes": 99688
+    }
+  ]
+}

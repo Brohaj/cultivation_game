@@ -43,12 +43,14 @@ function prepareHero(g, body) {
         strength: 260, spirit: 60, luck: 24, stones: 11000, artifactDust: 100, daoEssence: 100,
     });
     g.flags.wonCombat = true;
+    // В этом сравнении обе сборки практикуют пять техник из одного бюджета.
+    while (g.getMaxTechSlots() < 5) assert.ok(g.buyKarmaUpgrade('techSlots'));
     for (const id of ['basic_breathing', 'thunder_fist', 'stone_meditation', 'iron_body', 'wood_rejuvenation']) {
         g.learnTechnique(id);
     }
     g.checkMilestones();
     assert.ok(g.selectSpiritualRoot('single'));
-    for (const [id, levels] of Object.entries({ pathMemory: 3, memory: 10, statSpeed: 6, enlightenment: 6 })) {
+    for (const [id, levels] of Object.entries({ pathMemory: 3, memory: 4, enlightenment: 5 })) {
         for (let i = 0; i < levels; i++) assert.ok(g.buyKarmaUpgrade(id), id);
     }
     assert.ok(g.ascendBody('wandering_warrior'));
@@ -219,10 +221,17 @@ function hermit(saved) {
     assert.ok(g.joinSect('jade_purity'));
     const cultivation = cultivate(g, 7);
     const change = changeSect(g, 'hidden_hermit');
+    // При двух местах новая техника школы может остаться вне практики.
+    const id = 'solitude_breath';
+    if (!g.isTechEquipped(id)) {
+        if (g.equippedTechniques.length >= g.getMaxTechSlots()) {
+            assert.ok(g.unequipTechnique(g.equippedTechniques.find(t => t !== 'basic_breathing')));
+        }
+        assert.ok(g.equipTechnique(id));
+    }
     // Оба варианта тратят один запас из двух копий общего сохранения.
     const alternative = session(ctx.save());
     const startingEssence = g.daoEssence;
-    const id = 'solitude_breath';
     const xp = g.techXP[id] || 0;
     assert.ok(g.buyInsight());
     const insight = { cost: startingEssence - g.daoEssence, left: g.daoEssence, xp: g.techXP[id] - xp };

@@ -18,7 +18,9 @@ function prepare() {
         game.prestige.bodyAscensions.alchemist_heir = 2;
         game.prestige.permanentMilestones = ['realm_3','realm_5','realm_6','ten_breakthroughs','win_combat'];
         game.prestige.karmaUpgrades.artifactMemory = 1;
+        game.prestige.karmaUpgrades.techSlots = 1;
         game.joinSect('jade_purity');
+        game.receiveMoonBatches([{id:"extract",count:1}]);
         for (const id of ['basic_breathing','stone_meditation','iron_body']) game.learnTechnique(id);
         game.techLevels.basic_breathing = TECHNIQUES.find(t => t.id === 'basic_breathing').maxLevel;
         game.equippedTechniques = ['basic_breathing','iron_body'];

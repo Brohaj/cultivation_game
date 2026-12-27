@@ -37,7 +37,7 @@ const {chromium} = require('playwright');
         const wood = book.locator('option[value="wood_rejuvenation"]');
         const card = page.locator('#tech-card-basic_breathing');
         const note = card.locator('.tech-memory');
-        await check('Страница Корня Мира доступна при старте с Золотого Ядра, даже без техники в текущей жизни', async () => {
+        await check('Страница Корня Мира доступна до Золотого Ядра и открывается сразу при старте с него', async () => {
             await prepare();
             await page.evaluate(() => {
                 game.prestige.permanentMilestones.push('completed_adventure_ascend2_spirit_forest');
@@ -45,8 +45,11 @@ const {chromium} = require('playwright');
                 game.learnTechnique('iron_body');
                 showRebirthModal(false);
             });
-            assert.equal(await wood.count(),0);
-            assert.match(await book.locator('..').innerText(),/начните жизнь с Золотого Ядра/);
+            assert.equal(await wood.count(),1);
+            assert.match(await wood.textContent(),/Золотое Ядро/);
+            await book.selectOption('wood_rejuvenation');
+            assert.match(await book.locator('..').innerText(),/временное Дыхание/);
+            await book.selectOption('basic_breathing');
             await page.evaluate(()=>{game.prestige.karmaUpgrades.pathMemory=3;renderRebirthContent()});
             assert.equal(await wood.count(),1);
             assert.match(await wood.textContent(),/Восстановление Древесной Ци/);
@@ -64,6 +67,39 @@ const {chromium} = require('playwright');
                     TECHNIQUES.find(t=>t.id==='wood_rejuvenation').tier];
             });
             assert.deepEqual(state,[['wood_rejuvenation'],['wood_rejuvenation'],1,'rare']);
+        });
+        await check('Книга II открывает улучшенную технику после загрузки на нужной ступени и убирает Дыхание', async () => {
+            await prepare();
+            await page.evaluate(() => {
+                game.prestige.karmaUpgrades={pastLifeBook:2,pathMemory:2};
+                game.learnTechnique('wood_rejuvenation');
+                game.techLevels.wood_rejuvenation=10;
+                game.daoEssence=1000;
+                game.ascendTechnique('wood_rejuvenation');
+                showRebirthModal(false);
+            });
+            assert.match(await wood.textContent(),/качество \+1/);
+            await book.selectOption('wood_rejuvenation');
+            await click('.btn-rebirth-go');
+            await click('.root-card[onclick="selectRootUI(\'common\')"]');
+            await click('#btn-accept-root');
+            await page.reload();
+            await page.evaluate(() => {game.stop();switchTab('techniques');updateUI()});
+            assert.equal(await card.count(),1);
+            const list=page.locator('#techniques-list');
+            assert.match(await list.innerText(),/заменит временное Дыхание/);
+            assert.equal(await page.evaluate(() => {
+                game.subLevel=4;
+                game.qi=game.qiNeeded();
+                return game.breakthrough().result;
+            }),'great');
+            assert.equal(await card.count(),0);
+            assert.equal(await page.locator('#tech-card-wood_rejuvenation').count(),1);
+            assert.doesNotMatch(await list.innerText(),/заменит временное Дыхание/);
+            await page.reload();
+            assert.deepEqual(await page.evaluate(()=>[game.techniques,game.startingTechniqueId,
+                game._getAscendedTiers().wood_rejuvenation,!!game.flags.bookPage]),
+                [['wood_rejuvenation'],'wood_rejuvenation','epic',false]);
         });
         await check('Карточка школы и практика показывают заработанную память в следующую жизнь', async () => {
             await prepare();

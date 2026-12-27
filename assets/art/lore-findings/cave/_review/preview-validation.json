@@ -1,0 +1,141 @@
+{
+  "background": "#141e21",
+  "cssPixelsPerDevicePixel": 1,
+  "itemCount": 7,
+  "nativeSizes": [
+    32,
+    64,
+    144
+  ],
+  "thumbnailCount": 21,
+  "dimensions": [
+    {
+      "width": 32,
+      "height": 32,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 32,
+      "height": 32,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 32,
+      "height": 32,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 32,
+      "height": 32,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 32,
+      "height": 32,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 32,
+      "height": 32,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 32,
+      "height": 32,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 64,
+      "height": 64,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 64,
+      "height": 64,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 64,
+      "height": 64,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 64,
+      "height": 64,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 64,
+      "height": 64,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 64,
+      "height": 64,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 64,
+      "height": 64,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 144,
+      "height": 144,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 144,
+      "height": 144,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 144,
+      "height": 144,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 144,
+      "height": 144,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 144,
+      "height": 144,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 144,
+      "height": 144,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    },
+    {
+      "width": 144,
+      "height": 144,
+      "naturalWidth": 256,
+      "naturalHeight": 256
+    }
+  ],
+  "detailSize": 256,
+  "errors": []
+}

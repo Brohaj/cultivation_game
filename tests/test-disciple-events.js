@@ -96,7 +96,7 @@ for(const action of ['dismiss','leave','death','rebirth-choice'])test(`Учен�
     const ctx=setup(),id=firstId(ctx);
     prepareErrands(ctx);
     if(action==='dismiss')ctx.run(`game.dismissDisciple('${id}');`);
-    if(action==='leave')ctx.run('game.leaveSect();');
+    if(action==='leave')assert.ok(ctx.run("game.milestones.push('win_combat');game.leaveSect()"));
     if(action==='death')ctx.run('game.gameOver=true;');
     if(action==='rebirth-choice')ctx.run('game.pendingRebirth={karmaEarned:10,naturalDeath:false};');
     ctx.run('game.years++;game.tickDisciples()');

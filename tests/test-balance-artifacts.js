@@ -1,7 +1,18 @@
-// Регрессии: заточка и разбор не должны производить вложенные материалы.
+// Регрессии эффектов, заточки и разбора артефактов.
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const { createContext } = require('./test-support');
+
+test('У каждого слота одна возможность получить Ци, а у небесного сокровища два разных эффекта', () => {
+    const ctx = createContext();
+    assert.ok(ctx.run(`ARTIFACT_SLOTS.every(slot => {
+        const keys = ARTIFACT_EFFECT_POOLS[slot].map(effect => effect.key);
+        return keys.filter(key => key === 'qi').length === 1 && !keys.includes('statXpSpeed');
+    })`));
+    ctx.run(`Math.random = () => .5; const item = game.generateArtifact('epic', 'treasure');`);
+    assert.equal(ctx.run('Object.keys(item.effects).length'), 2);
+    assert.equal(ctx.run("game.getArtifactEffectNames(item).filter(e => e.key === 'qi').length"), 1);
+});
 
 function alchemistContext(level) {
     const ctx = createContext();

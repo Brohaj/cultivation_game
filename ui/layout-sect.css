@@ -1,0 +1,121 @@
+/* У двух настольных раскладок поручения всегда идут перед списком учеников. */
+@media (min-width: 1024px) {
+    body[data-layout] #sects-list.v2-sect-member {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(184px, 29%, 244px);
+        gap: 0 12px;
+        align-items: start;
+        reading-flow: grid-rows;
+        container: school / inline-size;
+
+        & .v2-sect-main { display: contents; }
+        & .sect-active-header, & .sect-rank-bar-container, & .sect-active-bonuses {
+            grid-column: 1;
+            min-width: 0;
+            margin: 0;
+        }
+        & .sect-lore-prose { margin: 4px 0; line-height: 1.35; }
+        & .sect-training-hint, & .sect-formation-plans, & .sect-rank-info { line-height: 1.35; }
+        & .sect-training-hint + .sect-training-hint { margin-top: 3px; }
+        & .sect-formation-plans { gap: 1px 9px; margin: 5px 0; }
+        & .sect-rank-bar-container { margin-top: 4px; }
+        & .sect-donations {
+            grid-column: 2;
+            grid-row: 1 / span 3;
+            margin: 0;
+            padding: 9px;
+        }
+        & .sect-donations > h4, & .sect-section-line h4 {
+            color: var(--v2-gold);
+            font-size: 14px;
+            font-weight: 600;
+            padding: 0;
+        }
+        & .sect-active-bonuses {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 3px 12px;
+            align-items: baseline;
+            margin-top: 6px;
+            padding: 6px 8px;
+        }
+        & .sect-path-line h4 { color: var(--v2-jade); }
+        & .sect-path-lore { margin: 0; line-height: 1.35; order: 1; flex-basis: 100%; }
+        & .sect-bonus-list { margin: 0; }
+
+        & .sect-mission-section {
+            order: 1;
+            grid-column: 1 / -1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 8px;
+            margin: 10px 0 0;
+        }
+        & .sect-section-line, & .sect-mission-section .empty-msg {
+            flex: 0 0 100%;
+            margin: 0;
+        }
+        & .sect-mission-card {
+            flex: 1 1 0;
+            min-width: 0;
+            display: grid;
+            grid-template: 1fr auto / minmax(0, 1fr);
+            gap: 7px;
+            margin: 0;
+            padding: 9px;
+            overflow-wrap: anywhere;
+        }
+        & .sect-mission-card:has(button:enabled) {
+            border-color: color-mix(in srgb, var(--v2-jade) 55%, var(--v2-line));
+            background-image: linear-gradient(165deg, color-mix(in srgb, var(--v2-jade) 10%, transparent), transparent 80%);
+        }
+        & .sect-mission-text { font-size: 13px; font-weight: 600; line-height: 1.35; }
+        & .sect-mission-desc, & .sect-mission-reward { line-height: 1.35; }
+        & .sect-mission-action { min-width: 0; }
+        & .sect-mission-action .btn { white-space: normal; }
+
+        /* Длинные списки рекордов и приёмов Зеркала не должны оттеснять поручения. */
+        & .sect-active-bonuses:has(.sect-mirror) {
+            display: contents;
+            & > * { grid-column: 1; }
+            & .sect-path-line { margin-top: 5px; }
+            & .sect-path-lore { order: 0; margin: 3px 0; }
+            & .sect-hidden-paths, & .sect-hidden-paths ~ * {
+                grid-column: 1 / -1;
+                order: 2;
+                margin: 8px 0 0;
+                font-size: 12px;
+            }
+        }
+        & #disciples-section, & .sect-leave {
+            order: 3;
+            grid-column: 1 / -1;
+            margin: 10px 0 0;
+        }
+    }
+
+    /* В узком центре сведения о школе продолжаются под поручениями. */
+    @container school (width < 615px) {
+        body[data-layout] #sects-list.v2-sect-member {
+            & .sect-active-header { display: contents; }
+            & .sect-active-header > :not(.scenery-frame) { grid-column: 1; }
+            & .sect-active-header > :is(.sect-formation-plans, .sect-training-hint) {
+                grid-column: 1 / -1;
+                order: 2;
+                margin: 8px 0 0;
+            }
+            & .sect-donations { grid-row: 1 / span 5; }
+            & .sect-mission-section { gap: 5px; }
+            & .sect-mission-card { padding: 7px; }
+            & .sect-mission-action .btn { padding-inline: 5px; }
+        }
+    }
+
+    @container school (width < 470px) {
+        body[data-layout] #sects-list.v2-sect-member .sect-mission-card {
+            flex-basis: 100%;
+            grid-template: auto / minmax(0, 1fr) minmax(108px, 27%);
+            padding: 7px 8px;
+        }
+    }
+}

@@ -192,10 +192,17 @@ test('Начатая вручную тренировка не прерывает
     assert.equal(ctx.run('game._completeExpedition(); game.currentActivity'), 'fate');
     ctx.run("game.setActivity('meditation')");
     depart(ctx);
-    assert.equal(ctx.run("game.joinSect('moon_lake'); game.currentActivity"), 'dao');
-    assert.equal(ctx.run('game.leaveSect(); game.currentActivity'), 'body');
-    assert.equal(ctx.run("game.joinSect('jade_purity'); game.currentActivity"), 'dao');
+    assert.equal(ctx.run("game.joinSect('jade_purity')"), false);
+    assert.equal(ctx.run("game.joinSect('moon_lake') && game.currentActivity"), 'dao');
+    assert.equal(ctx.run('game.leaveSect()'), false);
+    assert.equal(ctx.run('game.currentActivity'), 'dao');
     assert.equal(ctx.run('game._failExpedition(); game.currentActivity'), 'meditation');
+
+    const reverse = ready('moon_lake');
+    depart(reverse);
+    assert.equal(reverse.run('game.leaveSect() && game.currentActivity'), 'body');
+    assert.equal(reverse.run("game.joinSect('jade_purity') && game.currentActivity"), 'dao');
+    assert.equal(reverse.run('game._failExpedition(); game.currentActivity'), 'meditation');
 });
 
 test('При повторном выборе того же занятия игрок сохраняет его через перезагрузку и смену секты', () => {

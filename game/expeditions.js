@@ -3,11 +3,52 @@
 // Зависит от: game/state.js, data/locations.js, game/artifacts.js
 // ============================================================
 
+// В карточках и заголовках остаются имена из data/locations.js.
+// Для рассказа в Хрониках нужны направления пути на каждой глубине.
+const EXPEDITION_ROUTES = {
+    spirit_forest: [
+        ["в Лес Духовных Трав", "из Леса Духовных Трав"],
+        ["в Сердце Древнего Леса", "из Сердца Древнего Леса"],
+        ["к Корню Мира", "от Корня Мира"]
+    ],
+    beast_cave: [
+        ["в Пещеру Древнего Зверя", "из Пещеры Древнего Зверя"],
+        ["в Логово Праотца Зверей", "из Логова Праотца Зверей"],
+        ["в Охотничьи Угодья Праотца", "из Охотничьих Угодий Праотца"]
+    ],
+    forgotten_ruins: [
+        ["в Руины Забытой Секты", "из Руин Забытой Секты"],
+        ["в Запретный Архив Секты", "из Запретного Архива Секты"],
+        ["на поиски Тайны Совета Девяти", "с поисков Тайны Совета Девяти"]
+    ],
+    heavenly_auction: [
+        ["на Небесный Аукцион", "с Небесного Аукциона"],
+        ["на Небесный Чёрный Рынок", "с Небесного Чёрного Рынка"]
+    ],
+    demon_abyss: [
+        ["в Бездну Демонов", "из Бездны Демонов"],
+        ["в Сердце Бездны", "из Сердца Бездны"]
+    ],
+    immortal_palace: [
+        ["во Дворец Павшего Бессмертного", "из Дворца Павшего Бессмертного"],
+        ["в Тронный Зал Бессмертного", "из Тронного Зала Бессмертного"]
+    ],
+    sect_secret_realm: [
+        ["в Тайное Царство Секты", "из Тайного Царства Секты"],
+        ["в Истинное Царство Секты", "из Истинного Царства Секты"]
+    ]
+};
+
 Object.assign(game, {
+    // У героя одна поездка. Слухи и отложенные сюжетные встречи её не занимают.
+    isTravelBusy() {
+        return !!this.expedition || this.activeAdventures.length > 0;
+    },
+
     // === ВОЗНЕСЕНИЕ ЛОКАЦИИ ===
 
     canAscendLocation(locationId) {
-        if (this.gameOver || this.pendingRebirth) return false;
+        if (this.gameOver || this.pendingRebirth || this.isTravelBusy()) return false;
         if (!ADVENTURES.some(adv => adv.id === `ascend_${locationId}`)) return false;
         if (this.ascendedLocations[locationId]) return false;
         if ((this.expeditionCompletions?.[locationId] || 0) < this.getLocationAscensionRequirement(locationId, 1)) return false;
@@ -25,7 +66,7 @@ Object.assign(game, {
         this.rememberEarnedDepth(locationId);
         const ascData = LOCATION_ASCENDED[locationId];
         const name = ascData ? ascData.name : locationId;
-        addLog(`Тайное Царство вознесено! ${name} — награды удвоены.`, "breakthrough");
+        addLog(`Тайное Царство вознесено! ${name} — награды удвоены.`, "breakthrough", { important: true });
         updateUI();
         return true;
     },
@@ -60,7 +101,9 @@ Object.assign(game, {
         const body = this.getActiveBodyPerks().expeditionProgressReduction || 0;
         const sect = this.getSectBonus("expeditionProgressReduction");
         const reduction = Math.min(0.35, Math.max(0, body + sect));
-        return Math.ceil(base * (1 - reduction));
+        const spring = locationId === "demon_abyss" && destinationTier === 1 && this.getSpringLevel() === 3
+            ? this.flags.springAbyssCarry || 0 : 0;
+        return Math.max(1, Math.ceil(base * (1 - reduction)) - spring);
     },
 
     // === ПРОВЕРКА ДОСТУПА ===
@@ -70,7 +113,7 @@ Object.assign(game, {
     },
 
     getExpeditionDepth(locationId) {
-        // Вознесение Пещеры во время охоты не меняет оплаченные риск и добычу.
+        // Риск и добыча относятся к глубине на момент оплаты охоты.
         if (this.expedition?.mode === "hunt" && this.expedition.locationId === locationId) {
             return this.expedition.huntDepth;
         }
@@ -82,6 +125,14 @@ Object.assign(game, {
         return mode === "hunt" ? `Охота · ${name}` : name;
     },
 
+    getExpeditionRoute(locationId) {
+        const depth = this.getExpeditionDepth(locationId);
+        const route = EXPEDITION_ROUTES[locationId]?.[depth];
+        if (route) return route;
+        const name = this.getLocationName(locationId, depth);
+        return [`в царство «${name}»`, `из царства «${name}»`];
+    },
+
     getExpeditionEntry(loc) {
         const depth = this.getExpeditionDepth(loc.id);
         const price = (loc.entryCost || 0) * (1 + depth);
@@ -90,8 +141,7 @@ Object.assign(game, {
     },
 
     canStartExpedition(locationId, mode = "regular") {
-        if (this.expedition) return false; // уже в экспедиции
-        if (this.gameOver || this.pendingRebirth) return false;
+        if (this.gameOver || this.pendingRebirth || this.isTravelBusy()) return false;
         if (mode !== "regular" && mode !== "hunt") return false;
         if (mode === "hunt" && (!this.hasHuntRoute(locationId) || !this.hasArtifactSpace())) return false;
 
@@ -130,11 +180,19 @@ Object.assign(game, {
 
     _endExpedition() {
         const resumeMeditation = this.expedition.autoPractice;
+        const pausedAt = this.expedition.adventurePausedAt;
+        if (pausedAt != null) {
+            for (const adventure of this.activeAdventures) {
+                adventure.stepStartYear += this.years - pausedAt;
+            }
+        }
         this.expedition = null;
         this._expeditionJustEnded = true;
         // План после получения наград может выбрать уже другую цель.
         this.currentActivity = this.getPracticePlanActivity()
             || (resumeMeditation ? "meditation" : this.currentActivity);
+        // Погоня, прерванная сменой секты, возобновляется до попытки автоповтора.
+        if (this.flags.liu_pursuit) this.resumeSectCrisis();
     },
 
     // === СТАРТ ЭКСПЕДИЦИИ ===
@@ -167,8 +225,10 @@ Object.assign(game, {
         this.syncExpeditionPractice();
 
         const estDuration = this.getAdjustedExpeditionDuration();
-        const label = mode === "hunt" ? "Охота" : "Экспедиция";
-        addLog(`\u2728 ${label} в «${this.getLocationName(loc.id)}» начата! Срок — ${estDuration} ${_plural(estDuration, "год", "года", "лет")}.`, "breakthrough");
+        const [to] = this.getExpeditionRoute(loc.id);
+        const hunt = mode === "hunt";
+        addLog(`Вы отправились ${to}${hunt ? " на охоту" : ""}. Срок — ${countedResource(estDuration, "years")}.`,
+            "breakthrough", { important: false, breakTrip: hunt });
         updateUI();
         return true;
     },
@@ -255,12 +315,12 @@ Object.assign(game, {
     _failExpedition() {
         if (!this.expedition) return;
         const loc = LOCATIONS.find(l => l.id === this.expedition.locationId);
-        const name = loc ? this.getLocationName(loc.id, this.getExpeditionDepth(loc.id)) : "неизвестная локация";
+        const from = loc ? this.getExpeditionRoute(loc.id)[1] : "из похода";
         const elapsed = this.years - this.expedition.startYear;
 
-        const label = this.expedition.mode === "hunt" ? "Охота" : "Экспедиция";
-        addLog(`${label} в «${name}» провалена! Вы столкнулись с опасностью, которую не смогли преодолеть.`, "danger");
-        addLog(`В пути — ${elapsed} ${_plural(elapsed, "год", "года", "лет")} из ${this.getAdjustedExpeditionDuration()}. Вы вернулись ни с чем.`, "system");
+        const failure = this.expedition.mode === "hunt" ? "Охота сорвалась." : "Пришлось отступить.";
+        addLog(`${failure} Вы вернулись ${from} ни с чем.`, "danger", { important: true });
+        addLog(`В пути — ${countedResource(elapsed, "years")} из ${this.getAdjustedExpeditionDuration()}.`, "system", { important: false });
 
         this._endExpedition();
         updateUI();
@@ -354,7 +414,7 @@ Object.assign(game, {
         const grade = loc.cultivationRealm === null ? null : Math.min(10, loc.cultivationRealm + 2 * ascTier);
         const relevance = grade === null ? 0 : Math.pow(0.5, Math.max(0, this.realmIndex - grade));
         const needed = this.qiNeeded();
-        const meditationQi = this.getMeditationQiPerSec() * 5 * duration;
+        const meditationQi = this.getMeditationQiPerSec(false) * GAME_SECONDS_PER_YEAR * duration;
         const qi = Number.isFinite(needed)
             ? Math.floor(Math.max(0, Math.min(needed, meditationQi * EXPEDITION_CULTIVATION.qiReturn * relevance))) : 0;
         const sectMultiplier = this.sect && (loc.daoSect === this.sect.id || loc.daoSect === "current_sect") ? 2 : 1;
@@ -387,6 +447,8 @@ Object.assign(game, {
         const name = this.getExpeditionName(loc.id, mode);
         const rewards = loc.rewards;
         const results = [];
+        let importantReward = false;
+        this.recordFlameHunt(loc);
 
         const era = this.getCurrentEra();
         const mult = this.getExpeditionRewardMultipliers(loc);
@@ -395,7 +457,7 @@ Object.assign(game, {
             const stoneBase = rewards.stones.min + Math.random() * (rewards.stones.max - rewards.stones.min);
             const stoneReward = Math.floor(stoneBase * mult.stones);
             this.stones += stoneReward;
-            results.push(`+${stoneReward} камней`);
+            results.push(formatCountedReward(stoneReward, "stones"));
         }
 
         // Эссенция Дао
@@ -403,7 +465,7 @@ Object.assign(game, {
             const essBase = rewards.essence.min + Math.random() * (rewards.essence.max - rewards.essence.min);
             const essReward = Math.floor(essBase * mult.resources);
             this.daoEssence += essReward;
-            results.push(`+${essReward} эссенции`);
+            results.push(formatCountedReward(essReward, "essence"));
         }
 
         // Пыль артефактов
@@ -412,7 +474,7 @@ Object.assign(game, {
             const dustReward = Math.floor(dustBase * mult.resources);
             if (dustReward > 0) {
                 this.artifactDust += dustReward;
-                results.push(`+${dustReward} пыли`);
+                results.push(formatCountedReward(dustReward, "dust"));
             }
         }
 
@@ -422,7 +484,7 @@ Object.assign(game, {
             const pillReward = Math.floor(pillBase * mult.pills);
             if (pillReward > 0) {
                 this.pills += pillReward;
-                results.push(`+${pillReward} пилюль`);
+                results.push(formatCountedReward(pillReward, "pills"));
             }
         }
 
@@ -458,6 +520,7 @@ Object.assign(game, {
             // Дополнительный артефакт соблюдает те же границы тира локации.
             if (artifactReward.extraArtifact && mode === "hunt" && !this.hasArtifactSpace(true)) {
                 results.push("нет места для дополнительного артефакта Дитя Небес");
+                importantReward = true;
             } else if (artifactReward.extraArtifact) {
                 const extraArt = rollArt();
                 // Трофей уже в рюкзаке, его место больше не удерживаем.
@@ -469,13 +532,13 @@ Object.assign(game, {
 
         // Свиток Воли Дао (шанс, включая ascend)
         const scrollReward = this.getExpeditionScrollReward(loc);
-        if (scrollReward.guaranteed) {
-            const added = this.addDaoScroll(scrollReward.guaranteed);
-            if (added > 0) results.push(`+${added} Свиток Воли Дао`);
-        } else if (scrollReward.chance && Math.random() < scrollReward.chance) {
-            const added = this.addDaoScroll(1);
+        if (scrollReward.guaranteed || (scrollReward.chance && Math.random() < scrollReward.chance)) {
+            const added = this.addDaoScroll(scrollReward.guaranteed || 1);
             if (added > 0) {
-                results.push(`+1 Свиток Воли Дао`);
+                results.push(formatCountedReward(added, "scrolls") + " Воли Дао");
+                // На второй глубине свиток входит в каждую выплату.
+                // Случайная находка остаётся отдельным событием.
+                if (!scrollReward.guaranteed) importantReward = true;
             }
         }
 
@@ -487,16 +550,18 @@ Object.assign(game, {
                 const tech = unlearned[Math.floor(Math.random() * unlearned.length)];
                 this.learnTechnique(tech.id);
                 results.push(`техника: ${tech.name}`);
+                importantReward = true;
             }
         }
 
         const cultivationReward = this.getExpeditionCultivationReward(loc);
+        if (this.sect?.id === "moon_lake" && cultivationReward.sectId === "moon_lake") {
+            const key = loc.id === "forgotten_ruins" ? "moonRuins" : loc.id === "demon_abyss" ? "moonAbyss" : null;
+            if (key) this.flags[key] = Math.min(3, (this.flags[key] || 0) + 1);
+        }
         if (cultivationReward.qi > 0) {
-            const qiBefore = this.qi;
-            this.qi += cultivationReward.qi;
-            this.checkQiCap();
-            const qiGain = Math.max(0, Math.floor(this.qi - qiBefore));
-            if (qiGain > 0) results.push(`+${qiGain.toLocaleString("ru-RU")} ци`);
+            const qiGain = this.addQi(cultivationReward.qi);
+            if (qiGain > 0) results.push(formatQiGain(qiGain));
         }
 
         const daoReward = this.getExpeditionDaoReward(loc);
@@ -506,15 +571,18 @@ Object.assign(game, {
             results.push(this.formatDaoGain(daoGain) + (daoGain > 0 && daoReward.sectMultiplier > 1 ? " (×2 секта)" : ""));
         }
 
-        const label = mode === "hunt" ? "Охота" : "Экспедиция";
-        addLog(`${label} в «${this.getLocationName(loc.id, this.getExpeditionDepth(loc.id))}» завершена!`, "breakthrough");
+        const depth = this.getExpeditionDepth(loc.id);
+        const [, from] = this.getExpeditionRoute(loc.id);
+        const hunt = mode === "hunt";
+        addLog(`${hunt ? "Охота удалась. " : ""}Вы вернулись ${from}.`, "breakthrough",
+            hunt ? { important: true } : { important: true, trip: loc.id, tripName: name });
         const bonusParts = [];
         if (mult.era > 0.01) bonusParts.push(`${mult.eraName || era.name} +${Math.round(mult.era * 100)}%`);
         if (mult.event > 0.01) bonusParts.push(`${mult.eventName || "мировое событие"} +${Math.round(mult.event * 100)}%`);
         if (mult.danger > 0.01) bonusParts.push(`опасность +${Math.round(mult.danger * 100)}%`);
         if (mult.bonus > 0.01) bonusParts.push(`итого ×${mult.total.toFixed(2)}`);
         const bonusSuffix = bonusParts.length > 0 ? ` (${bonusParts.join(", ")})` : "";
-        addLog(`Награды: ${results.join(", ")}${bonusSuffix}`, "reward");
+        addLog(`Награды: ${results.join(", ")}${bonusSuffix}`, "reward", { important: importantReward });
 
         // Сохраняем последнюю награду для отображения в UI
         this.lastExpeditionReward = {
@@ -538,6 +606,7 @@ Object.assign(game, {
         if (!this.expeditionCompletions) this.expeditionCompletions = {};
         this.expeditionCompletions[loc.id] = (this.expeditionCompletions[loc.id] || 0) + 1;
         this.prestige.expeditionsCompleted = (this.prestige.expeditionsCompleted || 0) + 1;
+        this.recordExpeditionLore(loc.id, depth, mode);
 
         this.rememberEarnedDepth(loc.id);
 
@@ -547,12 +616,13 @@ Object.assign(game, {
         // Награда за 50-е возвращение действует уже в следующем автопоходе Воина.
         this.checkMilestones();
         const autoPerks = this.getActiveBodyPerks();
-        if (autoPerks.autoExpedition && this._autoExpeditionEnabled !== false) {
+        if (autoPerks.autoExpedition && this._autoExpeditionEnabled !== false && !this.isTravelBusy()) {
             const restarted = this.startExpedition(loc.id, mode);
-            if (!restarted && mode === "hunt") {
-                const reason = !this.hasHuntRoute(loc.id) ? "вы покинули Орден" :
-                    !this.hasArtifactSpace() ? "нет места для трофея" : "не хватает камней";
-                addLog(`Повтор охоты остановлен — ${reason}.`, "system");
+            if (!restarted) {
+                const reason = hunt && !this.hasHuntRoute(loc.id) ? "вы покинули Орден" :
+                    hunt && !this.hasArtifactSpace() ? "нет места для трофея" :
+                    this.stones < this.getExpeditionEntry(loc).cost ? "не хватает камней" : "путь закрыт";
+                addLog(`Повтор ${hunt ? "охоты" : "похода"} остановлен — ${reason}.`, "system", { important: true });
             }
         }
 
@@ -568,7 +638,7 @@ Object.assign(game, {
 
         const adv = available[Math.floor(Math.random() * available.length)];
         if (this.discoverAdventureRumor(adv.id)) {
-            addLog(`Во время экспедиции вы услышали слух: "${adv.rumor}"`, "event");
+            addLog(`В дороге вам рассказали: «${adv.rumor}»`, "event", { important: true });
         }
     },
 

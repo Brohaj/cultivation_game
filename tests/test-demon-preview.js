@@ -110,13 +110,48 @@ test('Снижение риска от формации и происхожде�
     ctx.run("game.selectedFormations=['wardCircle'];game.formations.wardCircle=2;");
     const protectedChance = ctx.run('game.getEffectiveDemonChance()');
     assert(protectedChance > 0);
-    assert(Math.abs(protectedChance - (unprotected - 0.10)) < 1e-12);
+    assert(Math.abs(protectedChance - (unprotected - 0.025)) < 1e-12);
     ctx.run("game.prestige.lastBody='fortune_child';game.qi=game.qiNeeded();");
     assert.equal(ctx.run('game.getEffectiveDemonChance()'), 0);
     assert.equal(forceAttempt(ctx, [0.99]), 'fail');
     assert.equal(ctx.run('observedDemonChance'), 0);
     assert.equal(ctx.run('rngCalls'), 1);
     assert.equal(ctx.run('!!game.flags.demonFailsafeUsed'), false);
+});
+
+test('Дитя Фортуны на 9.4 даёт плоскую защиту после провала, бонусы звёзд заменяют базовые', () => {
+    const ctx = start(`game.realmIndex=9; game.subLevel=4; game.daoLevel=28;
+        game.sect={id:'crimson_flame',rank:0,contribution:0};`);
+    const g = ctx.run("game");
+    const before = g.getBreakthroughChance(false);
+    g.prestige.lastBody = 'fortune_child';
+    const body = ctx.run("REBIRTH_BODIES.find(b=>b.id==='fortune_child')");
+    const tiers = ctx.run("BODY_ASCENSIONS.fortune_child");
+    for (const [stars, protection, bonus, luck] of [
+        [0,45,8,0], [1,55,13,0], [2,70,18,5], [3,85,23,10]
+    ]) {
+        g.prestige.bodyAscensions.fortune_child = stars;
+        const perks = g.getActiveBodyPerks();
+        assert.equal(perks.demonReduction, protection/100);
+        assert.equal(perks.breakthroughBonus, bonus/100);
+        assert.equal(perks.bonusLuck || 0, luck);
+        assert.ok(Math.abs(g.getBreakthroughChance(false) - before - bonus/100) < 1e-12);
+        const raw = Math.min(.80, (.80 - before - bonus/100) / .80);
+        const net = Math.max(0, raw - protection/100);
+        assert.ok(Math.abs(g.getEffectiveDemonChance() - net) < 1e-12);
+        assert.equal(g.getEffectiveDemonChance() === 0, stars === 3);
+        const text = stars ? tiers[stars-1].desc : body.perkDesc;
+        assert.ok(text.includes('−' + protection + ' п. п.') && text.includes('+' + bonus + ' п. п.'));
+    }
+    assert.deepEqual(Array.from(tiers, t => t.cost), [80,160,300]);
+    assert.deepEqual(Array.from(body.startTechniques), ['body_fortune_star']);
+    const star = ctx.run("TECHNIQUES.find(t=>t.id==='body_fortune_star')");
+    assert.equal(star.effects.breakthroughBonus, .008);
+    assert.equal(star.effects.luck, .02);
+    const beforeStar = g.getBreakthroughChance();
+    assert.ok(g.learnTechnique('body_fortune_star'));
+    assert.ok(g.getBreakthroughChance() > beforeStar);
+    assert.equal(g.getDemonProtection(), .85);
 });
 
 test('Блокировка не расходует бонус, разрешённый успех расходует его один раз', () => {

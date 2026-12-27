@@ -44,7 +44,7 @@ function createLab({previousQuality = false} = {}) {
         });
         g.flags.wonCombat = true;
         g.checkMilestones();
-        for (const [upgrade, levels] of [['pathMemory', 3], ['artifactMemory', 2], ['memory', 10]]) {
+        for (const [upgrade, levels] of [['pathMemory', 3], ['artifactMemory', 2], ['memory', 4]]) {
             for (let i = 0; i < levels; i++) assert.ok(g.buyKarmaUpgrade(upgrade));
         }
         const karma = g.prestige.karma;

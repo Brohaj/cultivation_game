@@ -198,7 +198,7 @@ test('Мощь Сосуда не наследуется повторно. Рис
     assert.equal(c.run('game.getDemonChance()'),0);
     c.run('game.getBreakthroughChance=()=>game.getDemonThreshold()/2');
     assert.ok(Math.abs(c.run('game.getDemonChance()')-0.55)<1e-10);
-    assert.ok(Math.abs(c.run('game.getEffectiveDemonChance(0.15,true)')-0.20)<1e-10);
+    assert.ok(Math.abs(c.run('game.getEffectiveDemonChance(0.15,true)')-0.24)<1e-10);
     c.run('game.getBreakthroughChance=()=>0.01');
     assert.equal(c.run('game.getDemonChance()'),0.8);
 });
@@ -215,7 +215,10 @@ test('Рекомендация Гения действует до выхода �
     assert.equal(c.run('game.getSectRankIndex()'),1);
     assert.equal(c.run('game.sect.contribution'),0);
     assert.equal(c.run('game.bodyLegacy?.recommendation'),undefined);
-    c.run("game.leaveSect();game.joinSect('jade_purity')");
+    c.run("game.realmIndex=3;game.milestones.push('win_combat')");
+    assert.ok(c.run("game.leaveSect()"));
+    assert.equal(c.run("game.joinSect('jade_purity')"),false);
+    assert.ok(c.run("game.joinSect('crimson_flame')"));
     assert.equal(c.run('game.getSectRankIndex()'),0);
 });
 
@@ -261,6 +264,7 @@ test('Наследие Древнего применяется к первой �
         assert.ok(c.run("game.selectFormation('qiPillar')"));
         assert.equal(c.run('game.formations.qiPillar'),body==='peasant'?1:2);
         assert.equal(c.run('game.bodyLegacy?.firstFormation'),undefined);
+        c.run("game.sect.contribution=getSectRanks('jade_purity')[3].contribution;game._syncSectRank()");
         assert.ok(c.run("game.selectFormation('breakthroughAltar')"));
         assert.equal(c.run('game.formations.breakthroughAltar||0'),body==='peasant'?0:2);
     }
@@ -315,6 +319,33 @@ test('Озеро требует надетую броню с долголети�
     c.run("game.equipArtifact(armor.id);game.prestige.karmaUpgrades.artifactMemory=2");
     assert.equal(c.run('game.getRebirthInheritance().equipment.canPrioritize'),false);
     assert.equal(c.run('game.getRebirthInheritance().equipment.worn.length'),2);
+});
+
+test('Старые бонусы к медитации складываются с Ци один раз и переживают перенос через Память и Кольцо', () => {
+    let c = hero('wandering_warrior', `
+        game.prestige.bodyAscensions.wandering_warrior = 1;
+        game.prestige.karmaUpgrades.artifactMemory = 1;
+        const worn = game.generateArtifact('epic', 'treasure');
+        worn.effects = {qi: 5.2, statXpSpeed: 3.1};
+        worn.enhance = 1;
+        worn.transcend = 1;
+        const spare = game.generateArtifact('epic', 'treasure');
+        spare.name = 'Изобильная Печать Медитации';
+        spare.effects = {stoneIncome: 9, statXpSpeed: 4.5};
+        game.addArtifact(worn);
+        game.addArtifact(spare);
+        game.equipArtifact(worn.id);
+        game.beginRebirth(false);
+    `);
+    for (const nextLife of [false, true]) {
+        if (nextLife) rebirth(c);
+        c = reload(c);
+        assert.ok(c.run('game.equippedArtifacts.treasure === game.artifacts[0]'));
+        assert.deepEqual(JSON.parse(c.run('JSON.stringify(game.artifacts.map(a => a.effects))')),
+            [{qi: 8.3}, {stoneIncome: 9, qi: 4.5}]);
+        assert.equal(c.run('game.artifacts[1].name'), 'Изобильная Печать Ци');
+        assert.equal(c.run("game.getArtifactBonus('qi')"), 8.3 * 1.2 * 2);
+    }
 });
 
 test('Кольцо и Память заполняют свои места разными вещами при любом приоритете брони, включая перезагрузку', () => {

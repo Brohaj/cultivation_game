@@ -18,9 +18,17 @@
 .ui-v2 #sects-list .sect-path-line h4 { font-size: 13px; color: #c2d1be; margin: 0; font-weight: 500; }
 .ui-v2 #sects-list .sect-path-lore { font-size: 12px; color: #c1ccc2; font-style: italic; line-height: 1.45; margin: 4px 0; }
 .ui-v2 #sects-list .sect-training-hint { margin: 0; font-size: 12px; color: var(--v2-muted); }
+.ui-v2 #sects-list .sect-formation-plans { display: flex; flex-wrap: wrap; gap: 1px 14px; margin: 5px 0; font-size: 12px; color: var(--v2-muted); }
+.ui-v2 #sects-list .sect-formation-plans > span:first-child { color: var(--v2-text); }
+.ui-v2 #sects-list .sect-card .sect-formation-plans { flex-direction: column; }
 .ui-v2 #sects-list .sect-bonus-list { display: flex; flex-wrap: wrap; gap: 2px 13px; margin-top: 3px; }
 .ui-v2 #sects-list .sect-bonus-item { font-size: 12px; margin: 0; color: #b9cbb7; }
 .ui-v2 #sects-list .sect-bonus-negative { color: #d09d95; }
+.ui-v2 #sects-list .sect-hidden-paths { margin: 6px 0; color: var(--v2-muted); font-size: 12px; }
+.ui-v2 #sects-list .sect-mirror { margin-top: 7px; border-top: 1px solid #36443f; padding-top: 5px; font-size: 12px; color: #bfcbc2; }
+.ui-v2 #sects-list .sect-mirror h4 { font-size: 13px; font-weight: 500; color: var(--v2-gold); margin: 0 0 3px; }
+.ui-v2 #sects-list .sect-mirror-choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; }
+.ui-v2 #sects-list .sect-mirror-choice .btn { flex: 0 0 auto; font-size: 12px; padding: 5px 9px; }
 .ui-v2 #sects-list .sect-mission-section { margin: 0 0 6px; }
 .ui-v2 #sects-list .sect-section-line { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin: 0 0 5px; }
 .ui-v2 #sects-list .sect-section-line h4 { font-size: 14px; font-weight: 500; color: var(--v2-text); margin: 0; }
@@ -50,6 +58,10 @@
 .ui-v2 #sects-list .sect-donate-stock { margin: 0; color: var(--v2-muted); font-size: 12px; }
 .ui-v2 #sects-list #sect-donation-preview { white-space: pre-line; overflow-wrap: anywhere; color: #adc8bc; font-size: 12px; }
 .ui-v2 #sects-list .sect-leave { text-align: right; margin: 5px 0 0; padding-top: 5px; border-top: 1px solid var(--v2-line); }
+.ui-v2 #sects-list .sect-betrayal-note { color: #efbd98; font-size: 12px; margin: 5px 0 8px; }
+.ui-v2 #sects-list .sect-betrayal-note strong { margin-right: 5px; }
+.ui-v2 #sects-list .sect-card.sect-betrayed { opacity: .85; }
+.ui-v2 #sects-list .sect-leave .sect-training-hint { margin-bottom: 5px; }
 .ui-v2 #sects-list .sect-leave > .btn { font-size: 12px; min-height: 30px; background: transparent; padding: 4px 10px; }
 .ui-v2 #sects-list .inline-confirm-panel { text-align: left; }
 .ui-v2 #sects-list .sect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px; }
@@ -58,8 +70,7 @@
 .ui-v2 #sects-list .sect-card .sect-training-hint { margin: 4px 0; }
 .ui-v2 #sects-list .sect-specialty { margin: 5px 0; color: var(--v2-jade); font-size: 12px; line-height: 1.45; }
 .ui-v2 #sects-list .sect-card .sect-bonuses, .ui-v2 #sects-list .sect-card .sect-req { font-size: 12px; line-height: 1.45; margin: 5px 0; }
-.ui-v2 #sects-list .sect-card details { margin: 6px 0; padding: 4px 0 0; }
-.ui-v2 #sects-list .sect-card details > summary { padding: 2px 0; }
+.ui-v2 #sects-list .sect-card .sect-element { font-size: 12px; }
 @media (min-width: 1150px) {
     .ui-v2 #sects-list.v2-sect-member { display: grid; grid-template-columns: minmax(0, 1fr) 205px; align-items: start; gap: 12px; }
     .ui-v2 #sects-list .v2-sect-main { grid-column: 1; grid-row: 1; }

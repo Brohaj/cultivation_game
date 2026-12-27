@@ -227,7 +227,10 @@ Object.assign(game, {
         const [disciple] = state.roster.splice(index, 1);
         const parting = this.flags.discipleHelpTargetId === disciple.id
             ? "У склада вы ещё раз поднимаете тяжёлую связку в два дыхания. " : "";
-        addLog(parting + disciple.name + " остаётся учиться в секте без вашего наставничества. Камни за найм не возвращаются.", "system");
+        const farewell = parting + disciple.name + " остаётся учиться в секте без вашего наставничества.";
+        const personal = !!parting || this.flags.discipleLetterAuthorId === disciple.id;
+        if (personal) this.recordPersonalEvent("parting", farewell);
+        addLog(farewell + " Камни за найм не возвращаются.", "system", { important: personal });
         this._refreshDiscipleUI();
         return true;
     },
@@ -354,7 +357,9 @@ Object.assign(game, {
                 ? " Вы разворачиваете старое письмо. На сгибе уже не разобрать двух слов."
                 : this.flags.discipleHelpTargetId === disciple.id
                     ? " Во дворе, у склада, вы по привычке ждёте второго выдоха." : "";
-            addLog(`На поминальной табличке новое имя — ${disciple.name}. Срок жизни — ${countedResource(disciple.maxAge, "years")}.${memory}`, "system");
+            const memorial = `На поминальной табличке новое имя — ${disciple.name}. Срок жизни — ${countedResource(disciple.maxAge, "years")}.${memory}`;
+            if (memory) this.recordPersonalEvent("memorial", memorial);
+            addLog(memorial, "system", { important: !!memory });
             deaths++; return false;
         });
         if (!this.getDiscipleCapacity()) {
@@ -395,10 +400,12 @@ Object.assign(game, {
                     this.flags.discipleLetterEventSeen = true;
                     this.flags.discipleLetterAuthorId = disciple.id;
                     this.flags.discipleLetterAuthorName = disciple.name;
+                    const { letters } = CHRONICLE_LIFE;
                     const news = this.flags.discipleHelpTargetId === disciple.id
                         ? "Помните тот канат у склада? Сегодня мы с новичками подняли груз на одном выдохе. Кажется, у меня тоже появились ученики"
-                        : "На обратном пути ци впервые обошла полный круг в такт моим шагам. Мне так хотелось, чтобы вы шли рядом";
-                    addLog(`Письмо от ${disciple.name}. «Наставник, поручение выполнено. ${news}».`, "event");
+                        : letters[this.prestige.totalRebirths % letters.length];
+                    const letter = `Письмо от ${disciple.name}. «Наставник, поручение выполнено. ${news}».`;
+                    this.logPersonal("letter", letter);
                 }
             }
         }

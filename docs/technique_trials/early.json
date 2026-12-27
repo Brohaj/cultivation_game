@@ -1,0 +1,41 @@
+[
+  {
+    "name": "qi",
+    "mode": "strict",
+    "techniques": [
+      "jade_meditation",
+      "basic_breathing"
+    ],
+    "buySlots": false,
+    "farm": false
+  },
+  {
+    "name": "guard",
+    "mode": "strict",
+    "techniques": [
+      "jade_meditation",
+      "jade_barrier",
+      "iron_body",
+      "basic_breathing"
+    ],
+    "buySlots": false,
+    "farm": false
+  },
+  {
+    "name": "wood",
+    "mode": "strict",
+    "techniques": [
+      "jade_meditation",
+      "wood_rejuvenation",
+      "basic_breathing"
+    ],
+    "buySlots": false,
+    "farm": false
+  },
+  {
+    "name": "adaptive",
+    "mode": "adaptive",
+    "buySlots": false,
+    "farm": false
+  }
+]

@@ -5,7 +5,7 @@ const BODY_LEGACY_HINTS = {
     wanderer_disciple: "Двойная скорость практики одной знакомой техники до прежнего уровня, максимум до 4-го.",
     alchemist_heir: "От 50% до 100% оставшейся пыли и эссенции по звёздам тела.",
     wandering_warrior: "С первой звезды кольцо переносит 10, 20 или 30 лучших вещей сверх надетых по Памяти.",
-    demon_heir: "10% собственной боевой мощи (от 1 до 20). При угрозе демона базовый риск растёт на 5 п.п.",
+    demon_heir: "10% собственной боевой мощи (от 1 до 20). При угрозе демона базовый риск растёт на 5 п. п.",
     dao_hermit: "Одна знакомая техника начинается со 2-го уровня при повторном изучении.",
     sect_genius: "Первая секта примет как минимум во Внутренние Ученики.",
     fortune_child: "Две дополнительные единицы удачи.",
@@ -22,7 +22,7 @@ function legacyTechniqueName(id) {
 function describeBodyLegacy(legacy) {
     if (legacy?.trainingId) return `«${legacyTechniqueName(legacy.trainingId)}» получит ×2 опыта от практики до ур. ${legacy.trainingTarget}.`;
     if (legacy?.familiarId) return `«${legacyTechniqueName(legacy.familiarId)}» начнётся с ур. 2 при первом изучении.`;
-    if (legacy?.combatPower) return `Боевая мощь +${legacy.combatPower}. При угрозе демона +5 п.п. к базовому риску до защиты и ограничения.`;
+    if (legacy?.combatPower) return `Боевая мощь +${legacy.combatPower}. Если встреча с демоном возможна, к базовому риску прибавляется 5 п. п. до применения защиты и ограничения.`;
     if (legacy?.recommendation) return BODY_LEGACY_HINTS.sect_genius;
     if (legacy?.travelCredit) return BODY_LEGACY_HINTS.heavens_child;
     if (legacy?.firstFormation) return BODY_LEGACY_HINTS.ancient_reincarnation;
@@ -40,15 +40,27 @@ function renderLegacyPreview(bodyId) {
         .filter(([n]) => n > 0).map(([n, label]) => `${label} +${n}`);
     const parts = [];
     if (amounts.length) parts.push(`<p>${amounts.join(" · ")}</p>`);
+    const breath = t.moon.some(batch => batch.id === "breath");
+    if (t.moon.length) {
+        parts.push(`<p id="legacy-moon">Лунное Озеро · ${t.moon.map(batch => escape(moonBatchName(batch))).join(", ")}.
+            Только на следующую жизнь.${breath ? " Второе Дыхание займёт ячейку сокровища." : ""}</p>`);
+    } else if (game.sect?.id === "moon_lake" && game.getMoonWorkshop().sealed.length) {
+        parts.push("<p>Запечатанные партии Озера пропадут. Для передачи припасов нужно достичь Золотого Ядра. При старте с Ядра или выше нужен хотя бы один прорыв.</p>");
+    }
     if (t.options.length) {
         const id = t.legacy.trainingId || t.legacy.familiarId;
         const options = t.options.map(tech => `<option value="${tech.id}" ${tech.id === id ? "selected" : ""}>${escape(legacyTechniqueName(tech.id))} · ур. ${game.techLevels[tech.id]}</option>`).join("");
         parts.push(`<label for="legacy-technique-choice">Знакомая техника</label>
             <select id="legacy-technique-choice" onchange="game.chooseBodyLegacy(this.value); renderRebirthContent()">${options}</select>`);
-        const knownAtStart = game.getSelectedInheritance(bodyId) === id
+        const fromBook = game.getSelectedInheritance(bodyId) === id;
+        const knownAtStart = fromBook
             || REBIRTH_BODIES.find(b => b.id === bodyId)?.startTechniques.includes(id);
+        const required = TECHNIQUES.find(t => t.id === id)?.requirement?.realm || 0;
+        const when = fromBook && required > game.getStartingRealmForBody(bodyId)
+            ? `Книга откроет технику на ступени «${REALMS[required].name}».`
+            : knownAtStart ? "Техника уже выбрана для начала пути." : "Технику предстоит получить заново.";
         const hidden = game.getHiddenTrainingRecord(id);
-        parts.push(`<p>${knownAtStart ? "Техника уже выбрана для начала пути." : "Технику предстоит получить заново."}
+        parts.push(`<p>${when}
             ${t.legacy.trainingId && hidden > 1 ? `Скрытая секта уже помнит её до ур. ${hidden}. Ускорения не складываются.` : ""}</p>`);
     } else if (t.qualified && ["wanderer_disciple", "dao_hermit"].includes(t.from)) {
         parts.push("<p>Для памяти нужна техника от 2-го уровня. Уникальные техники тела и секты передать нельзя.</p>");
@@ -58,8 +70,12 @@ function renderLegacyPreview(bodyId) {
     if (t.qualified && t.from === "sect_genius" && !t.legacy) parts.push("<p>Новое тело уже даёт повышенный ранг. Рекомендация его не увеличит.</p>");
     if (t.legacy?.firstFormation && game.getActiveBodyPerks(bodyId).formationBonus) parts.push("<p>Действует более высокий стартовый уровень от нового тела.</p>");
     if (gear.slots) {
+        const worn = gear.worn.filter(item => !breath || item.slot !== "treasure");
+        const replaced = gear.worn.filter(item => breath && item.slot === "treasure");
         parts.push(`<p>Память артефактов · ${gear.worn.length} из ${gear.slots}${gear.freeSlots ? ` (от нового тела +${gear.freeSlots})` : ""}.
-            ${gear.worn.length ? `Будут надеты — ${names(gear.worn)}.` : "Нет надетых предметов."}</p>`);
+            ${worn.length ? `Будут надеты — ${names(worn)}.` : ""}
+            ${replaced.length ? `В сумку — ${names(replaced)}.` : ""}
+            ${!gear.worn.length ? "Нет надетых предметов." : ""}</p>`);
     }
     if (gear.canPrioritize) {
         parts.push(`<label class="legacy-armor"><input type="checkbox" id="legacy-armor-first" ${game.pendingRebirth.armorFirst ? "checked" : ""}

@@ -1,16 +1,15 @@
 // Карточки формаций V2. Загружается после artifacts.js; игровые обработчики прежние.
 (function () {
     const descriptions = {
-        qiPillar: "Нефрит из Леса Духовных Трав собирает рассеянную ци.",
-        breakthroughAltar: "Камни хранят отзвук первого прорыва основателя Нефритовой Чистоты.",
-        bodyPagoda: "У Пещеры Древнего Зверя духовная энергия сгущается под давлением пагоды.",
-        bladeArena: "Камень, закалённый пламенем Пещеры Зверя, хранит боевой дух.",
-        alchemyFurnace: "Печь по чертежам забытой секты пробуждает силу пилюль.",
-        wisdomLibrary: "Поколения алхимиков Лунного Озера собрали здесь свитки из древних руин.",
-        wardCircle: "Руны на границе Бездны удерживают тьму за пределами разума.",
-        absorptionAltar: "Чёрный камень Бездны обращает опасные столкновения в источник силы.",
-        realmGate: "Ветра тайных царств сходятся во вратах, сокращающих путь между мирами.",
-        fateHall: "На Вершине Ветров нити прожитой жизни сплетаются в карму."
+        qiPillar: "В нефрите из Леса Духовных Трав золотые жилки сходятся, как у листа.",
+        breakthroughAltar: "На месте первого прорыва основателя Нефритовой Чистоты в камне остались два следа босых ног.",
+        bodyPagoda: "У Пещеры Древнего Зверя в основание пагоды вдавлены две ладони.",
+        bladeArena: "На арене Ордена есть зарубки от каждого клинка и одна борозда шире меча.",
+        alchemyFurnace: "На чертеже из Руин уцелел даже размер скамейки для того, кто раздувает мехи.",
+        wisdomLibrary: "Алхимики Лунного Озера переписывают свитки из Руин вместе с заметками на полях.",
+        absorptionAltar: "Кто положит на чёрный камень трофей, тот снова услышит шум минувшей схватки.",
+        realmGate: "Отшельник соединил тропы тайных царств там, где сходятся ветры.",
+        fateHall: "На Вершине Ветров можно проследить нить своей судьбы до первого узла."
     };
 
     function element(tag, className, text) {
@@ -21,26 +20,25 @@
     }
 
     function effectText(formation, level) {
-        const amount = Number((level * formation.effectPerLevel * 100).toFixed(1)).toLocaleString("ru-RU");
+        const amount = formatUiPercent(game.getFormationEffect(formation, level) * 100, 2);
         const effects = {
-            qi: `+${amount}% к накоплению ци`,
-            statXpSpeed: `+${amount}% к усилению медитации`,
-            techXpSpeed: `+${amount}% к обучению техник`,
-            pillEffect: `+${amount}% к ци от пилюль`,
-            karmaBonus: `+${amount}% к карме за жизнь`,
-            expeditionSpeed: `+${amount}% к скорости походов`,
-            combatPower: `+${amount}% к боевой мощи`,
-            dangerReward: `+${amount}% к наградам опасных событий`,
-            breakthroughBonus: `+${amount} п.п. к шансу прорыва`,
+            qi: `+${amount} к накоплению ци`,
+            techXpSpeed: `+${amount} к обучению техник`,
+            pillEffect: `+${amount} к ци от пилюль`,
+            karmaBonus: `+${amount} к карме за жизнь`,
+            expeditionSpeed: `+${amount} к скорости походов`,
+            combatPower: `+${amount} к боевой мощи`,
+            dangerReward: `+${amount} к наградам опасных событий`,
+            breakthroughBonus: `+${amount} к шансу прорыва`,
             demonReduction: game.flags.abyssDemonChoice === "accepted"
-                ? `−${amount} п.п. к риску демона до его снижения вдвое`
-                : `−${amount} п.п. к шансу внутреннего демона при провале`
+                ? `−${amount} к риску демона до множителя сделки ×0,6`
+                : `−${amount} к шансу внутреннего демона при провале`
         };
         return effects[formation.effectKey] || formation.description;
     }
 
     function card(formation, selected, maxSlots, perks) {
-        const closedLife = !!(game.gameOver || game.pendingRebirth);
+        const closedLife = !!(game.gameOver || game.pendingRebirth || game.flags.abyssDemonChoice === "pending");
         const savedLevel = game.formations[formation.id] || 0;
         const level = selected ? savedLevel : savedLevel || Math.min(perks.formationBonus || 0, formation.maxLevel);
         const maximum = level >= formation.maxLevel;
@@ -69,17 +67,33 @@
 
         const effect = element("p", "v2-formation-bonus");
         effect.appendChild(element("span", "v2-formation-bonus-label", selected ? level ? "Сейчас: " : "С уровня 1: " : level ? "После выбора: " : "За уровень: "));
-        effect.appendChild(document.createTextNode(effectText(formation, level || 1)));
+        const active = formation.id === "wardCircle" ? Math.min(game.daoLevel, level) : level;
+        effect.appendChild(document.createTextNode(level && !active ? "нужно Дао 1" : effectText(formation, active || 1)));
         effect.title = formation.description;
         row.appendChild(effect);
+        if (formation.id === "wardCircle") {
+            const hint = level > active ? `Дао ограничивает защиту. Действует ${active} из ${level} ур. ` : "";
+            const levels = [8, 12, 16].map(n => (game.getFormationEffect(formation, n) * 100).toLocaleString("ru-RU", {maximumFractionDigits: 2}));
+            row.appendChild(element("p", "v2-formation-lore", hint + (game.isSoulTainted() ? "Скверна вдвое ослабляет Круг. " : "")
+                + `Ур. 8 / 12 / 16 снижают риск на ${levels.join(" / ")} п. п.`));
+        }
+        if (formation.id === "alchemyFurnace" && game.sect?.id === "moon_lake") {
+            const bonus = level < 5 ? "С ур. 5 рецепты требуют на 10% меньше пыли."
+                : level < 10 ? "С ур. 10 можно запасти две защиты."
+                : level < 15 ? "С ур. 15 защита восстанавливается за 40 лет."
+                : level < 20 ? "С ур. 20 Полная Луна даёт 50% шкалы ци." : "Все улучшения лунных рецептов открыты.";
+            row.appendChild(element("p", "v2-formation-lore", bonus));
+        }
         if (formation.id === "wardCircle" && selected) {
             const raw = game.getDemonChance();
-            const protection = game.getDemonProtection() + (maximum ? 0 : formation.effectPerLevel);
+            const previewLevel = Math.min(nextLevel, formation.maxLevel);
+            const protection = game.getDemonProtection() + (maximum || !daoReady ? 0 :
+                game.getFormationEffect(formation, previewLevel) - game.getFormationEffect(formation, active));
             const after = game.getEffectiveDemonChance(protection);
             const reserve = Math.max(0, protection - raw);
-            const pct = v => (v * 100).toLocaleString("ru-RU", {maximumFractionDigits: 2});
+            const pct = v => formatUiPercent(v * 100, 2);
             const preview = element("p", "v2-formation-bonus",
-                `Демон при провале: ${pct(game.getEffectiveDemonChance())}%${maximum ? "" : ` → ${pct(after)}%`}. Запас защиты${maximum ? "" : " после улучшения"}: ${pct(reserve)} п.п.`);
+                `Демон при провале: ${pct(game.getEffectiveDemonChance())}${maximum || !daoReady ? "" : ` → ${pct(after)}`}. Запас защиты${maximum || !daoReady ? "" : " после улучшения"}: ${pct(reserve)}.`);
             preview.title = "Запас — снижение сверх текущего риска. Он пригодится при более трудном прорыве.";
             row.appendChild(preview);
         }
@@ -101,13 +115,19 @@
             const step = element("div", "v2-formation-next");
             step.appendChild(element("span", `v2-formation-condition${daoReady ? " v2-formation-ready" : " v2-formation-needs-dao"}`, formation.sect ? `Следующий уровень: Дао ${nextLevel}` : `Следующий уровень: ${nextLevel}`));
             action.appendChild(step);
-            const cost = game.getFormationUpgradeCost(formation.id);
+            const {cost, used} = game.getFormationUpgradeQuote(formation.id);
+            if (used) {
+                const credit = game.getFormationRespecCredit(formation.id);
+                row.appendChild(element("p", "v2-formation-bonus",
+                    `Скидка за пересмотр пути · остаток ${credit} ◇, в цене учтено ${used} ◇.`));
+            }
+            const multiplier = game.getFormationLevelPriceMult(formation.id, nextLevel);
             const button = element("button", "btn btn-small btn-secondary v2-formation-button");
             button.type = "button";
             button.dataset.formation = formation.id;
             // update.js обновляет доступность кнопок с data-cost только по камням.
             // При нехватке Дао этот атрибут появится после следующего полного рендера.
-            if (daoReady) button.dataset.cost = String(cost);
+            if (daoReady && !closedLife) button.dataset.cost = String(cost);
             button.appendChild(document.createTextNode("Улучшить "));
             const price = element("span", "v2-resource-stones v2-formation-price");
             price.appendChild(element("span", "v2-formation-stone-icon", "◇"));
@@ -116,6 +136,7 @@
             button.appendChild(price);
             button.disabled = closedLife || !daoReady || game.stones < cost;
             button.title = `Уровень ${nextLevel}: ${effectText(formation, nextLevel)}. Улучшение стоит ${cost} духовных камней.${!daoReady ? ` Сначала развейте путь секты до Дао ${nextLevel}.` : ""}`;
+            if (multiplier > 1) button.title += ` На этом уровне цена умножается на ${multiplier.toLocaleString("ru-RU")} до скидки.`;
             button.setAttribute("aria-label", `Улучшить ${formation.name} до уровня ${nextLevel} за ${cost} духовных камней`);
             button.addEventListener("click", () => buyFormationUI(formation.id));
             action.appendChild(button);
@@ -141,6 +162,15 @@
         if (count) count.textContent = `· ${game.selectedFormations.length}/${maxSlots}`;
 
         const unlocked = game.prestige.unlockedFormations || [];
+        const sect = game.sect && SECTS.find(s => s.id === game.sect.id);
+        const secondPlan = sect?.formations[1];
+        if (secondPlan && !unlocked.includes(secondPlan)) {
+            const formation = CULT_FORMATIONS.find(f => f.id === secondPlan);
+            const rank = getSectRanks(sect.id)[game.getSectFormationRank()];
+            const hint = element("p", "v2-formations-rule", `Чертёж «${formation.name}» откроется в ранге «${rank.name}».`);
+            hint.title = formation.description;
+            fragment.appendChild(hint);
+        }
         const chosen = game.selectedFormations.map(id => CULT_FORMATIONS.find(f => f.id === id)).filter(Boolean);
         const available = CULT_FORMATIONS.filter(f => !game.isFormationSelected(f.id) && (!f.sect || unlocked.includes(f.id)));
         for (const [title, formations, selected] of [["Действующие", chosen, true], ["Доступные для выбора", available, false]]) {
@@ -153,7 +183,7 @@
             group.appendChild(grid);
             fragment.appendChild(group);
         }
-        if (!chosen.length && !available.length) fragment.appendChild(element("p", "v2-formations-empty", "Вступите в секту, чтобы открыть её формации."));
+        if (!chosen.length && !available.length && !sect) fragment.appendChild(element("p", "v2-formations-empty", "Вступите в секту, чтобы получить первый чертёж формации."));
         if (typeof renderFormationRespec === "function") renderFormationRespec(fragment);
         container.replaceChildren(fragment);
     };

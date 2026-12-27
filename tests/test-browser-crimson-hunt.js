@@ -52,7 +52,7 @@ const {chromium} = require('playwright');
             assert.equal(await hunt.count(),0);
             assert.equal(await cave.getByRole('button',{name:'Отправиться'}).count(),1);
         });
-        await check('Два маршрута видны на 320, 390, 1280 пикселях. У каждого собственный срок и риск',async()=>{
+        await check('Два маршрута с разными сроками и единым риском за год видны на 320, 390, 1280 пикселях',async()=>{
             await prepare();
             for(const width of [1280,390,320]) {
                 await page.setViewportSize({width,height:800});
@@ -64,23 +64,27 @@ const {chromium} = require('playwright');
             assert.match(await regular.innerText(),/Поход · 12 лет/);
             assert.match(await hunt.innerText(),/Охота · 16 лет/);
             assert.match(await hunt.innerText(),/Артефакт · 100%/);
-            assert.match(await cave.innerText(),/по одной победе/);
-            assert.match(await cave.innerText(),/Ци и Дао — как за обычный поход/);
+            assert.equal(await cave.locator('.v2-cave-note').count(),0);
+            assert.equal(await cave.locator('.v2-resource-qi').count(),1);
+            assert.equal(await cave.locator('.v2-resource-dao').count(),1);
             const preview=await page.evaluate(()=>{
                 const loc=LOCATIONS.find(l=>l.id==='beast_cave');
                 const format=v=>(v*100).toLocaleString('ru-RU',{maximumFractionDigits:1})+'%';
-                return [format(game.getExpeditionArtifactReward(loc).firstChance),
-                    format(game.getExpeditionRisk(loc,12).total),format(game.getExpeditionRisk(loc,16).total)];
+                return [format(game.getExpeditionArtifactReward(loc).firstChance),format(game.getExpeditionFailChance(loc))];
             });
-            assert.notEqual(preview[1],preview[2]);
+            assert.notEqual(preview[1],'0%');
             assert.ok((await regular.innerText()).includes(preview[0]));
-            assert.ok((await regular.innerText()).includes(preview[1]));
-            assert.ok((await hunt.innerText()).includes(preview[2]));
+            assert.equal(await cave.locator('.expedition-danger').innerText(),`Риск ${preview[1]} в год`);
+            assert.match(await cave.locator('.expedition-danger').getAttribute('title'),/теряете добычу и плату за вход/);
+            assert.doesNotMatch(await page.locator('#expeditions-list .v2-section-intro').innerText(),/риск|при провале/i);
         });
         await check('Один клик на телефоне сохраняет выбранную охоту, оплату и резерв слота',async()=>{
             await click(hunt.locator('button'));
             assert.match(await active.innerText(),/Охота · Пещера Древнего Зверя/);
             assert.match(await active.innerText(),/осталось 16 лет/);
+            const annual = await page.evaluate(() => (game.getExpeditionFailChance()*100).toLocaleString('ru-RU',{maximumFractionDigits:1}));
+            assert.equal(await active.locator('.expedition-danger').innerText(),`Риск ${annual}% в год`);
+            assert.equal(await cave.locator('.expedition-danger').count(),0);
             assert.match(await stock.textContent(),/Охота/);
             assert.match(await cave.innerText(),/Место для трофея зарезервировано/);
             assert.match(await cave.innerText(),/30% медитации/);

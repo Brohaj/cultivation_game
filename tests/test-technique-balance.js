@@ -8,6 +8,29 @@ const {createContext}=require('./test-support');
 const {prepareCatalog,buildSnapshot,soloSnapshots,playerSnapshot}=require('../tools/simulate-technique-balance');
 function close(actual,expected){assert.ok(Math.abs(actual-expected)<1e-9,`${actual} != ${expected}`);}
 
+test('Ступени, эпохи и Архат не добавляют мест для техник, пять покупок действуют после загрузки',()=>{
+    const ctx=createContext();
+    ctx.run(`game.reset(); game.prestige.karma=300;
+        game.learnTechnique('basic_breathing'); game.learnTechnique('iron_body');
+        game.prestige.lastBody='golden_arhat'; game.prestige.bodyAscensions.golden_arhat=3;`);
+    for (const [realm,year] of [[0,0],[2,299],[4,300],[7,1500],[10,3000],[14,6000]]) {
+        assert.equal(ctx.run(`game.realmIndex=${realm}; game.years=${year}; game.getMaxTechSlots()`),2);
+    }
+    assert.equal(ctx.run("game.learnTechnique('stone_meditation')"),true);
+    assert.equal(ctx.run("game.equipTechnique('stone_meditation')"),false);
+    for (let i=1;i<=5;i++) {
+        assert.equal(ctx.run("game.buyKarmaUpgrade('techSlots')"),true);
+        assert.equal(ctx.run('game.getMaxTechSlots()'),2+i);
+    }
+    assert.equal(ctx.run("game.equipTechnique('stone_meditation')"),true);
+    assert.equal(ctx.run('game.prestige.karma'),0);
+    assert.equal(ctx.run("game.prestige.karma=500; game.buyKarmaUpgrade('techSlots')"),false);
+    ctx.run('saveGame()');
+    const loaded=createContext(ctx.saved());
+    assert.equal(loaded.run("applyLoadedState(loadGame()); game.prestige.lastBody='peasant'; game.getMaxTechSlots()"),7);
+    assert.equal(loaded.run("game.isTechEquipped('stone_meditation')"),true);
+});
+
 test('Все эффекты получают рост на каждом тире, а поддержка растёт мягче силы',()=>{
     const ctx=prepareCatalog();
     const rows=JSON.parse(ctx.run(`JSON.stringify([...new Set(TECHNIQUES.flatMap(t=>Object.keys(t.effects)))].map(key=>({key,
@@ -127,7 +150,7 @@ test('Оплаченный XP старого сейва выдаётся ров�
     ctx=createContext(flushed);ctx.run('applyLoadedState(loadGame());game._tickInsightXP();saveGame();');assert.deepEqual(ctx.saved(),flushed);
 });
 
-test('Сейв игрока остаётся способен пройти CP180 при новой мощности без разгона других статов',()=>{
+test('Сборка игрока с четырьмя купленными местами проходит CP180 без разгона других статов',()=>{
     const snapshot=playerSnapshot();assert.equal(snapshot.before.cp,268);assert.equal(snapshot.current.cp,188);
     assert.ok(snapshot.current.cp>=180);close(snapshot.current.breakthrough,snapshot.before.breakthrough);
     assert.ok(snapshot.current.qi>snapshot.before.qi*.80);

@@ -1,0 +1,114 @@
+{
+  "series": "ruins",
+  "title": "Руины Забытой Секты · Третья груша",
+  "generator": "built-in image_gen",
+  "prompts": "prompts.json",
+  "gallery": "../preview.html#ruins",
+  "items": [
+    {
+      "file": "ruins_copper_lid.png",
+      "name": "Медная крышка",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 55,
+        "width": 212,
+        "height": 145
+      },
+      "bytes": 73567
+    },
+    {
+      "file": "ruins_pears.png",
+      "name": "Глиняные груши",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 33,
+        "top": 22,
+        "width": 189,
+        "height": 212
+      },
+      "bytes": 80193
+    },
+    {
+      "file": "ruins_inkstone.png",
+      "name": "Общая тушечница",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 47,
+        "width": 212,
+        "height": 162
+      },
+      "bytes": 68754
+    },
+    {
+      "file": "ruins_copybook.png",
+      "name": "Образец чистописания",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 47,
+        "top": 22,
+        "width": 161,
+        "height": 212
+      },
+      "bytes": 75189
+    },
+    {
+      "file": "ruins_letter.png",
+      "name": "Письмо домой",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 22,
+        "top": 64,
+        "width": 212,
+        "height": 128
+      },
+      "bytes": 60042
+    },
+    {
+      "file": "ruins_apron.png",
+      "name": "Белый передник",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 46,
+        "top": 22,
+        "width": 163,
+        "height": 212
+      },
+      "bytes": 68311
+    },
+    {
+      "file": "ruins_lesson.png",
+      "name": "Кристалл первого урока",
+      "width": 256,
+      "height": 256,
+      "channels": 4,
+      "hasAlpha": true,
+      "bounds": {
+        "left": 57,
+        "top": 22,
+        "width": 142,
+        "height": 212
+      },
+      "bytes": 72178
+    }
+  ]
+}

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Гений Секты · приоритет второй звезды</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f0;color:#1f3330;font:15px/1.45 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+main{width:1080px;margin:34px auto;padding:0 12px 40px}
+h1{font:normal 39px/1.19 Georgia,serif;letter-spacing:-.7px;margin:7px 0}
+.eyebrow{font-size:12px;letter-spacing:1.55px;color:#186252;font-weight:bold}
+p{color:#536762;margin:6px 0 16px}
+nav,footer,.row{display:flex;align-items:center;justify-content:space-between}
+nav{margin:24px 0 14px}nav div{display:flex;gap:4px;padding:4px;background:#e6e9e2;border-radius:10px}
+button,select{font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;border-radius:7px;padding:7px 17px}
+button[aria-pressed=true]{background:#175449;color:white}
+select{border:1px solid #bec9c1;padding:7px 12px;background:#fff;margin-left:10px}
+.panel{background:white;border:1px solid #dfe3dd;border-radius:14px;overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:11px 13px;border-bottom:1px solid #e8ebe6}
+th{font-size:13px;font-weight:600;background:#eff1ec;color:#4b5a56}
+th:first-child,td:first-child{text-align:left;padding-left:22px}
+#overview td:first-child{width:28%;font-weight:600}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#faf9f2}td:last-child,th:last-child{padding-right:22px}
+td em{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:12px}
+.good{color:#076452;font-weight:600}.faint{color:#677873}.late{color:#9e4c2b}
+#caption{font-size:14px;margin:10px 4px 20px}
+summary{cursor:pointer;font-weight:600}
+details{padding:14px 5px;border-top:1px solid #d5dad3}
+.row{margin:12px 0}.row p{margin:0}
+#detail td{padding-top:7px;padding-bottom:7px}
+footer{padding:16px 5px;font-size:14px;border-top:1px solid #d5dad3}
+a{color:#115749;text-underline-offset:3px}
+#overview td:first-child{width:24%}
+td{white-space:nowrap}#overview td{padding-top:15px;padding-bottom:15px}
+.arrow{color:#8e9b91;display:inline-block;margin:0 10px}
+#overview td strong{display:inline-block;min-width:19px}
+#brief{margin:0;padding:13px 22px;color:#23483f;background:#e8f0e9;border-top:1px solid #d5e0d9}
+small{font-size:14px}#detail td{font-size:14px}
+nav button:focus-visible,summary:focus-visible{outline:2px solid #247667;outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">ГЕНИЙ СЕКТЫ &nbsp; / &nbsp; НОВЫЙ БАЛАНС ТЕЛА</div>
+<h1>Приоритет второй звезды</h1>
+<p>Слева прежние цены <b>40 / 80 / 160</b>. Справа <b>40 / 60 / 100</b> с накоплением на II после покупки I.</p>
+<nav>
+<div aria-label="Что сравнить">
+<button aria-pressed="true">Бессмертие</button>
+<button aria-pressed="false">Покупки звёзд</button>
+<button aria-pressed="false">Потери</button>
+</div>
+<label>Удобства<select id="auto"><option value="">Оба режима</option><option value="0">Без покупок удобств</option><option value="1">Автонайм и расписание</option></select></label>
+</nav>
+<div class="panel">
+<table id="overview" aria-label="Прежние и новые результаты"></table>
+<p id="brief" aria-live="polite"></p>
+</div>
+<p id="caption"></p>
+<details id="pairs">
+<summary>Сравнить одинаковые сиды</summary>
+<div class="row"><label>Секта<select id="school"></select></label>
+<label><input id="changed" type="checkbox"> Только пары с разным исходом за 23 часа</label></div>
+<div class="panel"><table id="detail" aria-label="Пары стартов"></table></div>
+<p>Время указано от создания персонажа. Прочерк в графе покупки означает, что бот не получил звезду. Лимит означает остановку без достижения 10.1.</p>
+</details>
+<details>
+<summary>Как устроена проверка</summary>
+<p>20 одинаковых сидов. Каждый раз бот начинает с нуля и получает Гения по правилам игры. В одном режиме он покупает автонайм и расписание, в другом обходится без этих улучшений. Один год занимает 5 секунд. Цель — первый прорыв в бессмертие за 23 часа. За пределами цели наблюдение продолжается до 30 000 лет или 20 жизней.</p>
+<p>После I бот в первую очередь откладывает 60 кармы на II. Резерв на очищение души сохраняется. Остаток после покупки II доступен для обычных покупок сразу. На III бот специально не копит. В прежней серии все звёзды следовали обычной очереди. Сравнение показывает совместное действие новых цен и нового приоритета.</p>
+<p>Все школы проходят общую подготовку. В Культе без Круга его место остаётся свободным. Бонусы самих звёзд, правила вступления и остальные настройки одинаковы.</p>
+</details>
+<footer><span><a href="genius-second.md">Выводы</a> &nbsp; · &nbsp; <a href="genius.html">Предыдущая серия</a></span><span><a href="genius-second-pairs.csv">Пары</a> &nbsp; · &nbsp; <a href="genius-second-runs.csv">Новые старты</a> &nbsp; · &nbsp; <a href="genius-second-lives.csv">Жизни</a></span></footer>
+</main>
+<script>
+'use strict';
+const rows=/*GENIUS_SECOND*/;
+const cohorts=[
+['hidden','Скрытая Секта','#736ca2'],['circle','Культ с Кругом','#9c455d'],['cult','Культ без Круга','#c0808a'],
+['flame','Алое Пламя','#c87847'],['lake','Лунное Озеро','#5486ae'],['jade','Нефритовая Чистота','#33816b']
+];
+const byId=id=>document.getElementById(id);
+const select=byId('auto'),school=byId('school'),changed=byId('changed'),buttons=Array.from(document.querySelectorAll('nav button'));
+cohorts.forEach(([key,name])=>school.add(new Option(name,key)));
+let tab=0;
+const fmt=n=>n===null?'—':String(n).replace('.',',');
+function clock(y){
+    if(y===null)return '—';
+    const m=Math.round(y/12);
+    return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+}
+function median(rows,k){
+    const a=rows.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);
+    return a.length?(a[a.length>>1]+a[(a.length-1)>>1])/2:null;
+}
+function table(id,labels,rows){
+    const t=byId(id);
+    t.innerHTML='<thead><tr>'+labels.map(a=>'<th scope="col">'+a+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+
+function compare(a,b,format=fmt){
+    return '<span class="faint">'+format(a)+'</span><span class="arrow">→</span><strong>'+format(b)+'</strong>';
+}
+const count=(xs,f)=>xs.filter(f).length;
+const by23=r=>r.star2Year!==null&&r.star2Year<=16560;
+const final=r=>r.reached?clock(r.years):'Лимит';
+const unit=(n)=>n%10===1&&n%100!==11?'старт':n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?'старта':'стартов';
+function redraw(){
+    const a=rows.filter(r=>select.value===''||r.old.auto===+select.value);
+    const group=key=>a.filter(r=>r.school===key);
+    const n=group('hidden').length;
+    const columns=[
+        ['Секта','За 23 часа','До 10.1 всего','Время до 10.1','С II или III за 23 ч'],
+        ['Секта','II за 23 ч','II всего','Время до II','III за 23 ч','III всего'],
+        ['Секта','Смерти','Рассеивания','Откаты демона','Время в других телах']
+    ][tab];
+    const values=cohorts.map(([key,title,color])=>{
+        const current=group(key),a=current.map(x=>x.old),b=current.map(x=>x.now);
+        const label='<em style="background:'+color+'"></em>'+title;
+        const both=(f,format)=>compare(f(a),f(b),format);
+        const totals=(f,format)=>both(xs=>count(xs,f),format);
+        const med=(k,format)=>both(xs=>median(xs,k),format);
+        if(tab===1)return [label,totals(by23),totals(r=>r.peakStars>=2),med('star2Year',clock),totals(r=>r.thirdBy23),totals(r=>r.peakStars===3)];
+        if(tab===2)return [label,med('deaths'),med('retires'),med('falls'),med('returnYears',clock)];
+        return [label,totals(r=>r.within23,x=>x+'/'+n),totals(r=>r.reached),both(xs=>median(xs.filter(r=>r.reached),'years'),clock),totals(r=>r.within23&&r.peakStars>=2)];
+    });
+    table('overview',columns,values);
+    const x=a.map(r=>r.old),y=a.map(r=>r.now);
+    const gained=count(a,r=>r.now.within23>r.old.within23);
+    const lost=count(a,r=>r.old.within23>r.now.within23);
+    const line=[
+        'За 23 часа успели только на новых условиях — '+gained+', только на прежних — '+lost+'. Всего побед за 23 часа — '+count(x,r=>r.within23)+' → '+count(y,r=>r.within23)+' из '+a.length+'.',
+        'Суммарно за 23 часа II получили '+count(x,by23)+' → '+count(y,by23)+' из '+a.length+'. До бессмертия с III за это время дошли '+count(x,r=>r.within23&&r.peakStars===3)+' → '+count(y,r=>r.within23&&r.peakStars===3)+'.',
+        'За всё наблюдение во всех шести группах зарегистрировано '+x.reduce((s,r)=>s+r.falls,0)+' → '+y.reduce((s,r)=>s+r.falls,0)+' откатов.'
+    ][tab];
+    byId('brief').textContent=line;
+    byId('caption').textContent='В каждой строке по '+n+' '+unit(n)+'. '+[
+        'Время до 10.1 — медиана среди дошедших с учётом подготовки. Последняя колонка учитывает только победы за 23 часа при наличии II или III.',
+        'Время до II — медиана среди купивших её. В число получивших II входят и те, кто успел купить III.',
+        'Медианы по всем стартам до победы или остановки. Время в других телах включает только жизни после первого выбора Гения.'
+    ][tab];
+    const detail=group(school.value).filter(x=>!changed.checked||x.now.within23!==x.old.within23).map(({old:r,now:s})=>
+        [r.seed,r.auto?'Да':'Нет',compare(r,s,final),compare(r.star2Year,s.star2Year,clock),compare(r.star3Year,s.star3Year,clock),compare(r.falls,s.falls)]);
+    table('detail',['Сид','Удобства','10.1','Время до II','Время до III','Откаты'],detail);
+    if(!detail.length)byId('detail').tBodies[0].innerHTML='<tr><td colspan="6">В выбранных парах исход за 23 часа совпал.</td></tr>';
+}
+buttons.forEach((b,i)=>b.onclick=()=>{
+    tab=i;
+    buttons.forEach((el,j)=>el.setAttribute('aria-pressed',String(j===tab)));
+    redraw();
+});
+select.onchange=school.onchange=changed.onchange=redraw;
+redraw();
+</script>
+</body>
+</html>

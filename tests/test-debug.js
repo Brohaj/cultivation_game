@@ -11,8 +11,6 @@ const path = require('path');
     await page.waitForSelector('#btn-accept-root', { state: 'visible', timeout: 5000 });
     await page.evaluate(() => { acceptRoot('common'); });
     await page.waitForTimeout(300);
-    await page.evaluate(() => { closeIntroModal(); });
-    await page.waitForTimeout(300);
     await page.evaluate(() => { setDebugSpeed(10); });
 
     // Проверяем каждую секунду

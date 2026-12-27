@@ -86,13 +86,23 @@ function toggleLogTimeMode() {
         const txt = entry.dataset.text;
         if (txt) {
             const label = logTimeMode === "char" ? `${a} л.` : `${y} г.`;
-            entry.textContent = `[${label}] ${txt}`;
+            const time = entry.querySelector(".lore-time");
+            if (time) time.textContent = "[" + label + "] ";
+            else entry.textContent = `[${label}] ${txt}`;
         }
     }
     if (followedBottom) _scrollLogToBottom(false);
 }
 
-function addLog(text, type = "system") {
+function _setLogMetadata(entry, meta) {
+    if (!meta) return;
+    if (typeof meta.important === "boolean") entry.dataset.important = meta.important ? "1" : "0";
+    if (meta.trip) entry.dataset.trip = meta.trip;
+    if (meta.tripName) entry.dataset.tripName = meta.tripName;
+    if (meta.breakTrip) entry.dataset.breakTrip = "1";
+}
+
+function addLog(text, type = "system", meta) {
     const log = document.getElementById("event-log");
     if (!log) return;
     const follow = _isLogFollowing();
@@ -102,7 +112,9 @@ function addLog(text, type = "system") {
     entry.dataset.worldYear = game.years;
     entry.dataset.charAge = game.characterAge();
     entry.dataset.text = text;
+    _setLogMetadata(entry, meta);
     entry.textContent = `[${_getLogTimeLabel()}] ${text}`;
+    if (type.startsWith("lore-")) decorateLoreLog(entry, type);
     log.appendChild(entry);
 
     // При чтении старой истории не сдвигаем прокрутку и не удаляем её записи.

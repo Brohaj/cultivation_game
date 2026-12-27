@@ -1,0 +1,19 @@
+[
+  {
+    "name": "По ситуации",
+    "mode": "adaptive",
+    "buySlots": false
+  },
+  {
+    "name": "Дыхание и медитация",
+    "mode": "strict",
+    "techniques": ["basic_breathing", "jade_meditation"],
+    "buySlots": false
+  },
+  {
+    "name": "Дыхание и долголетие",
+    "mode": "strict",
+    "techniques": ["wood_rejuvenation", "basic_breathing", "jade_meditation"],
+    "buySlots": false
+  }
+]

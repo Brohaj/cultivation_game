@@ -12,16 +12,15 @@ EVENTS.push(
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 8 && g.years - (g.flags._cd_mountain_storm || 0) >= 50,
         effect: (g) => {
             g.flags._cd_mountain_storm = g.years;
-            const bonus = eventQiBonus(g,0.03);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.03);
+            return formatQiGain(qiGain);
         }
     },
 
     // --- 14. Древний обелиск ---
     {
         id: "ancient_obelisk",
-        text: "Каменный обелиск посреди поляны. Письмена стёрты до неузнаваемости. Руку покалывает, когда касаешься. Ничего не понятно, но хочется стоять и смотреть. Как будто что-то вот-вот станет понятным.",
+        text: "Письмена на обелиске давно стёрлись. Вы провели пальцем по гладкому камню. На каждом повороте кисть сама меняла нажим.",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 9 && g.years - (g.flags._cd_ancient_obelisk || 0) >= 50,
         effect: (g) => {
@@ -30,26 +29,26 @@ EVENTS.push(
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
                 return `${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
-            return "Что-то вот-вот станет понятным. Но не сегодня.";
+            return "Один знак вы так и не смогли закончить. Рука всякий раз останавливалась.";
         }
     },
 
     // --- 15. Храпящий старейшина ---
     {
         id: "snoring_elder",
-        text: "Старейшина секты заснул посреди собственной лекции о «Неколебимой Воле». Ученики сидят не шевелясь — боятся разбудить. Храп усиливается. Кто-то хихикнул. И тут же перестал.",
+        text: "Старейшина заснул посреди лекции о Неколебимой Воле. Ученики замерли. С задней скамьи донёсся смешок.",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 7 && g.sect && g.years - (g.flags._cd_snoring_elder || 0) >= 50,
         effect: (g) => {
             g.flags._cd_snoring_elder = g.years;
-            return "Неколебимая Воля. В буквальном смысле.";
+            return "«А вот у тебя, — сказал старейшина, не открывая глаз, — пока колеблется».";
         }
     },
 
     // --- 16. Лепестки с неба ---
     {
         id: "petals_from_sky",
-        text: "Белые лепестки падали с ясного неба. Ни ветра, ни деревьев вокруг. Лепестки таяли, не долетая до земли. Кто-то наверху медитирует... или плачет.",
+        text: "Посреди голой равнины с неба посыпались белые лепестки. Вы подставили ладони. Лепестки таяли ещё в воздухе.",
         type: "event",
         condition: (g) => g.realmIndex >= 5 && g.realmIndex <= 9 && g.years - (g.flags._cd_petals || 0) >= 50,
         effect: (g) => {
@@ -58,35 +57,35 @@ EVENTS.push(
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
                 return `${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
-            return "Красота, которую нельзя объяснить.";
+            return "За воротом всё же нашёлся один.";
         }
     },
 
     // --- 17. Колокол в тумане ---
     {
         id: "bell_in_fog",
-        text: "Один удар колокола из тумана. Низкий, протяжный. Вы замерли, ожидая второго удара. Его не было. Тишина после звука оказалась громче самого звука.",
+        text: "Из тумана донёсся удар колокола. Вы остановились в ожидании второго.",
         type: "event",
         condition: (g) => g.realmIndex >= 5 && g.realmIndex <= 9 && g.years - (g.flags._cd_bell_fog || 0) >= 50,
         effect: (g) => {
             g.flags._cd_bell_fog = g.years;
-            return "Иногда тишина говорит больше слов.";
+            return "К вечеру туман рассеялся. По обе стороны тропы до самого горизонта тянулись рисовые поля.";
         }
     },
 
     // --- 18. Отражение в озере ---
     {
         id: "lake_reflection",
-        text: "В озере ваше отражение выглядело иначе. Старше? Мудрее? Сильнее? Вы моргнули — и увидели себя обычного. Но ощущение осталось.",
+        text: "Вы наклонились над озером. В отражении у вас на висках серебрилась седина. Вы коснулись волос.",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 8 && g.years - (g.flags._cd_lake_reflection || 0) >= 50,
         effect: (g) => {
             g.flags._cd_lake_reflection = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.03);
-                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Может, отражение знало больше вас.`;
+                return `Рука в воде не поднялась. ${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
-            return "Может, отражение знало больше вас.";
+            return "Рука в воде не поднялась.";
         }
     },
 
@@ -103,23 +102,23 @@ EVENTS.push(
                 return "Пока суп варился, под окном собралась очередь. Пришлось поверить на слово, что пахнет восхитительно.";
             }
             if (known) return "В этот раз на полях приписано мелким почерком «Солить в самом конце». Вы так и сделали. Стало лучше.";
-            return "К вечеру вы выскребли котелок до блеска. Не всякий свиток содержит технику. Но этот суп вы запомните.";
+            return "К вечеру вы выскребли котелок до блеска. На свитке расплылась тушь. Но этот суп вы запомните.";
         }
     },
 
     // --- 20. Два облака ---
     {
         id: "two_clouds",
-        text: "Два облака плыли навстречу друг другу. Столкнулись. Одно поглотило другое и стало вдвое больше. Вы смотрели на это минут десять. Это точно метафора. Но чего — вы так и не поняли.",
+        text: "Пастушок задрал голову. «Если два облака сойдутся, какое из них потом пойдёт дальше?»",
         type: "event",
         condition: (g) => g.realmIndex >= 5 && g.realmIndex <= 9 && g.years - (g.flags._cd_two_clouds || 0) >= 50,
         effect: (g) => {
             g.flags._cd_two_clouds = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Может, это и есть ответ.`;
+                return `За спором вы оба промокли до нитки. ${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
-            return "Может, это и есть ответ.";
+            return "За спором вы оба промокли до нитки.";
         }
     }
 );

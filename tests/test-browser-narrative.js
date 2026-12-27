@@ -22,9 +22,14 @@ const { chromium } = require('playwright');
             assert.equal(await toggle.getAttribute('aria-expanded'), String(open));
         }
 
-        await accept.click();
-        await page.locator('#intro-modal button').click();
-        await page.evaluate(() => game.stop());
+        async function beginLife() {
+            await accept.click();
+            assert.equal(await page.locator('.modal-overlay.active').count(), 0);
+            assert.equal(await page.evaluate(() => Boolean(game.spiritualRoot && game.tickTimer && game.yearTimer && !game._paused)), true);
+            await page.evaluate(() => game.stop());
+        }
+
+        await beginLife();
         assert.match(await log.innerText(), /в дупле старого дерева[\s\S]*впервые ощутили ци[\s\S]*духовный корень[\s\S]*Изучена техника/i);
         assert.equal(await toggle.isVisible(), false);
         assert.equal(await page.locator('#read-ascension').isVisible(), false);
@@ -39,9 +44,7 @@ const { chromium } = require('playwright');
         assert.equal(await page.evaluate(() => game.pendingRebirth.bodyId), 'wanderer_disciple');
         await page.locator('.btn-rebirth-go').click();
         await page.locator('.root-card[onclick*="\'common\'"]').click();
-        await accept.click();
-        await page.evaluate(() => game.stop());
-        assert.equal(await page.locator('#intro-modal').isVisible(), false);
+        await beginLife();
         const nextLife = await log.innerText();
         assert.match(nextLife, /Ученик Бродячего Мастера[\s\S]*Учитель всегда шёл[\s\S]*тявкнул лис[\s\S]*духовный корень/i);
         assert.doesNotMatch(nextLife, /в дупле старого дерева|путь без учителя|впервые ощутили ци/i);
@@ -88,6 +91,77 @@ const { chromium } = require('playwright');
         await expectStory(false);
         assert.deepEqual(errors, []);
         console.log('PASS После перезагрузки на ширине 390 px сохранённая сцена читается до последней строки');
+
+        await page.evaluate(() => {
+            game.reset(); game.stop(); game.selectSpiritualRoot('common');
+            game.realmIndex = 5; game.years = 200; game.strength = 1; game.stones = 50;
+            game.joinSect('jade_purity');
+            game.flags.ancient_step = 3; game.flags.sect_crisis_step = 2;
+            game.addAdventureRumor('crane_peak'); game.addAdventureRumor('elder_betrayal');
+            switchTab('adventures'); updateUI();
+        });
+        const peak = page.locator('#adventure-card-crane_peak');
+        const trail = page.locator('#adventure-card-elder_betrayal');
+        assert.doesNotMatch(await peak.innerText(), /голем|тоннел|страж|мощь|босс/i);
+        assert.doesNotMatch(await trail.innerText(), /\sЛю(?:\s|[.,])|предател|ущелье|мощь|босс/i);
+        await page.evaluate(() => {
+            EVENT_CHAINS.find(e => e.chainId === 'ancient' && e.step === 4).effect(game);
+            EVENT_CHAINS.find(e => e.chainId === 'sect_crisis' && e.step === 3).effect(game);
+            renderAdventures();
+        });
+        assert.match(await peak.innerText(), /голем/i);
+        assert.match(await trail.innerText(), /старейшина Лю/i);
+        for (const card of [peak, trail]) {
+            assert.doesNotMatch(await card.innerText(), /мощь|босс|тоннел|подношен|награда|алтарь/i);
+        }
+        await peak.locator('button').click();
+        await peak.locator('.adventure-choice-reqs').first().waitFor();
+        assert.match(await peak.innerText(), /Боевая мощь: нужно \d+/);
+        assert.match(await peak.innerText(), /Цена: 50 камней/);
+        assert.deepEqual(errors, []);
+        console.log('PASS Слухи помнят встречу, проверка и цена видны на этапе выбора');
+
+        await page.evaluate(() => {
+            game.expeditionCompletions.spirit_forest = 10;
+            game.addAdventureRumor('ascend_spirit_forest');
+            renderAdventures();
+        });
+        const rumors = page.locator('.adventure-rumor');
+        assert.ok(await rumors.count() >= 2);
+        assert.equal(await rumors.locator('button').count(), 0);
+        assert.equal(await page.getByText('Сначала завершите текущее приключение', { exact: true }).count(), 1);
+        assert.match(await page.locator('#adventure-card-ascend_spirit_forest').innerText(), /300 камней, 50 эссенции, 50 пыли/);
+        assert.doesNotMatch((await rumors.allInnerTexts()).join(' '), /путь секты|Дао уже на пределе/);
+        await page.evaluate(() => {
+            game.daoLevel = game.getDaoLevelCap();
+            game.daoProgress = game.daoNeeded() - 1;
+            renderAdventures();
+        });
+        assert.doesNotMatch((await rumors.allInnerTexts()).join(' '), /путь секты|Дао уже на пределе/);
+        assert.deepEqual(errors, []);
+        console.log('PASS У слухов одна общая подсказка о занятом герое, цены остаются на карточках');
+
+        await page.evaluate(() => {
+            game.reset(); game.stop(); game.selectSpiritualRoot('common');
+            game.realmIndex=3; game.years=370; game.spirit=20;
+            game.addAdventureRumor('abandoned_temple'); game.acceptAdventure('abandoned_temple');
+            game.chooseAdventureOption(0,1); game.chooseAdventureOption(0,2);
+            switchTab('adventures'); updateUI();
+        });
+        await page.getByRole('button',{name:/Поклониться и уйти/}).click();
+        assert.match(await page.locator('.adventure-last-ending').innerText(),/девять лет/);
+        await page.evaluate(() => {game.years+=9; game.tickAdventures(); updateUI();});
+        await page.locator('#adventure-card-ninth_lantern button').click();
+        await page.getByRole('button',{name:/Поселиться в девятом доме/}).click();
+        assert.equal(await page.evaluate(()=>game.hasTechnique('ninth_flame')),false);
+        await page.evaluate(() => {game.years+=3; game.tickAdventures(); updateUI();});
+        assert.match(await page.locator('.adventure-last-items').innerText(),/Девятый огонь/);
+        await page.evaluate(() => switchTab('techniques'));
+        const flame = await page.locator('#tech-card-ninth_flame').innerText();
+        assert.match(flame,/Дао/);
+        assert.match(flame,/Сохранение ци/);
+        assert.deepEqual(errors, []);
+        console.log('PASS Поклон открывает Девятый фонарь. После трёх зим доступна техника хранителей');
     } finally {
         await browser.close();
     }

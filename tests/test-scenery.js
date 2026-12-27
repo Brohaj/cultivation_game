@@ -148,7 +148,6 @@ async function screenshot(page, filename) {
         });
         await page.goto(pathToFileURL(path.join(PROJECT_ROOT, entry)).href);
         await page.locator('#btn-accept-root').click();
-        await page.locator('#intro-modal button').click();
         await page.evaluate(saved => {
             game.stop(); applyLoadedState(saved); game.pause();
             let seed = 12345;

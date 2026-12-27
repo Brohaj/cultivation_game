@@ -7,67 +7,65 @@ EVENTS.push(
     // --- 1. Рассвет над долиной ---
     {
         id: "valley_dawn",
-        text: "Первые лучи солнца окрасили туман в золото. Долина внизу дышала покоем. Вы забыли, зачем встали так рано — и просто стояли, глядя.",
+        text: "Солнце осветило туман в долине. Пока вы стояли на пороге, из него одна за другой выплыли крыши.",
         type: "event",
         condition: (g) => g.realmIndex <= 5 && g.years - (g.flags._cd_valley_dawn || 0) >= 50,
         effect: (g) => {
             g.flags._cd_valley_dawn = g.years;
-            const bonus = eventQiBonus(g,0.03);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.03);
+            return formatQiGain(qiGain);
         }
     },
 
     // --- 2. Дождь на черепице ---
     {
         id: "rain_on_tiles",
-        text: "Дождь стучит по черепице. Запах мокрой земли, прохлада. Идеальный день для того, чтобы никуда не идти и ни о чём не думать.",
+        text: "Дождь стучит по черепице. Под самую звонкую каплю вы подставили пустую чашу.",
         type: "event",
         condition: (g) => g.realmIndex <= 4 && g.years - (g.flags._cd_rain_on_tiles || 0) >= 50,
         effect: (g) => {
             g.flags._cd_rain_on_tiles = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Иногда покой — лучший учитель.`;
+                return `К вечеру вы уже различали на слух, сколько в ней воды. ${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
-            return "Иногда покой — лучший учитель.";
+            return "К вечеру вы уже различали на слух, сколько в ней воды.";
         }
     },
 
     // --- 3. Пьяный культиватор ---
     {
         id: "drunk_cultivator",
-        text: "Мужик в рваном халате лежал в канаве и декламировал стихи. «Дао — как вода! Вода — как вино! Вино — как Дао!» На удивление, в его словах было зерно истины.",
+        text: "Из канавы доносились стихи. «Дао — как вода! Вода — как вино! Вино — как Дао!»",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 5 && g.years - (g.flags._cd_drunk_cultivator || 0) >= 50,
         effect: (g) => {
             g.flags._cd_drunk_cultivator = g.years;
             if (g.realmIndex >= 3 && g.sect) {
                 const bonus = Math.floor(g.daoNeeded() * 0.02);
-                return `${g.formatDaoGain(g.addDaoProgress(bonus))}. Мудрость приходит из неожиданных мест.`;
+                return `На третьем круге вы подпевали. ${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
-            return "Мудрость приходит из неожиданных мест.";
+            return "На третьем круге вы подпевали.";
         }
     },
 
     // --- 4. Ночной рынок ---
     {
         id: "night_market_filler",
-        text: "Ночной рынок! Фонари, запах жареного теста, зазывалы. Вы купили сахарного дракона на палочке и съели его, глядя на звёзды. Хороший вечер. Из тех, что не хочется заканчивать.",
+        text: "На ночном рынке вы купили сахарного дракона на палочке. Съели хвост и долго глядели на огни сквозь янтарные крылья.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 6 && g.years - (g.flags._cd_night_market_filler || 0) >= 50,
         effect: (g) => {
             g.flags._cd_night_market_filler = g.years;
-            const bonus = eventQiBonus(g,0.02);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.02);
+            return formatQiGain(qiGain);
         }
     },
 
     // --- 5. Журавли летят на юг ---
     {
         id: "cranes_south",
-        text: "Клин журавлей тянулся к югу. Один отстал — крыло задевало облака. Но он догнал. Почему-то после этого стало спокойнее на душе.",
+        text: "Клин журавлей потянулся к югу. Один отстал. Вы проводили его взглядом до самого перевала. Успел.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 5 && g.years - (g.flags._cd_cranes_south || 0) >= 50,
         effect: (g) => {
@@ -76,9 +74,8 @@ EVENTS.push(
                 const bonus = Math.floor(g.daoNeeded() * 0.03);
                 return `${g.formatDaoGain(g.addDaoProgress(bonus))}`;
             }
-            const bonus = eventQiBonus(g,0.03);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.03);
+            return formatQiGain(qiGain);
         }
     },
 
@@ -97,14 +94,13 @@ EVENTS.push(
     // --- 7. Спящий кот-дух ---
     {
         id: "sleeping_spirit_cat",
-        text: "Кот с двумя хвостами спал на тёплом камне у дороги. Вы сели рядом. Он приоткрыл один глаз, зевнул и снова уснул. Мудрый зверь. Вы почувствовали, что вас только что оценили... и признали неинтересным.",
+        text: "Двухвостый кот дремал на тёплом камне. Когда вы сели рядом, он нехотя убрал один хвост.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 4 && g.years - (g.flags._cd_sleeping_spirit_cat || 0) >= 50,
         effect: (g) => {
             g.flags._cd_sleeping_spirit_cat = g.years;
-            const bonus = eventQiBonus(g,0.02);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.02);
+            return formatQiGain(qiGain);
         }
     },
 
@@ -123,7 +119,7 @@ EVENTS.push(
     // --- 9. Старая чайная ---
     {
         id: "old_teahouse",
-        text: "Чайная на перекрёстке. Старик-хозяин молча налил чай. Вы молча выпили. Он молча кивнул. Сказать было нечего. И не надо было.",
+        text: "В чайной на перекрёстке вы молча выпили три чашки чая. Для четвёртой хозяин принёс подушку под спину.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 5 && g.years - (g.flags._cd_old_teahouse || 0) >= 50,
         effect: (g) => {
@@ -144,33 +140,32 @@ EVENTS.push(
         condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 7 && g.years - (g.flags._cd_starry_night || 0) >= 50,
         effect: (g) => {
             g.flags._cd_starry_night = g.years;
-            const bonus = eventQiBonus(g,0.03);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.03);
+            return formatQiGain(qiGain);
         }
     },
 
     // --- 11. Курица переходит дорогу ---
     {
         id: "chicken_crosses_road",
-        text: "Обычная курица перешла дорогу прямо перед вами. Остановилась. Посмотрела. Ушла. Вы десять минут думали, зачем она это сделала.",
+        text: "Курица перешла дорогу прямо перед вами. Остановилась и оглянулась. Вы тоже остановились.",
         type: "event",
         condition: (g) => g.realmIndex <= 3 && g.years - (g.flags._cd_chicken || 0) >= 50,
         effect: (g) => {
             g.flags._cd_chicken = g.years;
-            return "Некоторые загадки не имеют ответа.";
+            return "Тогда она перешла обратно.";
         }
     },
 
     // --- 12. Ребёнок и жаба ---
     {
         id: "kid_and_toad",
-        text: "Мальчишка сидел на корточках перед жабой и показывал ей боевую стойку. Жаба моргнула и ускакала. «Ну и ладно!» — крикнул он вслед. «Ты просто не готова!» Жаба не возразила.",
+        text: "Мальчишка на корточках показывал жабе боевую стойку. Жаба моргнула и ускакала. «Ну и ладно! Ты просто не готова!»",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 4 && g.years - (g.flags._cd_kid_toad || 0) >= 50,
         effect: (g) => {
             g.flags._cd_kid_toad = g.years;
-            return "Невинность — тоже форма Дао.";
+            return "Через канаву он перепрыгнул в точности как она.";
         }
     }
 );

@@ -3,6 +3,22 @@
 // Зависит от: game/state.js, game/formulas.js, game/techniques.js
 // ============================================================
 
+// Метка относится ко всей сцене, включая реплику после выдачи награды.
+// У одноразовых сюжетных откликов и открытий есть собственные ключи.
+const CHRONICLE_EVENTS = new Set([
+    "disciple_help_in_courtyard", "fox_demon_echo", "apothecary_return", "caravan_ally_return",
+    "elder_patriarch_reveal", "granny_return", "hermit_master_return", "star_prophecy_fulfilled",
+    "torn_scroll", "torn_scroll_2", "sect_recruitment", "abyss_forbidden_tome",
+    "artifact_trial_reward", "artifact_heavenly", "wandering_blacksmith_grid",
+    "find_weapon", "find_armor", "find_accessory", "find_treasure",
+]);
+
+function chronicleEventMeta(event) {
+    const important = event.important ?? (event.type === "danger" || event.type === "breakthrough" ||
+        !!event.chainId || event.id?.startsWith("rebirth_") || CHRONICLE_EVENTS.has(event.id));
+    return { important };
+}
+
 Object.assign(game, {
     // === ЭПОХИ ===
 
@@ -21,11 +37,6 @@ Object.assign(game, {
         const era = ERAS.find(e => e.id === eraId);
         if (!era) return false;
         return this.years >= era.startYear;
-    },
-
-    // Бонус к слотам техник (+1 с Эпохи Конфликта)
-    getEraTechSlotBonus() {
-        return this.hasReachedEra("conflict") ? 1 : 0;
     },
 
     // Бонус к доходу камней (+1 с Золотой Эры)
@@ -65,53 +76,52 @@ Object.assign(game, {
     _onEraChange(era) {
         const messages = {
             conflict: [
-                "Старые обиды между сектами, тлевшие поколениями, вспыхнули открытым пламенем. Караваны горят на горных перевалах, а в тавернах шепчутся о том, кто нанёс первый удар.",
-                "Дороги стали опасны. Но в хаосе — и возможности: забытые тайники, заброшенные наследия павших мастеров."
+                "У чайной на перевале повесили вторую доску для объявлений. На одной ищут попутчиков, на другой — пропавших.",
+                "Каждое утро седая женщина стирает имя сына со второй доски и пишет его на первой."
             ],
             invasion: [
-                "Бездна разверзлась без предупреждения. Чёрный туман хлынул из разломов, и с ним — существа, которым нет имени на человеческом языке. Малые секты исчезли за одну ночь.",
-                "Впервые за тысячелетия праведные и демонические культиваторы сражаются плечом к плечу. Каждый вздох ци отдаёт гарью."
+                "Ворота на перевале держат вместе праведные и демонические культиваторы. На ночь они меняются караулами.",
+                "В чайной кипятят воду для раненых. Даже у свежей ци привкус гари."
             ],
             golden: [
-                "Нашествие разбилось о единство сект. Из пепла войны расцвела невиданная эра — алхимики варят эликсиры из трофейных материалов, а забытые тайные царства открываются одно за другим.",
-                "Ци течёт рекой, чистая и обильная, словно сами Небеса благословили мир за стойкость."
+                "За одним столом в чайной старые враги спорят, кому достались лучшие трофеи. Хозяйка вывешивает у входа дощечку.",
+                "«За разбитую посуду обе стороны платят поровну»."
             ],
             twilight: [
-                "Когда Золотая Эра угасла, в мире появились трещины, которых раньше не было. Сквозь них просочилось нечто древнее — не энергия, а память о временах, когда законы ещё не устоялись. Там, где она касается мира, вещи начинают вести себя неправильно — слишком рано, слишком поздно, или вовсе не так.",
-                "Древние артефакты откликнулись первыми. Говорят, некоторые из них вновь обрели забытые свойства, неподвластные обычной логике."
+                "На Небесном Аукционе бронзовое зеркало показало, как его отливают. Мастер в отражении вдруг обернулся.",
+                "Хозяин торгов накрыл зеркало шёлком. Из-под ткани ещё долго доносился стук молотка."
             ],
             heavenly_schism: [
-                "Небесный Двор — вечная твердыня, что стояла над миром как закон над хаосом — раскололся. Бессмертные, некогда хранившие равновесие, обратили силу друг против друга.",
-                "Горы рассыпаются от отголосков их битв. Реки текут вспять. Звёзды гаснут среди бела дня. Смертные — лишь пыль между жерновами."
+                "На рассвете в долину спустились два посланника с противоречащими друг другу указами. На обоих подлинная печать Двора.",
+                "К вечеру река потекла вспять. Оба посланника отправились искать переправу."
             ],
             desolation: [
-                "Война бессмертных выпила мир досуха. В горах иссякли духовные жилы. От великих залов сект остались каменные ступени.",
+                "От главного зала на перевале остались только ступени.",
                 "Уцелевшие наставники смели пепел со ступеней и рассадили на них учеников. На первый урок каждый принёс по горсти земли для нового сада."
             ],
             awakening: [
-                "Печати лопнули. Существа, заточённые в незапамятные времена, вырвались на свободу. Некоторые безумны от тысячелетий одиночества. Другие несут мудрость, которую мир давно забыл.",
-                "Мир начинает вспоминать, каким он был до людей. И это знание — не утешительно."
+                "В долину спустился великан и попросил назвать гору, на которой стоит. Ответа он не понял.",
+                "Пастух вывел палкой на земле старое имя с межевого камня. Великан сел на траву и заплакал."
             ],
             immortal_war: [
-                "Кланы бессмертных вцепились друг другу в глотки за осколки Небесного Дао. Пространство рвётся, как мокрая бумага. Каждый день мир становится немного меньше.",
-                "Небо трескается во время их сражений. Законы, казавшиеся вечными, начинают сбоить."
+                "По ночам в море теряются корабли. На картах ещё отмечены созвездия, которых уже нет.",
+                "Вчера старый кормчий провёл флотилию домой по отражению звёзд в древнем бронзовом зеркале."
             ],
             new_order: [
-                "Из пепла поднялся новый Небесный Двор. Девять Мудрецов установили законы, которые невозможно нарушить. Ци течёт ровно, дороги безопасны.",
-                "Но те, кто помнит прежний мир, чувствуют: этот порядок не рождён — он навязан. И не все уверены, что его можно выдержать вечно."
+                "На перевале разобрали последнюю заставу. Караваны идут без охраны.",
+                "У бывшего стражника спрашивают, что он теперь будет делать. «Сначала пройду по этой дороге до конца»."
             ],
             dao_erosion: [
-                "Само Небесное Дао — основа всех законов реальности — начало разрушаться. Не из-за войны, не из-за демонов. Просто… износилось, как старая ткань.",
-                "Техники работают иначе, чем должны. Причина и следствие меняются местами. Сильнейшие культиваторы ищут путь за пределы — в Изначальный Хаос, откуда всё началось."
+                "В чайной на перевале раздался звон разбитой посуды. Только тогда чашка соскользнула с края стола.",
+                "Сильнейшие мастера ищут выход в Изначальный Хаос."
             ],
             chaos: [
-                "Границы рухнули. Энергия Изначального Хаоса — сырая, необузданная, старше самих Небес — затопила реальность. Слабые обращаются в прах от одного прикосновения этой силы.",
-                "Результаты больше не соответствуют действиям. Система перестала быть системой. Но для тех, кто выстоит — пределов больше нет. Или больше нет самого «предела»."
+                "От прежних небес осталась полоска света над горами. За ней уже различимы берега других миров.",
+                "На перевале пахнет дымом. Кто-то поставил воду для чая."
             ]
         };
         // Механические бонусы (перманентные)
         const bonuses = {
-            conflict:        "Мир изменился: +1 слот техники.",
             golden:          "Мир изменился: +1 камень дохода в год.",
             twilight:        "Мир изменился: артефакты высших рангов могут нести редкие свойства.",
             heavenly_schism: "Мир изменился: +1 слот формации.",
@@ -124,11 +134,11 @@ Object.assign(game, {
 
         const lines = messages[era.id];
         if (lines) {
-            addLog(lines[0], "reward");
-            if (lines[1]) addLog(lines[1], "breakthrough");
+            addLog(lines[0], "reward", { important: true });
+            if (lines[1]) addLog(lines[1], "breakthrough", { important: true });
         }
         if (bonuses[era.id]) {
-            addLog(bonuses[era.id], "system");
+            addLog(bonuses[era.id], "system", { important: true });
         }
     },
 
@@ -137,7 +147,7 @@ Object.assign(game, {
     checkWorldEvent() {
         if (this.worldEvent) {
             if (this.years >= this.worldEvent.startYear + this.worldEvent.duration) {
-                addLog(`Мировое событие «${this.worldEvent.name}» завершилось.`, "system");
+                addLog(`Мировое событие «${this.worldEvent.name}» завершилось.`, "system", { important: true });
                 this.worldEvent = null;
             }
             return;
@@ -158,9 +168,8 @@ Object.assign(game, {
             color: we.color
         };
         this.lastWorldEventYear = this.years;
-        addLog(`Мировое событие · ${we.name}`, "breakthrough");
-        addLog(we.description, "system");
-        addLog(`Продлится ${countedResource(we.duration, "years")}.`, "system");
+        addLog(`Мировое событие · ${we.name}. ${we.description} Продлится ${countedResource(we.duration, "years")}.`,
+            "breakthrough", { important: true });
     },
 
     // === ДОСТИЖЕНИЯ ===
@@ -183,7 +192,7 @@ Object.assign(game, {
         this.prestige.permanentMilestones.push(m.id);
         const tierInfo = MILESTONE_TIERS[m.tier] || MILESTONE_TIERS.bronze;
         const reward = m.unlock ? ` ${m.unlock}` : "";
-        addLog(`${tierInfo.icon} "${m.name}"${reward}`, "breakthrough");
+        addLog(`${tierInfo.icon} "${m.name}"${reward}`, "breakthrough", { important: true });
     },
 
     // === СОБЫТИЯ ===
@@ -209,9 +218,10 @@ Object.assign(game, {
             if (availableEnc.length > 0) {
                 const enc = availableEnc[Math.floor(Math.random() * availableEnc.length)];
                 const logType = enc.type === "danger" ? "danger" : "event";
-                addLog(enc.text, logType);
+                const meta = chronicleEventMeta(enc);
+                addLog(enc.text, logType, meta);
                 const result = enc.effect(this);
-                if (result) addLog(result, logType);
+                if (result) addLog(result, logType, meta);
                 this.checkMilestones();
                 updateUI();
                 return;
@@ -256,10 +266,16 @@ Object.assign(game, {
         // Запоминаем ресурсы для расчёта бонусов
         const savedStones = this.stones;
         const savedPills = this.pills;
+        const savedContribution = this.sect?.contribution;
 
-        addLog(event.text, event.type);
+        const meta = chronicleEventMeta(event);
+        addLog(event.text, event.type, meta);
         const result = event.effect(this);
-        if (result) addLog(result, event.type === "danger" ? "danger" : "reward");
+        if (result) {
+            addLog(result, event.type === "danger" ? "danger" : "reward", meta);
+            if (event.id?.startsWith("rebirth_")) this.recordPersonalEvent("trace", event.text + "\n" + result);
+        }
+        if (this.sect?.contribution !== savedContribution) this._syncSectRank();
 
         // Общий бонус за опасные события (секта + техники + артефакты + формации + тело)
         if (event.type === "danger") {
@@ -270,12 +286,12 @@ Object.assign(game, {
                 if (gainedStones > 0) {
                     const extraStones = Math.max(1, Math.floor(gainedStones * dangerBonus));
                     this.stones += extraStones;
-                    addLog(`Бонус за опасность: ${formatCountedReward(extraStones, "stones")} (+${Math.round(dangerBonus * 100)}%)`, "reward");
+                    addLog(`Бонус за опасность: ${formatCountedReward(extraStones, "stones")} (+${Math.round(dangerBonus * 100)}%)`, "reward", { important: true });
                 }
                 if (gainedPills > 0) {
                     const extraPills = Math.max(1, Math.floor(gainedPills * dangerBonus));
                     this.pills += extraPills;
-                    addLog(`Бонус за опасность: ${formatCountedReward(extraPills, "pills")}`, "reward");
+                    addLog(`Бонус за опасность: ${formatCountedReward(extraPills, "pills")}`, "reward", { important: true });
                 }
             }
         }
@@ -286,8 +302,8 @@ Object.assign(game, {
             if (luckBonus > 0) {
                 const extraStones = Math.floor((this.stones - savedStones) * luckBonus);
                 const extraPills = Math.floor((this.pills - savedPills) * luckBonus);
-                if (extraStones > 0) { this.stones += extraStones; addLog(`Удача: ${formatCountedReward(extraStones, "stones")}`, "reward"); }
-                if (extraPills > 0) { this.pills += extraPills; addLog(`Удача: ${formatCountedReward(extraPills, "pills")}`, "reward"); }
+                if (extraStones > 0) { this.stones += extraStones; addLog(`Удача: ${formatCountedReward(extraStones, "stones")}`, "reward", meta); }
+                if (extraPills > 0) { this.pills += extraPills; addLog(`Удача: ${formatCountedReward(extraPills, "pills")}`, "reward", meta); }
             }
         }
 

@@ -162,7 +162,7 @@ test('Выключатели автоматики переживают загр�
     }
 });
 
-test('Отчёт показывает пороги тела и секты, стоимость, награду и усиление медитации', () => {
+test('Отчёт показывает пороги тела и секты, стоимость, награду и источники накопления ци', () => {
     const ctx = hero();
     ctx.run(`navigator.clipboard={writeText(text){globalThis.report=JSON.parse(text)._computed;return Promise.resolve()}};
         game.prestige.lastBody='wandering_warrior'; game.prestige.bodyAscensions.wandering_warrior=3;
@@ -182,8 +182,76 @@ test('Отчёт показывает пороги тела и секты, ст�
     assert.equal(expeditions.sect_secret_realm.nextAscend, 'нет');
     ctx.run(`game.prestige.expeditionsCompleted=50; game.checkMilestones();
         game.prestige.lastBody='golden_arhat'; game.prestige.bodyAscensions.golden_arhat=3;
-        game.prestige.karmaUpgrades.statSpeed=4; exportDetailedSave();`);
+        game.prestige.karmaUpgrades.enlightenment=4;
+        game.selectedFormations=['bodyPagoda']; game.formations.bodyPagoda=5; exportDetailedSave();`);
     assert.equal(ctx.run('report.expeditionPractice.unlocked'), true);
-    assert.ok(Math.abs(ctx.run('report.statXpSpeedTotal.karma')-.3)<1e-10);
-    assert.equal(ctx.run('report.statXpSpeedTotal.multiplier'), ctx.run('game.getMeditationBoostMultiplier()'));
+    assert.equal(ctx.run('report.qiUpgradeMult'), 1.35); // Архат доводит течение до предельного V уровня
+    assert.equal(ctx.run('report.formationQiMult'), 1.2);
+    ctx.run('game.flags.attemptedBreakthrough=true; exportDetailedSave()');
+    assert.equal(ctx.run('report.formationQiMult'), 1.2);
+    assert.equal(ctx.run('report.qiPerSec'), ctx.run('game.qiPerSec()'));
+    assert.equal(ctx.run('"statXpSpeedTotal" in report'), false);
+});
+
+function qiReport(ctx) {
+    return ctx.run(`globalThis.report=null;
+        prompt=(_,text)=>{globalThis.report=JSON.parse(text)._computed};
+        exportDetailedSave(); report;`);
+}
+
+test('Полная шкала обнуляет прирост и срок накопления, даже если доступная медитация медленная', () => {
+    const ctx = hero();
+    assert.match(qiReport(ctx).bottleneck.join(' '), /SLOW_QI/);
+    ctx.run('game.qi=game.qiNeeded();');
+    const rate = ctx.run('game.getMeditationQiPerSec()');
+    assert.ok(rate > 0);
+    for (const activity of ['meditation', 'dao']) {
+        ctx.run(`game.setActivity('${activity}')`);
+        const report = qiReport(ctx);
+        assert.equal(report.qiPerSec, 0);
+        assert.equal(report.meditationQiPerSec, rate);
+        assert.equal(report.pacing.secsToQiFull, 0);
+        assert.equal(report.pacing.yearsToQiFull, 0);
+        assert.doesNotMatch(report.bottleneck.join(' '), /LIFESPAN|SLOW_QI/);
+    }
+});
+
+test('Пауза, тренировка и ручной поход останавливают прирост, но сохраняют прогноз медитации', () => {
+    const ctx = hero();
+    ctx.run(`game.realmIndex=3; game.spirit=20; game.qi=game.qiNeeded()-game.getMeditationQiPerSec()*15.2;`);
+    const rate = ctx.run('game.getMeditationQiPerSec()');
+    const check = current => {
+        const report = qiReport(ctx);
+        assert.equal(report.qiPerSec, current);
+        assert.equal(report.meditationQiPerSec, rate);
+        assert.equal(report.pacing.secsToQiFull, 16);
+        assert.equal(report.pacing.yearsToQiFull, 4);
+        assert.doesNotMatch(report.bottleneck.join(' '), /LIFESPAN|SLOW_QI/);
+    };
+    check(rate);
+    ctx.run('game.pause()');
+    check(0);
+    ctx.run("game.start();game.setActivity('dao')");
+    check(0);
+    ctx.run("game.setActivity('meditation')");
+    assert.equal(ctx.run("game.startExpedition('spirit_forest')"), true);
+    assert.equal(ctx.run('game.currentActivity'), 'meditation');
+    check(0);
+});
+
+test('Ускорение мира меняет длительность года, но не число лет до заполнения ци и предупреждение о возрасте', () => {
+    const ctx = hero();
+    ctx.run(`game.realmIndex=3; game.spirit=20; game.years=game.birthYear+game.maxAge()-10;
+        game.qi=game.qiNeeded()-game.getMeditationQiPerSec()*30;`);
+    for (const levels of [0, 4]) {
+        ctx.run(`game.prestige.karmaUpgrades.timeFlow=${levels}; game.start();`);
+        const report = qiReport(ctx);
+        assert.equal(report.speedMultiplier, 1 + levels * 0.25);
+        assert.equal(report.pacing.yearsToMaxAge, 10);
+        assert.equal(report.pacing.secsToQiFull, 30);
+        assert.equal(report.pacing.yearsToQiFull, 6);
+        assert.doesNotMatch(report.bottleneck.join(' '), /LIFESPAN/);
+    }
+    ctx.run('game.years+=5');
+    assert.match(qiReport(ctx).bottleneck.join(' '), /LIFESPAN/);
 });

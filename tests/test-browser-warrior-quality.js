@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
         });
         await check('Бонус зависит от опасности самой локации и исчезает при фиксированном качестве', async () => {
             await prepare(1);
-            assert.match(await cave.innerText(), /Риск за поход: 0%/);
+            assert.equal(await cave.locator('.expedition-danger').innerText(), 'Безопасно');
             assert.match(await hint('beast_cave').innerText(), /75% найденных артефактов — духовного качества/);
             assert.match(await hint('immortal_palace').innerText(), /19% найденных артефактов — небесного качества/);
             for (const id of ['spirit_forest', 'heavenly_auction', 'sect_secret_realm']) {

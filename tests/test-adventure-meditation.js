@@ -57,17 +57,33 @@ test('Тренировки силы, духа и удачи не начинаю�
     }
 });
 
-test('Начатый поход по-прежнему приостанавливает медитативную ци во время чтения', () => {
+test('Во время чтения нельзя уйти в поход. Попытка не сбивает ускорение медитации', () => {
     const ctx = craneReady();
     reading(ctx);
-    assert.equal(ctx.run("game.startExpedition('spirit_forest')"), true);
+    assert.equal(ctx.run("game.startExpedition('spirit_forest')"), false);
     assert.equal(ctx.run('game.currentActivity'), 'meditation');
-    assert.equal(ctx.run('game.expedition.autoPractice'), false);
+    assert.equal(ctx.run('game.expedition'), null);
     ctx.run('game.qi=0;game.tick();');
-    assert.equal(ctx.run('game.qi'), 0);
-    ctx.run('game.years+=game.getAdjustedExpeditionDuration();game.tickExpedition();');
-    assert.equal(ctx.run('game.currentActivity'), 'meditation');
+    assert.equal(ctx.run('game.qi'), 2 * ctx.run('game.getMeditationQiPerSec()') / 5);
     assert.equal(ctx.run('game.qiPerSec()'), 2 * ctx.run('game.getMeditationQiPerSec()'));
+});
+
+test('Совмещённые в старом сейве поход и чтение завершаются по очереди без потери оплаченных лет', () => {
+    const ctx = craneReady();
+    reading(ctx);
+    ctx.run("game.years+=7; saveGame()");
+    const saved = ctx.saved();
+    saved.expedition = {locationId:"spirit_forest", startYear:105, travelDuration:10, mode:"regular", autoPractice:false};
+    const journey = createContext(saved);
+    journey.run("applyLoadedState(loadGame()); game.years+=5; game.tickAdventures(); saveGame()");
+    assert.equal(journey.run('game.getAdventureMeditationMultiplier()'),1);
+    const loaded = createContext(journey.saved());
+    loaded.run("applyLoadedState(loadGame()); game.years+=3; game.tickExpedition(); game.tickAdventures()");
+    assert.equal(loaded.run("game.expedition"),null);
+    assert.equal(loaded.run("game.getAdventureMeditationMultiplier()"),2);
+    assert.equal(loaded.run('game.activeAdventures[0].stepStartYear+15-game.years'),8);
+    loaded.run("game.years+=8; game.tickAdventures(); game.tickAdventures()");
+    assert.equal(loaded.run("game.prestige.totalAdventures"),1);
 });
 
 test('JSON-сохранение восстанавливает ускорение и тот же оставшийся срок', () => {

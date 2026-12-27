@@ -1,6 +1,16 @@
 /* Компактные походы; цвета ресурсов и редкости задаёт общая палитра. */
+.ui-v2 .spring-card {
+    color: var(--v2-text); padding: 9px 12px; margin: 0 0 10px;
+    border: 1px solid #735589; border-radius: 6px; background: #281e354d;
+    font-size: 13px; line-height: 1.5;
+}
+.ui-v2 .spring-card p { margin: 6px 0; }
+.ui-v2 .spring-card summary { cursor: pointer; }
+.ui-v2 .spring-card em { color: #c1c9bc; }
+.ui-v2 .spring-card strong, .ui-v2 .spring-card summary, .ui-v2 .spring-badge { color: #d2adff; }
 .ui-v2 #expeditions-list .v2-expedition-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .ui-v2 #expeditions-list .expedition-card { display: flex; flex-direction: column; min-width: 0; min-height: 210px; padding: 11px 13px; margin: 0; }
+.ui-v2 #expeditions-list .expedition-card.expedition-locked { min-height: 0; align-self: start; border-style: dashed; }
 .ui-v2 #expeditions-list .expedition-header { gap: 8px; margin-bottom: 3px; align-items: baseline; }
 .ui-v2 #expeditions-list .expedition-name { font-size: 15px; }
 .ui-v2 #expeditions-list .expedition-duration { flex-shrink: 0; }
@@ -32,10 +42,9 @@
 .ui-v2 #expeditions-list .v2-cave-routes { width: 100%; display: grid; gap: 8px; border-top: 1px solid var(--v2-line); padding-top: 9px; }
 .ui-v2 #expeditions-list .v2-cave-option { display: grid; grid-template-columns: minmax(0, 120px) minmax(0, 1fr); align-items: center; gap: 9px; }
 .ui-v2 #expeditions-list .v2-cave-option .btn { font-size: 12px; min-height: 34px; padding: 6px; white-space: normal; }
-.ui-v2 #expeditions-list .v2-cave-terms { display: grid; gap: 2px; font-size: 12px; color: var(--v2-text); }
+.ui-v2 #expeditions-list .v2-cave-terms { font-size: 12px; color: var(--v2-text); }
 .ui-v2 #expeditions-list .v2-cave-option[data-mode="hunt"] .btn:not(:disabled) { color: #ffccb2; border-color: #9c644a; background: #42291fc9; }
 .ui-v2 #expeditions-list .v2-cave-option[data-mode="hunt"] .btn:hover:not(:disabled) { background: #673720; }
-.ui-v2 #expeditions-list .v2-cave-terms .expedition-danger { font-size: 11px; padding: 0; }
 .ui-v2 #expeditions-list .v2-cave-note { color: var(--v2-muted); font-size: 12px; line-height: 1.4; }
 @media (min-width: 1150px) {
     .ui-v2 #expeditions-list .v2-expedition-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

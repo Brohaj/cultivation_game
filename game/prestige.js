@@ -160,8 +160,8 @@ Object.assign(game, {
                 perks.contributionMult = 1.5;
                 break;
             case "fortuneBreak":
-                perks.demonReduction = 0.5;
-                perks.breakthroughBonus = 0.10;
+                perks.demonReduction = 0.45;
+                perks.breakthroughBonus = 0.08;
                 break;
             case "masterSmith":
                 perks.keepFailstacks = true;
@@ -253,15 +253,16 @@ Object.assign(game, {
         return { base: Math.floor(count / 5), percent };
     },
 
-    calculateKarma(naturalDeath) {
+    calculateKarma(naturalDeath, sources = null) {
         // Минимум realm 3 (Золотое Ядро) для получения кармы
         if (this.realmIndex < 3) return 0;
 
         let karma = 0;
         // Реалм: экспоненциальная прогрессия (—,—,—,4,7,11,17,25,36,50,68,90,118,152,195)
         karma += this.realmIndex;
-        karma += Math.floor(this.characterAge() / 500);
-        karma += Math.floor(this.techniques.length * 0.3);
+        const age = Math.floor(this.characterAge() / 500);
+        const techniques = Math.floor(this.techniques.length * 0.3);
+        karma += age + techniques;
         const milestoneKarma = this.getMilestoneKarma();
         karma += milestoneKarma.base;
         // Прорывы: считаем только с реалма 3+, после Махаяны каждый прорыв ценен
@@ -276,10 +277,9 @@ Object.assign(game, {
         }
         karma += Math.floor(btKarma);
         // Бонус от секты: ранг + нормализованный вклад (до +8 у Главы).
-        if (this.sect) {
-            karma += this.getSectRankIndex();
-            karma += this.getSectContributionKarma();
-        }
+        const rank = this.sect ? this.getSectRankIndex() : 0;
+        const contribution = this.sect ? this.getSectContributionKarma() : 0;
+        karma += rank + contribution;
         // Бонус кармы от тела (базовый + вознесённый) + формации
         const perks = this.getActiveBodyPerks();
         const bodyKarmaBonus = perks.karmaBonus || 0;
@@ -309,12 +309,26 @@ Object.assign(game, {
         }
         // Плата за принятие демона взимается с итога этой жизни, включая семя и естественную смерть.
         if (this.flags.abyssDemonChoice === "accepted") karma = Math.floor(karma * 3 / 5);
+        if (sources) Object.assign(sources, {
+            realm: this.realmIndex, age, techniques, milestones: milestoneKarma.base,
+            breakthroughs: Math.floor(btKarma), rank, contribution, bodyKarmaBonus,
+            formationKarmaBonus, artifactKarmaBonus, sectKarmaMult, milestonePercent: milestoneKarma.percent,
+            seed: !!(this.flags.ancient_tree_seed || this.flags.dao_tree_seed), pact: this.flags.abyssDemonChoice === "accepted"
+        });
         return karma;
     },
 
-    getBodyMilestoneRequirements(body) {
+    getBodyMilestoneRequirements(body, forAscension = false) {
+        // После зачётной жизни в теле можно купить первую звезду на ступени
+        // возврата. Сам выбор тела получает эту льготу только после оплаты.
+        const level = this.getBodyAscensionLevel(body.id);
+        const firstOffer = forAscension && level === 0 && this.getBodyLives(body.id) > 0;
+        const returnRealm = BODY_ASCENSIONS[body.id]?.[firstOffer ? 0 : level - 1]?.perkUpgrade?.returnRealm;
         return (body.requirement?.milestones || []).map(id => {
             const milestone = MILESTONES.find(m => m.id === id);
+            if (milestone?.requiredRealm != null && returnRealm != null) {
+                return { requiredRealm: returnRealm, label: REALMS[returnRealm].name, met: this.realmIndex >= returnRealm };
+            }
             const requiredRealm = milestone?.requiredRealm;
             // Достижения сохраняются, но ступень нужна в конце текущей жизни.
             const met = requiredRealm != null ? milestone.check(this)
@@ -325,11 +339,19 @@ Object.assign(game, {
     },
 
     isBodyUnlocked(bodyId) {
+        return this._meetsBodyRequirements(bodyId, false);
+    },
+
+    isBodyAscensionAvailable(bodyId) {
+        return !!BODY_ASCENSIONS[bodyId] && this._meetsBodyRequirements(bodyId, true);
+    },
+
+    _meetsBodyRequirements(bodyId, forAscension) {
         const body = REBIRTH_BODIES.find(b => b.id === bodyId);
         if (!body) return false;
         if (!body.requirement) return true;
         const req = body.requirement;
-        if (this.getBodyMilestoneRequirements(body).some(r => !r.met)) return false;
+        if (this.getBodyMilestoneRequirements(body, forAscension).some(r => !r.met)) return false;
         // Заканчивающаяся зачётная жизнь учитывается один раз: после beginRebirth
         // она уже внесена в счётчик, при прямом вызове пока только прогнозируется.
         if (req.rebirths && this.getQualifiedRebirths(true) < req.rebirths) return false;
@@ -357,26 +379,13 @@ Object.assign(game, {
             if (upgrade.effect.dust) this.artifactDust += Math.floor(upgrade.effect.dust * effectLevel);
         }
 
-        // Память Пути: стартовый реалм
-        const pathLevel = this.prestige.karmaUpgrades.pathMemory || 0;
-        if (pathLevel > 0) {
-            const realmStarts = [1, 2, 3, 3];
-            const subStarts = [1, 1, 1, 2];
-            const newRealm = realmStarts[pathLevel - 1] || 0;
-            const newSub = subStarts[pathLevel - 1] || 1;
-            if (newRealm > this.realmIndex || (newRealm === this.realmIndex && newSub > this.subLevel)) {
-                this.realmIndex = newRealm;
-                this.subLevel = newSub;
-            }
+        const start = this.getStartingRealmForBody(this.prestige.lastBody);
+        if (start > this.realmIndex) {
+            this.realmIndex = start;
+            this.subLevel = 1;
         }
-
-        // Зов Дао: стартовый уровень Дао
-        const daoCallLevel = this.prestige.karmaUpgrades.daoCall || 0;
-        if (daoCallLevel > 0) {
-            this.daoLevel = Math.max(this.daoLevel, daoCallLevel);
-        }
-
-        // Небесные пилюли: больше не перманентные (v0.61)
+        const gains = this.getKarmaMemoryGains(this.flags.karmaChoices?.focus);
+        for (const [stat, amount] of Object.entries(gains)) this[stat] += amount;
     },
 
     // Обмен ресурсов (Торговец)
@@ -410,6 +419,7 @@ Object.assign(game, {
         // Карма начисляется однажды при входе в модалку, а покупки меняют
         // уже зафиксированный баланс. Повторное открытие лишь продолжает её.
         if (this.pendingRebirth) {
+            if (this.willTaintSoul()) this.prestige.soulTainted = true;
             this._creditClosingLife();
             saveGame();
             return this.pendingRebirth;
@@ -423,6 +433,8 @@ Object.assign(game, {
             closingBodyId: this.prestige.lastBody || "peasant", progressionCredited: false
         };
         this.prestige.karma += karmaEarned;
+        // Закрытие жизни необратимо. Повторный вход в выбор тела не снимает скверну.
+        if (this.willTaintSoul()) this.prestige.soulTainted = true;
         this._creditClosingLife();
         this.prestige.lastLifeResources = {
             stones: this.stones || 0,
@@ -451,7 +463,9 @@ Object.assign(game, {
         // Прямой вызов (без модалки) также поддерживается. При продолжении
         // сохранённой модалки сумма уже начислена и не пересчитывается.
         this.beginRebirth(naturalDeath);
-        const inheritedTechniqueId = this.getSelectedInheritance(bodyId);
+        const inheritedPage = this.prepareBookPage(bodyId);
+        const choices = this.getPendingKarmaChoices(bodyId);
+        if (!this.pendingRebirth.naturalDeath) this.recordPersonalEvent("death", "Рассеивание культивации.");
         this.prestige.totalRebirths++;
         // Сохранить достижения
         for (const m of this.milestones) {
@@ -478,9 +492,13 @@ Object.assign(game, {
         // Мир продолжает жить
         const reincarnationGap = 20 + Math.floor(Math.random() * 80);
         this.prestige.worldAge = this.years + reincarnationGap;
+        const springCarry = this.prepareSpringRebirth();
 
         // Сброс
         this.reset(true, transfer.equipment.worn);
+        this.flags.karmaChoices = choices;
+        this.recordPersonalEvent("trace", LIFE_TRACES[this.prestige.previousLife.trace]);
+        if (springCarry) this.flags.springAbyssCarry = springCarry;
         this.bodyLegacy = transfer.legacy;
 
         // Применить бонусы тела
@@ -512,7 +530,9 @@ Object.assign(game, {
 
             // Стартовые техники
             for (const techId of (body.startTechniques || [])) {
-                this.learnTechnique(techId);
+                if (this.learnTechnique(techId)) {
+                    this.techLevels[techId] = Math.max(this.techLevels[techId], body.startTechLevels?.[techId] || 1);
+                }
             }
         }
 
@@ -520,7 +540,7 @@ Object.assign(game, {
         this.applyKarmaUpgrades();
         this._startingRealmThisLife = this.realmIndex;
         this._maxRealmThisLife = this.realmIndex;
-        this.startingTechniqueId = this.resolveInheritedTechnique(inheritedTechniqueId);
+        this.applyBookPage(inheritedPage);
 
         // Отшельник получает обычный свиток даже ниже его ступени.
         // Выбранную по Книге технику герой изучит отдельно при выборе корня.
@@ -532,7 +552,7 @@ Object.assign(game, {
             if (candidates.length) {
                 const tech = candidates[Math.floor(Math.random() * candidates.length)];
                 this.learnTechnique(tech.id);
-                addLog(`Наследие прошлой жизни: техника "${tech.name}"!`, "reward");
+                addLog(`Наследие прошлой жизни: техника "${tech.name}"!`, "reward", { important: true });
             }
         }
 
@@ -544,6 +564,7 @@ Object.assign(game, {
         this.daoEssence += transfer.essence;
         this.enhanceFailstacks = transfer.will;
         this.artifacts.push(...transfer.equipment.ring);
+        this.receiveMoonBatches(transfer.moon);
 
         saveGame();
         return true;
@@ -566,9 +587,8 @@ Object.assign(game, {
     },
 
     canAscendBody(bodyId) {
-        if (!this.isBodyUnlocked(bodyId)) return false;
+        if (!this.isBodyAscensionAvailable(bodyId)) return false;
         const ascensions = BODY_ASCENSIONS[bodyId];
-        if (!ascensions) return false;
         const level = this.getBodyAscensionLevel(bodyId);
         if (level >= ascensions.length) return false;
         if (level + 1 > this.getBodyLives(bodyId)) return false;
@@ -586,6 +606,58 @@ Object.assign(game, {
     },
 
     // === КАРМИЧЕСКИЕ УЛУЧШЕНИЯ ===
+
+    // Бесплатные уровни Архата относятся к выбранному воплощению.
+    getKarmaPracticeLevel(id, bodyId = this.prestige.lastBody) {
+        const bought = this.prestige.karmaUpgrades[id] || 0;
+        const free = this.getActiveBodyPerks(bodyId).freeUpgradeLevel || 0;
+        const limit = id === "enlightenment" ? KARMA_QI_UPGRADE.maxLevel : 4;
+        return Math.min(limit, bought + free);
+    },
+
+    getKarmaMemoryGains(focus, bodyId = this.prestige.lastBody) {
+        const level = this.getKarmaPracticeLevel("memory", bodyId);
+        const stats = ["strength", "spirit", "luck"];
+        const split = level >= 2 && stats.includes(focus);
+        return Object.fromEntries(stats.map(id => [id, level * (!split ? 2 : id === focus ? 4 : 1)]));
+    },
+
+    getQiUpgradeMultiplier() {
+        const level = this.getKarmaPracticeLevel("enlightenment");
+        const rate = KARMA_QI_UPGRADE.rates[level];
+        if (!rate || this.realmIndex < 3 || this.flags.karmaChoices?.flow !== "dao") return 1 + rate;
+        return this.daoLevel >= this.getRequiredDaoLevel() ? 1 + 2 * rate : 1;
+    },
+
+    getPendingKarmaChoices(bodyId = this.pendingRebirth?.bodyId) {
+        const choices = this.pendingRebirth?.karmaChoices || {};
+        const focus = this.getKarmaPracticeLevel("memory", bodyId) >= 2
+            && ["strength", "spirit", "luck"].includes(choices.focus) ? choices.focus : "even";
+        const flow = this.getKarmaPracticeLevel("enlightenment", bodyId) && choices.flow === "dao" ? "dao" : "even";
+        let school = "";
+        if (this.prestige.karmaUpgrades.daoCall) {
+            const known = SECTS.filter(s => this.prestige.daoLevels?.[s.id] > 0);
+            const preferred = choices.school ?? this.sect?.id;
+            school = preferred === "" ? "" : (known.find(s => s.id === preferred) || known[0])?.id || "";
+        }
+        return {focus, flow, school};
+    },
+
+    setKarmaChoice(key, value, bodyId = this.pendingRebirth?.bodyId) {
+        if (!this.pendingRebirth) return false;
+        if (key === "focus") {
+            if (this.getKarmaPracticeLevel("memory", bodyId) < 2 ||
+                !["even", "strength", "spirit", "luck"].includes(value)) return false;
+        } else if (key === "flow") {
+            if (!this.getKarmaPracticeLevel("enlightenment", bodyId) || !["even", "dao"].includes(value)) return false;
+        } else if (key === "school") {
+            if (!this.prestige.karmaUpgrades.daoCall || (value !== "" &&
+                !(SECTS.some(s => s.id === value) && this.prestige.daoLevels?.[value] > 0))) return false;
+        } else return false;
+        this.pendingRebirth.karmaChoices = {...this.pendingRebirth.karmaChoices, [key]: value};
+        saveGame();
+        return true;
+    },
 
     getUpgradeCost(upgradeId) {
         const upgrade = KARMA_UPGRADES.find(u => u.id === upgradeId);

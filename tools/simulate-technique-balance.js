@@ -15,7 +15,7 @@ const ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'divine'];
 const BUILD_PRIORITIES = {
     cultivation: ['immortal_dao_heart','void_perception','stone_meditation','solitude_breath','basic_breathing','dao_heart_mirror','mirror_soul_art','wood_rejuvenation','six_paths_breathing','blood_moon_sutra','iron_body','sword_of_ten_thousand','thunder_fist','heavenly_shield','oblivion_memory'],
     combat: ['blood_moon_sutra','sword_of_ten_thousand','thunder_fist','iron_body','heavenly_shield','six_paths_breathing','immortal_dao_heart','dao_heart_mirror','mirror_soul_art','wood_rejuvenation','solitude_breath','stone_meditation','basic_breathing','oblivion_memory'],
-    balanced: ['immortal_dao_heart','void_perception','blood_moon_sutra','dao_heart_mirror','mirror_soul_art','heavenly_shield','six_paths_breathing','oblivion_memory','wood_rejuvenation','solitude_breath','stone_meditation','sword_of_ten_thousand','iron_body','thunder_fist','basic_breathing'],
+    balanced: ['immortal_dao_heart','blood_moon_sutra','void_perception','dao_heart_mirror','mirror_soul_art','heavenly_shield','six_paths_breathing','oblivion_memory','wood_rejuvenation','solitude_breath','stone_meditation','sword_of_ten_thousand','iron_body','thunder_fist','basic_breathing'],
 };
 
 function prepareCatalog(legacy = false) {
@@ -84,6 +84,8 @@ function soloSnapshots() {
 
 function playerSnapshot() {
     const fixture = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT,'test-fixtures/player-report-v14.json'),'utf8'));
+    // Сравниваем коэффициенты на одной и той же исходной сборке из шести техник.
+    fixture.prestige.karmaUpgrades.techSlots = 4;
     const ctx = createContext(fixture);
     ctx.run('applyLoadedState(loadGame());');
     const current = JSON.parse(ctx.run('JSON.stringify({cp:game.getCombatPower(),qi:game.getMeditationQiPerSec(),breakthrough:game.getBreakthroughChance(),retention:game.getQiRetention()})'));

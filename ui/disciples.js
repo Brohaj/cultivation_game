@@ -39,19 +39,18 @@ function _discipleCard(disciple) {
     </article>`;
 }
 
-function _discipleAutoHireStatus(view, enabled) {
-    if (game.gameOver || game.pendingRebirth) return "Найм возобновится в новой жизни после вступления в секту.";
-    if (view.disciples.length >= view.capacity) return "Свободных мест нет. Автонаём не заменяет нынешних учеников.";
+function _discipleAutoHireStatus(view) {
+    if (game.gameOver || game.pendingRebirth) return "Найм приостановлен.";
+    if (view.disciples.length >= view.capacity) return "Свободных мест нет.";
     const qualityRank = { common: 0, uncommon: 1, rare: 2 };
     const byPriority = (a, b) => (qualityRank[b.quality] ?? -1) - (qualityRank[a.quality] ?? -1)
         || game._getDiscipleAgeView(b).remainingYears - game._getDiscipleAgeView(a).remainingYears || a.id.localeCompare(b.id);
     const offers = view.candidates.filter(candidate => candidate.expiresYear > game.years && game._isDiscipleAlive(candidate))
         .sort(byPriority);
     const best = offers.find(candidate => game.stones >= candidate.cost);
-    if (best) return `Лучшее доступное предложение: ${_discipleQualityName(best.quality)} · ${best.cost} камней · предложение ещё ${_discipleYears(best.expiresYear - game.years)}. ${enabled ? "Автонаём проверит предложения в следующем году." : "Включите автонаём для найма."}`;
-    if (offers.length) return `Пока не хватает камней. Лучшее предложение: ${_discipleQualityName(offers[0].quality)} · ${offers[0].cost} камней · предложение ещё ${_discipleYears(offers[0].expiresYear - game.years)}.`;
-    return view.nextDeliveryIn === null ? "Действующих предложений нет. Ожидаем новых кандидатов."
-        : `Действующих предложений нет. Новые кандидаты через ${_discipleYears(view.nextDeliveryIn)}.`;
+    if (best) return `Первый в очереди · ${best.name} · ${_discipleQualityName(best.quality)} · ${countedResource(best.cost, "stones")} · ещё ${_discipleYears(best.expiresYear - game.years)}`;
+    if (offers.length) return "Не хватает камней.";
+    return "Пока нет кандидатов.";
 }
 
 function renderDisciples() {
@@ -81,7 +80,7 @@ function renderDisciples() {
     section._discipleStructure = structure;
     if (!view.available) { section.innerHTML = ""; return; }
     if (!view.unlocked) {
-        section.innerHTML = '<div class="disciples-heading"><h4>Ваши ученики</h4></div><p class="disciples-help">Ученики появятся после повышения до Внутреннего ученика. На этом ранге вы сможете принять двух учеников.</p>';
+        section.innerHTML = '<div class="disciples-heading"><h4>Ваши ученики</h4></div><p class="disciples-help">С ранга Внутреннего ученика можно принять двух учеников.</p>';
         return;
     }
     const discount = Math.round(view.discount * 100);
@@ -91,25 +90,26 @@ function renderDisciples() {
         return `<article class="disciple-candidate" data-candidate-id="${id}">
             ${_discipleIdentity(candidate)}
             <p class="disciple-age"></p>
-            <p class="disciple-meta">Навык: ${_discipleSkillPercent(candidate, 1)}% при найме → ${_discipleSkillPercent(candidate, DISCIPLE_CONFIG.maxLevel)}% на 10 ур.</p>
-            <p class="disciple-price">Приём: <b>${candidate.cost}</b> камней${discount > 0 ? ` · скидка ${discount}%` : ""}</p>
+            <p class="disciple-meta">Навык ${_discipleSkillPercent(candidate, 1)}% → ${_discipleSkillPercent(candidate, DISCIPLE_CONFIG.maxLevel)}% на ур. ${DISCIPLE_CONFIG.maxLevel}</p>
+            <p class="disciple-price">Приём · <b>${countedResource(candidate.cost, "stones")}</b>${discount > 0 ? ` · скидка ${discount}%` : ""}</p>
             <p class="disciple-offer-expiry"></p>
             <button class="btn btn-small btn-primary" data-candidate-id="${id}" onclick="hireDiscipleUI(this.dataset.candidateId)" ${candidate.canHire && !game.gameOver && !game.pendingRebirth ? "" : "disabled"}>${candidate.expiresIn <= 0 ? "Срок истёк" : full ? "Нет свободных мест" : game.stones < candidate.cost ? "Не хватает камней" : "Принять"}</button>
         </article>`;
     }).join("");
+    const errands = Math.min(view.disciples.length, view.autoMissionPolicy.maxMissionsPerYear);
+    const status = game.gameOver || game.pendingRebirth ? view.autoMissionStatus
+        : `до ${errands} ${errands === 1 ? "поручения" : "поручений"} в год`;
     section.innerHTML = `<div class="disciples-heading"><h4>Ваши ученики</h4><span class="disciples-capacity">${view.disciples.length}/${view.capacity} мест</span></div>
-        <p class="disciples-help">Ученики растут, приносят камни и выполняют доступные задания секты автоматически.</p>
-        <p class="disciples-budget"><span class="disciples-total-income"></span> · <span class="disciples-auto-status">${_discipleEscape(view.autoMissionStatus)}</span></p>
+        ${view.disciples.length ? `<p class="disciples-budget"><span class="disciples-total-income"></span> · <span class="disciples-auto-status">${_discipleEscape(status)}</span></p>` : ""}
         <div class="disciples-autohire">
-            <p class="disciples-help"><b>Автонаём:</b> заполняет только свободные места лучшими доступными кандидатами за обычные камни. Уже обученных учеников не увольняет.</p>
-            ${autoHirePurchased ? `<div class="disciple-controls"><button class="btn btn-small btn-secondary disciples-autohire-toggle" type="button" aria-pressed="${autoHireEnabled}" onclick="toggleDiscipleAutoHireUI()" ${game.gameOver || game.pendingRebirth ? "disabled" : ""}>Автонаём: ${autoHireEnabled ? "включён" : "выключен"}</button></div><p class="disciples-help disciples-autohire-status"></p>`
-                : '<p class="disciple-unavailable">Открывается за карму в окне перерождения.</p>'}
+            ${autoHirePurchased ? `<div class="disciple-controls"><button class="btn btn-small btn-secondary disciples-autohire-toggle" type="button" aria-pressed="${autoHireEnabled}" title="Ежегодный найм на свободные места за камни" onclick="toggleDiscipleAutoHireUI()" ${game.gameOver || game.pendingRebirth ? "disabled" : ""}>Автонаём: ${autoHireEnabled ? "включён" : "выключен"}</button></div>${autoHireEnabled ? '<p class="disciples-help disciples-autohire-status"></p>' : ""}`
+                : '<p class="disciple-unavailable">Автонаём открывается за карму</p>'}
         </div>
         ${_discipleUIMessage ? `<p class="disciple-unavailable" role="status">${_discipleEscape(_discipleUIMessage)}</p>` : ""}
-        ${view.disciples.length ? `<div class="disciple-roster">${view.disciples.map(_discipleCard).join("")}</div>` : '<p class="disciple-empty">У вас пока нет учеников.</p>'}
+        ${view.disciples.length ? `<div class="disciple-roster">${view.disciples.map(_discipleCard).join("")}</div>` : ""}
         <div class="disciples-heading disciples-candidates-heading"><h4>Ищут наставника</h4><span class="disciple-delivery"></span></div>
         <div class="disciple-candidates">${candidates}</div>
-        ${view.offerVacancies > 0 ? `<p class="disciple-empty">Свободных предложений: ${view.offerVacancies}. Новые желающие придут по истечении срока ожидания.</p>` : ""}`;
+        ${view.offerVacancies > 0 ? `<p class="disciple-empty">Свободных мест для кандидатов · ${view.offerVacancies}</p>` : ""}`;
     updateDisciplesProgress(view);
 }
 
@@ -158,9 +158,9 @@ function updateDisciplesProgress(view = null) {
         : Math.max(0,(section._discipleNextRefreshYear ?? game.years)-game.years);
     _setDiscipleText(section.querySelector(".disciple-delivery"),`Новые кандидаты через ${_discipleYears(next)}`);
     const statusView = view || { disciples: roster, capacity: game.getDiscipleCapacity(),
-        candidates: section._discipleCandidates || [], nextDeliveryIn: next };
+        candidates: section._discipleCandidates || [] };
     const autoHireStatus = section.querySelector(".disciples-autohire-status");
-    if (autoHireStatus) _setDiscipleText(autoHireStatus,_discipleAutoHireStatus(statusView,game.isDiscipleAutoHireEnabled()));
+    if (autoHireStatus) _setDiscipleText(autoHireStatus, _discipleAutoHireStatus(statusView));
     const candidates = new Map((section._discipleCandidates || []).map(c => [c.id,c]));
     for (const card of section.querySelectorAll(".disciple-candidate")) {
         const candidate = candidates.get(card.dataset.candidateId);

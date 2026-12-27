@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Карма и путь к бессмертию · Сравнение версий</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f0;color:#213631;font:15px/1.45 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{width:clamp(980px,94%,1136px);margin:26px auto 30px}
+header,nav,footer,.switch,.score,.links{display:flex;align-items:center}
+header,nav,footer,.score{justify-content:space-between}
+h1{font:normal 37px/1.2 Georgia,serif;letter-spacing:-.7px;margin:6px 0}
+.kicker{color:#246554;font-size:12px;font-weight:700;letter-spacing:1.55px}
+.switch{gap:3px;padding:4px;background:#e6e9e2;border-radius:10px}
+button{font:inherit;font-weight:500;cursor:pointer;background:transparent;color:inherit;border:0;border-radius:7px;padding:8px 17px}
+button:hover{background:#d9ded6}
+button[aria-pressed=true]{background:#175449;color:#fff}
+:focus-visible{outline:3px solid #ca9239;outline-offset:3px}
+.score{padding:15px 22px;background:#e4ede6;border:1px solid #d5e2d9;border-radius:12px;margin:16px 0 17px;gap:14px}
+.score b{font-size:17px;font-weight:600}
+.score small{display:block;color:#546a61;margin-top:3px;font-size:14px}
+#summary{display:flex;align-items:center;gap:18px;font-size:14px;color:#425953}
+#summary strong{font:normal 30px Georgia,serif;color:#143f36;vertical-align:middle;margin-left:6px;font-variant-numeric:lining-nums tabular-nums}
+#summary em{font-size:22px;font-style:normal;color:#7a9187}
+#summary>span:last-child{padding-left:20px;border-left:1px solid #bdcec3;font-weight:600}
+nav{margin-bottom:11px}
+.views{display:flex;gap:6px}
+.views button{padding:6px 12px;color:#566660}
+.views button[aria-pressed=true]{color:#145244;background:white;box-shadow:inset 0 0 0 1px #b6c8bd;font-weight:600}
+.aside,footer,p{color:#566763;font-size:14px}
+section{background:white;border:1px solid #dbe2da;border-radius:12px;overflow:hidden}
+table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:right}
+th,td{padding:10px 15px;border-bottom:1px solid #e8ebe6}
+thead th{font-size:13px;font-weight:600;color:#43594f;background:#eef2ec}
+thead tr+tr th{padding-top:5px;padding-bottom:5px;background:#f7f8f5}
+thead .group{text-align:center}
+th[scope=row],th[scope=rowgroup],.first{text-align:left;padding-left:20px}
+th[scope=row]{font-weight:550;width:29%}
+.cut{border-left:1px solid #e4e9e3}
+tbody tr:last-child>*{border-bottom:0}
+tbody tr:hover{background:#fbfaf3}
+tbody tr td:last-child,thead tr:first-child th:last-child{padding-right:21px}
+i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:11px}
+.old,.total{color:#64736c}
+.total{font-size:13px}
+.gain{color:#066451;font-weight:600}
+.loss{color:#a34825;font-weight:600}
+.arrow{padding:0 6px;color:#8b998f}
+p{margin:11px 3px}
+footer{border-top:1px solid #d9ded6;padding:12px 3px 0;gap:18px}
+.links{gap:20px;white-space:nowrap}
+a{color:#115749;text-underline-offset:3px}
+@media print{body{background:white}main{width:100%;min-width:0}button[aria-pressed=false],.links{display:none}th,td{padding:6px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><div class="kicker">ПУТЬ КУЛЬТИВАТОРА　 /　 БАЛАНС БЕТЫ</div><h1>Карма и путь к бессмертию</h1></div>
+  <div class="switch" role="group" aria-label="Режим прохождения">
+    <button data-auto="0" aria-pressed="true">Вручную</button>
+    <button data-auto="1" aria-pressed="false">С автоматизацией</button>
+  </div>
+</header>
+<div class="score">
+  <div><b>Достигли бессмертия за 23 часа</b><small>С первого рождения до Земного Бессмертного, 10.1</small></div>
+  <div id="summary" aria-live="polite"></div>
+</div>
+<nav aria-label="Сравнить показатели">
+  <div class="views" role="group" aria-label="Показатели">
+    <button data-view="time" aria-pressed="true">Время и финиши</button>
+    <button data-view="life" aria-pressed="false">Жизни и откаты</button>
+  </div>
+  <span class="aside" id="sample"></span>
+</nav>
+<section><table id="board" aria-describedby="note"></table></section>
+<p id="note"></p>
+<footer>
+  <span>Менялись и бонусы, и порядок кармических покупок бота. Сравнение показывает их общий эффект.</span>
+  <div class="links"><a href="karma-trial.md">Как сравнивали</a><a href="karma-pairs.csv">Пары стартов · CSV</a></div>
+</footer>
+</main>
+<script>
+const data=/*SERIES*/[];
+const labels={
+  cult:['Торговец → Воин → Культ','#71489b'],fortune:['Отшельник → Фортуна','#247762'],
+  spring:['Крестьянин → Весна IV','#699241'],lakeFlame:['Озеро → Воин → Пламя','#397da6'],
+  lakeCult:['Озеро → Воин → Культ','#397da6'],mirror:['Три школы → Скрытая','#74788a'],
+  smith:['Кузнец → наследник в Пламени','#aa7930'],flame:['Воин → Алое Пламя','#ba503d']
+};
+const el=id=>document.getElementById(id);
+const num=n=>n===null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:1});
+function median(rows,key) {
+  const values=rows.filter(r=>r.reached).map(r=>r[key]).sort((a,b)=>a-b);
+  const n=values.length;
+  return n?(values[Math.floor((n-1)/2)]+values[Math.floor(n/2)])/2:null;
+}
+function duration(years) {
+  if(years===null) return '—';
+  const mins=Math.round(years/12);
+  return Math.floor(mins/60)+':'+String(mins%60).padStart(2,'0');
+}
+const count=(rows,side)=>rows.filter(p=>p[side].within23).length;
+const tone=(a,b,higher=false)=>a===null||b===null||a===b?'':(b>a)===higher?'gain':'loss';
+const fraction=(n,d)=>d?n+' <span class="total">из '+d+'</span>':'—';
+const mainHead='<tr><th class="first" rowspan="2" scope="col">Маршрут</th>'+
+  '<th class="group cut" colspan="2" scope="colgroup">Время, ч:мм</th>'+
+  '<th class="group cut" colspan="2" scope="colgroup">Успели за 23 ч</th>'+
+  '<th class="cut" rowspan="2" scope="col">Новая быстрее</th><th rowspan="2" scope="col">Ничьи</th></tr>'+
+  '<tr>'+'<th class="cut" scope="col">Старая</th><th scope="col">Новая</th>'.repeat(2)+'</tr>';
+const stats={lives:'Жизни',deaths:'Смерти',retires:'Рассеивания',falls:'Откаты',lost:'Потеряно ступеней'};
+const lifeHead='<tr><th class="first" scope="col">Маршрут</th>'+
+  Object.values(stats).map(title=>'<th scope="col">'+title+'</th>').join('')+'</tr>';
+function compare(rows,life) {
+  const before=rows.map(p=>p.before), after=rows.map(p=>p.after);
+  if(life) return Object.keys(stats).map(key=>{
+    const a=median(before,key),b=median(after,key);
+    return '<td><span class="old">'+num(a)+'</span><span class="arrow">→</span>'+num(b)+'</td>';
+  }).join('');
+  const a=median(before,'years'),b=median(after,'years');
+  const early=count(rows,'before'),now=count(rows,'after');
+  const pairs=rows.filter(p=>p.before.reached&&p.after.reached);
+  const wins=pairs.filter(p=>p.after.years<p.before.years).length;
+  const ties=pairs.filter(p=>p.after.years===p.before.years).length;
+  const speed=duration(a)===duration(b)?'':tone(a,b);
+  return '<td class="old cut">'+duration(a)+'</td><td class="'+speed+'">'+duration(b)+'</td>'+
+    '<td class="old cut">'+fraction(early,rows.length)+'</td><td class="'+tone(early,now,true)+'">'+fraction(now,rows.length)+'</td>'+
+    '<td class="cut">'+fraction(wins,pairs.length)+'</td><td>'+(pairs.length?ties:'—')+'</td>';
+}
+let auto=0,view='time';
+function render() {
+  const sample=data.filter(r=>r.auto===auto), n=sample.length;
+  const a=count(sample,'before'),b=count(sample,'after'),diff=b-a;
+  const life=view==='life';
+  const delta=diff?(diff>0?'+':'−')+Math.abs(diff):'Без изменений';
+  el('summary').innerHTML=n?'<span>Старая <strong>'+fraction(a,n)+'</strong></span><em>→</em>'+
+    '<span>Новая <strong>'+fraction(b,n)+'</strong></span><span class="'+tone(a,b,true)+'">'+delta+'</span>':'Нет данных';
+  el('sample').textContent=life?'Старая → новая версия':'Скорость ×1 · 5 секунд за год';
+  const body=Object.entries(labels).map(([id,[label,color]])=>{
+    const rows=sample.filter(r=>r.route===id);
+    return '<tr><th scope="row"><i style="background:'+color+'"></i>'+label+'</th>'+compare(rows,life)+'</tr>';
+  }).join('');
+  el('board').innerHTML='<thead>'+(life?lifeHead:mainHead)+'</thead><tbody>'+body+'</tbody>';
+  el('note').textContent=life?
+    'В каждой ячейке две медианы среди дошедших. Рассеивание завершает жизнь добровольно. При откате с Весной IV герой может сохранить целую ступень.':
+    'Время — медиана среди дошедших. В пары входят старты с одинаковым seed, где обе версии дошли до 10.1. Победы и ничьи считаются до округления времени.';
+  document.querySelectorAll('button').forEach(button=>{
+    const selected=button.hasAttribute('data-auto')?+button.dataset.auto===auto:button.dataset.view===view;
+    button.setAttribute('aria-pressed',String(selected));
+  });
+}
+document.querySelectorAll('button').forEach(button=>button.onclick=()=>{
+  if(button.hasAttribute('data-auto')) auto=+button.dataset.auto;
+  else view=button.dataset.view;
+  render();
+});
+render();
+</script>
+</body>
+</html>

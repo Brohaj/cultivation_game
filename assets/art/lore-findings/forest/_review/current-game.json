@@ -1,0 +1,78 @@
+{
+  "viewport": {
+    "width": 1500,
+    "height": 900
+  },
+  "forest": {
+    "rect": {
+      "x": 248,
+      "y": 235.796875,
+      "width": 430.5,
+      "height": 256.09375
+    },
+    "paint": {
+      "background": "rgb(25, 38, 42)",
+      "color": "rgb(226, 229, 220)",
+      "border": "rgb(74, 204, 106)",
+      "fontSize": "16px",
+      "lineHeight": "24px"
+    },
+    "title": "Лес Духовных Трав"
+  },
+  "chronicles": {
+    "rect": {
+      "x": 1146,
+      "y": 104,
+      "width": 340,
+      "height": 765
+    },
+    "paint": {
+      "background": "rgb(20, 30, 33)",
+      "color": "rgb(226, 229, 220)",
+      "border": "rgb(43, 58, 62)",
+      "fontSize": "16px",
+      "lineHeight": "24px"
+    }
+  },
+  "log": {
+    "rect": {
+      "x": 1160,
+      "y": 196,
+      "width": 312,
+      "height": 631
+    },
+    "paint": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(226, 229, 220)",
+      "border": "rgb(226, 229, 220)",
+      "fontSize": "16px",
+      "lineHeight": "24px"
+    }
+  },
+  "firstEntry": {
+    "rect": {
+      "x": 1160,
+      "y": 196,
+      "width": 306,
+      "height": 86
+    },
+    "paint": {
+      "background": "rgba(0, 0, 0, 0)",
+      "color": "rgb(201, 198, 223)",
+      "border": "rgb(201, 198, 223) rgb(201, 198, 223) rgb(201, 198, 223) rgb(125, 119, 157)",
+      "fontSize": "12px",
+      "lineHeight": "18px"
+    }
+  },
+  "palette": {
+    "--v2-bg": "#0d1416",
+    "--v2-panel": "#141e21",
+    "--v2-surface": "#19262a",
+    "--v2-line": "#2b3a3e",
+    "--v2-text": "#e2e5dc",
+    "--v2-muted": "#a0b0b0",
+    "--v2-jade": "#9acbb4",
+    "--v2-gold": "#ddc294"
+  },
+  "pageErrors": []
+}

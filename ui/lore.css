@@ -1,0 +1,146 @@
+/* Летопись мира */
+.ui-v2 .v2-event-heading { gap: 6px; flex-wrap: wrap; }
+.ui-v2 .v2-event-heading h2 { margin-right: auto; }
+#btn-findings, #lore-book button {
+    font: 14px/1.35 "Segoe UI", sans-serif; color: inherit; background: #1a2a2b;
+    border: 1px solid #384e49; border-radius: 7px; padding: 8px 13px; cursor: pointer;
+}
+#btn-findings { color: #e2c491; border-color: #766344; background: #2b3028; font-size: 12px; padding: 6px 9px; }
+.ui-v2 .event-log .log-entry:has(.lore-log-button) { border-left-color: #ae8c56; padding: 0; }
+.ui-v2 .lore-log-button {
+    width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px;
+    border: none; text-align: left; cursor: pointer; color: #c9dcd2; background: #1c2b28;
+    font: inherit; padding: 8px 9px;
+}
+.lore-log-button img { width: 32px; height: 32px; object-fit: contain; }
+.lore-log-button span { flex: 1; }
+.lore-log-button strong { color: #e6c691; font-weight: 600; }
+.lore-log-button .lore-excerpt { flex-basis: 100%; }
+.lore-log-button .lore-time { color: #9ab4a8; font-variant-numeric: tabular-nums; }
+.ui-v2 .lore-log-button:hover { background: #253933; }
+.ui-v2 .lore-log-button:focus-visible { outline-offset: -2px; }
+.ui-v2 .log-lore-observation { color: #b7cabe; border-left-color: #617c6e; }
+
+/* Те же пропорции, баннер и наборная полоса, что в авторском просмотре. */
+#lore-book {
+    --line: #314542; --amber: #e3c18a;
+    width: min(1060px,96%); height: min(760px,calc(100dvh - 36px)); max-width: none; max-height: none;
+    margin: auto; color: #e2e8de; background: #131f22; color-scheme: dark;
+    border: 1px solid #415650; border-radius: 12px; box-shadow: 0 20px 70px #0006;
+    padding: 0; overflow: hidden; font: 15px/1.48 "Segoe UI", sans-serif;
+}
+#lore-book[open] { display: flex; flex-direction: column; }
+#lore-book::backdrop { background: #03090bc9; }
+#lore-book button:hover:enabled, #btn-findings:hover { border-color: #9bb8a4; background-color: #253a35; }
+#lore-book button[aria-pressed=true] { color: var(--amber); background-color: #2b3028; border-color: #a48b5e; }
+#lore-book :focus-visible { outline: 2px solid #f2d593; outline-offset: 2px; }
+#lore-book :is(article,section):focus-visible { outline-offset: -3px; }
+#lore-book nav, #lore-book .lore-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 22px; }
+#lore-book nav h2 { font-size: 18px; margin-right: 10px; }
+#lore-book #lore-close { margin-left: auto; padding: 0 9px 3px; font-size: 23px; }
+#lore-banner {
+    background: linear-gradient(90deg,rgba(7,18,19,.91),rgba(7,18,19,.55) 40%,transparent 86%), var(--view) center 52%/cover;
+    border-block: 1px solid var(--line); padding: 24px 28px; text-align: left;
+}
+#lore-book .lore-kicker { color: var(--amber); font-size: 12px; letter-spacing: .13em; text-transform: uppercase; font-weight: 600; }
+#lore-book h3, #lore-book h4 { font: normal 35px/1.16 Georgia, serif; color: #faf0da; margin-top: 8px; }
+#lore-book h4 { font-size: 30px; }
+#lore-book .lore-row { border-bottom: 1px solid var(--line); }
+#lore-count { margin-left: auto; font-size: 13px; color: #aec3b9; }
+#lore-reading { display: grid; grid-template-columns: 370px minmax(0,1fr); min-height: 0; flex: 1; }
+#lore-cards, #lore-article, #lore-notes {
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #50665b #131f22; scrollbar-width: thin;
+}
+#lore-cards {
+    display: grid; align-content: start; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px;
+    padding: 20px; border-right: 1px solid var(--line);
+}
+#lore-book #lore-cards button {
+    display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 7px 4px 10px;
+    background-image: radial-gradient(ellipse at 50% 25%,#6089661a,transparent 70%); font-size: 13px;
+    line-height: 1.28; min-height: 119px;
+}
+#lore-book #lore-cards button:disabled {
+    cursor: default; justify-content: center; color: #839c90; background: #142224;
+    font: 23px Georgia, serif; border-color: #2b403d;
+}
+#lore-cards img { width: 63px; height: 63px; }
+#lore-book #lore-cards button[aria-pressed=true]:hover { border-color: #e3c18a; }
+#lore-cards.lore-names { grid-template-columns: 1fr; gap: 6px; }
+#lore-book #lore-cards.lore-names button { min-height: 43px; flex-direction: row; gap: 16px; text-align: left; font-size: 15px; padding: 10px 14px; }
+#lore-cards.lore-names span { color: #b1bfac; font-variant-numeric: tabular-nums; font-size: 12px; }
+#lore-article { position: relative; padding: 24px 30px; background: linear-gradient(125deg,#20322c4d,transparent 70%); }
+.lore-feature { display: flex; gap: 20px; align-items: center; margin-bottom: 15px; }
+.lore-feature img { width: 160px; height: 160px; filter: drop-shadow(0 6px 12px #080f0e70); }
+#lore-article p { white-space: pre-line; font: 18px/1.55 Georgia,serif; margin: 12px 0; }
+#lore-article .lore-quote { font: 16px/1.5 "Segoe UI",sans-serif; color: #d0e7dc; background: #0d191a; padding: 12px 16px; border-left: 2px solid #82ab98; margin-top: 6px; }
+#lore-article .lore-record + .lore-record { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+#lore-article .lore-hint, #lore-article .lore-dates { font: 14px/1.5 "Segoe UI",sans-serif; color: #c5dace; }
+#lore-book #lore-plant {
+    position: sticky; bottom: 0; color: #18201d; border-color: #efd5a2; background: #e3c18a;
+    box-shadow: 0 0 0 5px #131f22, 0 2px 15px #101918; font-weight: 600; margin-bottom: 8px;
+}
+#lore-book #lore-plant:hover { background: #f6dbac; }
+#lore-article .lore-record.is-target .lore-quote { border-color: var(--amber); }
+#btn-findings[data-unread]::after, #lore-book button[data-unread]::after {
+    content: attr(data-unread); display: inline-block; margin-left: 6px; border-radius: 12px;
+    color: #141d1b; background: #e3c18a; min-width: 17px; padding: 0 3px; font: 600 12px/17px "Segoe UI",sans-serif;
+}
+#lore-book #lore-cards button[data-unread] { position: relative; }
+#lore-book #lore-cards button[data-unread]::after { position: absolute; top: 4px; right: 4px; }
+#lore-book #lore-cards.lore-names button[data-unread] { padding-right: 32px; }
+#lore-personal {
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #50665b #131f22;
+    border-top: 1px solid var(--line); padding: 0 max(20px, 9%) 20px;
+}
+#lore-personal h4 { position: sticky; top: 0; background: #131f22; font-size: 24px; padding-block: 14px; }
+#lore-personal section { border-left: 1px solid #766344; padding: 6px 18px 16px; }
+#lore-personal p { white-space: pre-line; font: 18px/1.5 Georgia,serif; margin-top: 5px; }
+#lore-notes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; padding: 22px; }
+#lore-notes div { background: #19292a; border: 1px solid var(--line); border-radius: 7px; padding: 14px; }
+#lore-book small { font-size: 13px; color: var(--amber); font-variant-numeric: tabular-nums; }
+#lore-notes p { margin-top: 6px; }
+@media (max-height:820px) {
+    #lore-book { height: calc(100dvh - 16px); }
+    #lore-book nav, #lore-book .lore-row { padding-block: 8px; }
+    #lore-banner { padding: 14px 22px; }
+    #lore-book h3 { font-size: 30px; }
+    #lore-article { padding: 16px 24px; }
+    .lore-feature img { width: 128px; height: 128px; }
+    #lore-cards { padding: 14px; }
+    #lore-cards img { width: 56px; height: 56px; }
+    #lore-book #lore-cards button { min-height: 111px; }
+    #lore-article p { margin-block: 10px; }
+}
+@media (max-width:850px) {
+    #lore-reading { grid-template-columns: 255px minmax(0,1fr); }
+    #lore-cards { grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; }
+    #lore-article { padding: 18px; }
+    .lore-feature img { width: 100px; height: 100px; }
+    #lore-notes { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:630px) {
+    #lore-reading, #lore-notes { grid-template-columns: 1fr; }
+    #lore-reading { grid-template-rows: auto minmax(0,1fr); }
+    #lore-cards, #lore-cards.lore-names {
+        display: flex; overflow-x: auto; overscroll-behavior-x: contain; padding: 9px;
+        border: 0; border-bottom: 1px solid var(--line);
+    }
+    #lore-book #lore-cards button, #lore-book #lore-cards.lore-names button { min-height: 50px; width: 100px; flex-shrink: 0; font-size: 12px; padding: 4px; justify-content: center; text-align:center; }
+    #lore-cards img { width: 38px; height: 38px; }
+    #lore-cards.lore-names span { display: none; }
+    #lore-book nav, #lore-book .lore-row, #lore-banner, #lore-notes { padding: 10px; gap: 5px; }
+    #lore-book nav h2 { font-size: 15px; margin-right: 0; }
+    #lore-book button { font-size: 13px; padding: 7px; }
+    #lore-book h3 { font-size: 26px; }
+    #lore-book h4 { font-size: 23px; }
+    .lore-feature { gap: 10px; }
+    .lore-feature img { width: 75px; height: 75px; }
+    #lore-article p { font-size: 17px; }
+    #lore-article .lore-quote { font-size: 15px; }
+}
+@media (max-height:520px) {
+    #lore-banner { display: none; }
+    #lore-book nav, #lore-book .lore-row { padding-block: 4px; }
+    #lore-cards img { width: 30px; height: 30px; }
+}

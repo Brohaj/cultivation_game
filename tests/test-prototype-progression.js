@@ -217,11 +217,11 @@ test('Старт Ядра от звезды тела тоже сохраняет
     assert.equal(ctx.run("game.getBodyLives('ancient_reincarnation')"), 0);
 });
 
-test('Блокировка Дао и провал прорыва не квалифицируют старт Памяти Пути 4', () => {
+test('Блокировка Дао и провал прорыва не квалифицируют старт Памяти Пути III', () => {
     const ctx = createContext();
-    ctx.run(`game.prestige.karmaUpgrades.pathMemory=4;game.rebirth('peasant',false);
+    ctx.run(`game.prestige.karmaUpgrades.pathMemory=3;game.rebirth('peasant',false);
         game.selectSpiritualRoot('common');game.learnStartingTechnique();game.qi=game.qiNeeded();`);
-    assert.equal(ctx.run('game.subLevel'), 2);
+    assert.equal(ctx.run('game.subLevel'), 1);
     assert.equal(ctx.run('game.breakthrough().result'), 'blocked');
     assert.equal(ctx.run('game.isCurrentLifeQualified()'), false);
     ctx.run(`game.sect={id:'jade_purity',rank:0,contribution:0};game.daoLevel=2;Math.random=()=>0.999;`);

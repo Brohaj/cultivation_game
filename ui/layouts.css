@@ -1,0 +1,377 @@
+/* Оба варианта включаются только на ПК. В узком окне остаётся обычная игра. */
+.layout-mark { display: none; }
+.ui-v2 .layout-picker {
+    display: inline-flex; gap: 7px; align-items: center; margin-right: 6px;
+    color: var(--v2-muted); font-size: 12px;
+}
+.ui-v2 :is(#layout-switch, #layout-setting) {
+    padding: 6px 9px;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 1.4;
+    min-height: 32px;
+    background: var(--v2-surface);
+    color: var(--v2-text);
+    border: 1px solid var(--v2-line);
+    border-radius: 6px;
+    cursor: pointer;
+}
+.ui-v2 .layout-picker #layout-switch { font-size: 12px; color: var(--v2-gold); }
+@media (width < 1024px) { .layout-settings { display: none; } }
+
+/* Общая рамка. Системные действия не конкурируют с игровыми разделами. */
+body[data-layout] {
+    --v2-bg: #0a1414;
+    --v2-panel: #111f20;
+    --v2-surface: #1a2b2c;
+    --v2-line: #304342;
+    --v2-jade: #95daca;
+    --v2-gold: #edd39b;
+    --v2-muted: #a7bbb6;
+    --accent: var(--v2-jade);
+    --active: #25453d;
+    --scene: url("../assets/art/sects/hidden_hermit.webp");
+    --tone: 13 32 30;
+    --heading: Georgia, "Times New Roman", serif;
+    --spacing: clamp(8px, .75vw, 14px);
+    background: radial-gradient(ellipse at 12% 0, rgb(var(--tone) / .95), transparent 68%), var(--v2-bg);
+
+    & #app { padding: 6px var(--spacing) var(--spacing); gap: var(--spacing); }
+    & .v2-footer, & .v2-version, & .stats-panel > .v2-eyebrow { display: none; }
+    & .v2-header { min-height: 45px; gap: clamp(8px, 1.4vw, 24px); }
+    & .v2-header h1 { font: 600 clamp(18px, 1.45vw, 25px)/1.15 var(--heading); letter-spacing: 0; white-space: nowrap; }
+    & .v2-brand-mark {
+        width: 35px; height: 35px; font-size: 23px;
+        border: 1px solid #bca272; border-radius: 7px;
+        color: var(--v2-gold); background: #d3b3730e;
+    }
+    & .v2-world {
+        flex: 1; align-items: center; flex-wrap: wrap;
+        padding: 0; border-top: 0; font-size: 12px; gap: 1px 14px;
+    }
+    & .v2-header-actions { flex-wrap: nowrap; gap: 3px; }
+    & .v2-header-actions > * { white-space: nowrap; }
+    & .main-layout { gap: var(--spacing); }
+    & .panel, & .tabs { padding: clamp(10px, .9vw, 16px); border-radius: 10px; }
+    & .tabs {
+        margin: 0; min-height: 0; min-width: 0;
+        display: flex; flex-flow: column nowrap; gap: 3px;
+        overflow: auto; scrollbar-width: thin;
+    }
+    & .tabs .tab-btn {
+        display: flex; align-items: center; text-align: left;
+        width: 100%; gap: 9px; flex: none; border-radius: 6px;
+        min-height: clamp(36px, 4.65vh, 48px);
+        padding: 6px 9px; font-size: 14px; font-weight: 500;
+        color: #c5d3d0;
+    }
+    & .tabs .tab-btn:hover { background-color: var(--v2-surface); color: white; }
+    & .layout-mark { display: block; color: var(--accent); flex: none; pointer-events: none; }
+    & .tabs .tab-btn.active {
+        background: linear-gradient(90deg, var(--active), color-mix(in srgb, var(--active) 50%, transparent));
+        box-shadow: inset 3px 0 var(--accent);
+        border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+        color: #f9f4e3;
+    }
+    & .tabs .tab-btn.active .layout-mark { color: var(--v2-gold); }
+    & .tabs :is(.badge, .tab-badge) {
+        font-variant-numeric: tabular-nums; margin-left: auto;
+        white-space: normal; text-align: center; font-size: 11px; line-height: 1.25;
+        color: #d4dfdc; background: #ffffff10;
+    }
+    & .tab-btn:focus-visible, & .activity-row:focus-visible { outline-offset: -2px; }
+    & .center-panel {
+        container: play / inline-size;
+        background:
+            linear-gradient(to bottom, var(--v2-panel) 23%, rgb(var(--tone) / .76)),
+            var(--scene) center bottom / cover;
+    }
+    & .tab-content.active { padding-right: 0; scrollbar-color: var(--v2-line) transparent; }
+    & .v2-event-panel { background: linear-gradient(180deg, rgb(var(--tone) / .52), transparent 150px), var(--v2-panel); }
+    & .v2-event-heading h2 { font: 600 21px/1.2 var(--heading); color: #eee3c9; }
+    & .v2-event-heading { gap: 6px; flex-wrap: wrap; }
+    & .v2-event-heading :is(#btn-findings, #btn-log-time-toggle) { padding-inline: 7px; }
+    & .v2-log-filters { border-bottom: 1px solid var(--v2-line); gap: 9px; }
+    & .v2-log-filters .btn {
+        border: none; border-radius: 0; background: none;
+        color: var(--v2-muted); padding: 3px 8px 7px; font-size: 13px; min-height: 30px;
+    }
+    & .v2-log-filters .active { box-shadow: inset 0 -2px var(--accent); color: var(--accent); }
+    & .v2-log-filters #v2-log-latest { color: var(--v2-gold); margin-left: auto; }
+    & .v2-event-panel .log-entry { font-size: 13px; }
+    & .v2-log-footer { border-top: 1px solid var(--v2-line); padding-top: 6px; }
+    & .v2-event-attention { background: #3a3021; border-color: #9c7944; }
+    & .v2-event-attention button { color: #ffe4a6; border-color: #9c7944; background: #5a4528; }
+    & .stats-panel { font-variant-numeric: tabular-nums; scrollbar-color: var(--v2-line) transparent; }
+    & .stats-panel h2 { font: 600 19px/1.2 var(--heading); color: #efe7d3; margin-bottom: 5px; }
+    & .v2-realm { margin-bottom: 5px; flex-flow: row wrap; gap: 1px 7px; align-items: baseline; font-size: 14px; }
+    & .v2-age { padding-bottom: 6px; }
+    & .v2-stat-grid { padding-top: 4px; margin-bottom: 4px; }
+    & .v2-stat-grid .stat { gap: 0; padding: 1px 0; }
+    & .v2-stat-grid .stat-value { font-size: 17px; }
+    & #combat-power-row { padding: 5px 0; align-items: center; }
+    & #combat-power { font-size: 20px; }
+    & .v2-stones, & .v2-resources { padding: 3px 0; }
+    & .v2-stones .stat, & .v2-resources .stat { padding: 2px 0; gap: 5px; font-size: 13px; }
+    & .v2-resources:not(:has(.stat:not([hidden]):not([style*="none"]))) { display: none; }
+    & .v2-status { gap: 0; padding-top: 7px; }
+    & .v2-status .v2-eyebrow { margin-bottom: 0; }
+    & .v2-profile-details { order: 2; margin: 8px 0; padding-top: 3px; }
+    & :is(#sect-info, #expedition-info) { order: 1; }
+    & .v2-details-body { margin-top: 3px; }
+    & .v2-details-body .stat { padding: 3px 0; }
+    & .v2-details-body h3 { margin: 6px 0 2px; font-size: 12px; color: var(--v2-muted); }
+    & .v2-details-body .stat-value { overflow-wrap: anywhere; }
+    & .v2-profile-details summary { font-size: 14px; color: var(--v2-gold); }
+    & .save-group { margin: 5px 0; }
+    & .save-group:has(#btn-rebirth[style*="none"]) { display: none; }
+    & #btn-rebirth { font-size: 12px; }
+    & #rebirth-confirm-panel {
+        padding: 9px;
+        margin: 0;
+        background: #281e24;
+        border-color: #825950;
+        overflow-wrap: anywhere;
+    }
+    & #rebirth-confirm-panel :is(p, li) { font-size: 12px; }
+    & #rebirth-confirm-panel li { color: #e2b2a1; }
+    & #rebirth-confirm-panel .inline-confirm-actions { flex-wrap: wrap; }
+}
+
+/* Нефрит. Названия и счётчики в одном столбце, Хроники на всю высоту. */
+body[data-layout="jade"] {
+    --side: clamp(212px, 16.4vw, 270px);
+    & .main-layout {
+        grid-template-columns: var(--side) minmax(0, 1fr) clamp(262px, 23.2vw, 386px);
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas: "menu play log" "hero play log";
+    }
+    & .tabs {
+        grid-area: menu; border: 1px solid var(--v2-line); padding: 7px;
+        background: var(--v2-panel); max-height: 46vh;
+    }
+    & .stats-panel { grid-area: hero; display: flex; flex-direction: column; reading-flow: flex-visual; }
+    & .stats-panel > * { flex-shrink: 0; }
+    & .center-panel { grid-area: play; }
+    & .v2-event-panel { grid-area: log; }
+}
+
+/* Луна. Узкая лента с подписями, герой над Хрониками. */
+body[data-layout="moon"] {
+    --v2-bg: #0b111c;
+    --v2-panel: #131e2c;
+    --v2-surface: #1d2b3c;
+    --v2-line: #314259;
+    --v2-muted: #adbed1;
+    --v2-jade: #a8c9ea;
+    --accent: #f0cc85;
+    --active: #504332;
+    --tone: 17 30 49;
+    --scene: url("../assets/art/sects/moon_lake.webp");
+    & .main-layout {
+        grid-template-columns: 113px minmax(0, 1fr) clamp(282px, 25vw, 396px);
+        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-areas: "menu play hero" "menu play log";
+    }
+    & .tabs {
+        grid-area: menu; padding: 6px; gap: 5px;
+        border: 1px solid var(--v2-line);
+        background: linear-gradient(to bottom, var(--v2-panel) 35%, rgb(var(--tone) / .66)), var(--scene) 55% bottom / auto 60% no-repeat;
+    }
+    & .tabs .tab-btn {
+        position: relative; flex-direction: column; justify-content: center;
+        text-align: center; gap: 4px; padding: 9px 2px;
+        min-height: clamp(74px, 10vh, 92px); font-size: 12px;
+    }
+    & .tabs .layout-mark { width: 25px; height: 25px; }
+    & .tabs :is(.badge, .tab-badge) { margin: 0; background: none; color: var(--v2-jade); padding: 0; }
+    & .tabs .tab-btn.active .layout-mark { color: #fff0c8; }
+    & .center-panel { grid-area: play; }
+    & .v2-stat-grid { display: contents; }
+    & .stats-panel {
+        grid-area: hero; max-height: min(41vh, 365px);
+        display: grid; reading-flow: grid-rows;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(80px, 1.55fr);
+        align-content: start; gap: 0 5px;
+    }
+    & .stats-panel > * { grid-column: 1 / -1; }
+    & .stats-panel h2 { margin: 0 0 4px; }
+    & .v2-realm { font-size: 14px; margin: 0 0 2px; }
+    & .v2-age { border-bottom: 1px solid var(--v2-line); }
+    & .v2-stat-grid .stat, & #combat-power-row { padding: 4px 0; }
+    & #combat-power-row { grid-column: 4; flex-direction: column; gap: 0; border: 0; align-items: flex-end; white-space: nowrap; }
+    & #combat-power { margin: 0; line-height: 1.5; font-size: 17px; }
+    & .v2-resources { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 13px; }
+    & .v2-resources .stat { font-size: 12px; align-items: center; }
+    & #v2-refined-stock-row, & #v2-spiritual-stock-row, & #v2-heavenly-stock-row { grid-column: 1 / -1; }
+    & .v2-event-panel { grid-area: log; gap: 7px; overflow: auto; }
+    & #event-log { min-height: 88px; }
+    & .v2-log-footer { display: none; }
+    & .v2-event-panel #first-ascension { max-height: 20vh; }
+    & .v2-chronicles .v2-event-heading h2 { color: #f4d99e; }
+}
+
+/* Один поток прокрутки для всего раздела, включая формации и план практики. */
+body[data-layout] {
+    & #tab-cultivation.active {
+        display: grid; align-content: start; align-items: start;
+        reading-flow: grid-rows;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none; grid-auto-rows: max-content; gap: 12px;
+        overflow: auto;
+    }
+    & #tab-cultivation > :is(section, .karma-path-tool) { grid-column: 1 / -1; grid-row: auto; min-width: 0; }
+    & #tab-cultivation > :is(.v2-goal, .activities-section) { order: -1; }
+    & #practice-plan-panel {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px 12px;
+        font-size: 13px;
+        background: var(--v2-panel);
+        border: 1px solid var(--v2-line);
+        border-radius: 8px;
+        padding: 9px;
+    }
+    & #practice-plan-panel > b { color: var(--v2-gold); }
+    & #practice-plan-panel .empty-msg { margin: 0; padding: 0; color: var(--v2-muted); font: inherit; text-align: left; }
+    & #practice-plan-panel p { flex: 1; }
+    & .karma-path-controls { display: flex; flex-wrap: wrap; gap: 5px; }
+    & .karma-path-controls :is(input, select) {
+        color: var(--v2-text); padding: 4px; background: var(--v2-surface);
+        border: 1px solid var(--v2-line); border-radius: 5px; min-height: 32px;
+    }
+    & #tab-cultivation :is(.v2-supplies, .formations-section, .formations-list) {
+        overflow: visible; margin: 0;
+    }
+    & #tab-cultivation .v2-supplies { max-width: 440px; }
+    & #tab-cultivation .pill-effect { white-space: normal; overflow-wrap: anywhere; }
+    & #tab-cultivation .pill-row { row-gap: 2px; }
+    & .v2-goal {
+        padding: clamp(13px, 1.25vw, 23px);
+        background:
+            linear-gradient(90deg, rgb(var(--tone) / .95), rgb(var(--tone) / .38)),
+            linear-gradient(0deg, rgb(var(--tone) / .96), transparent 86%),
+            var(--scene) center 46% / cover;
+        border-color: color-mix(in srgb, var(--accent) 32%, var(--v2-line));
+        box-shadow: inset 0 0 22px #0005;
+        text-shadow: 0 1px 3px #000b;
+    }
+    & .v2-goal .v2-eyebrow { display: none; }
+    & .v2-goal h2 { font: 600 clamp(21px, 1.65vw, 29px)/1.28 var(--heading); color: #fff1d2; letter-spacing: 0; }
+    & .v2-next-step { color: #edead9; font-size: 14px; margin: 5px 0 11px; }
+    & .qi-section h3 { font-size: 12px; font-weight: 500; }
+    & .qi-text, & .dao-text { font-size: 12px; }
+    & .qi-bar-container, & .dao-bar-container { height: 26px; border-radius: 6px; background-color: #091618c9; }
+    & .dao-bar { background: linear-gradient(90deg, #5c5584, #a499d0) !important; }
+    & .dao-desc, & .qi-per-sec { font-size: 12px; color: #d3ebe6; }
+    & .v2-goal .btn { text-shadow: none; }
+    & .v2-goal .btn-breakthrough:disabled { background-color: #263638; opacity: 1; color: #a4b8b4; }
+    & .v2-goal .actions { margin-top: 9px; gap: 5px 10px; }
+    & .v2-action-warning { color: #efc7a8; }
+    & .activities-section .v2-section-heading { margin-top: 0; }
+    & .activities-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 7px; }
+    & .activity-row { padding: 9px; display: flex; align-items: center; gap: 9px; }
+    & .activity-row.active { border-color: var(--accent); background: var(--active); }
+    & .activity-row .layout-mark { color: var(--v2-muted); }
+    & .activity-row.active .layout-mark { color: var(--accent); }
+    & .activity-header { margin: 0; }
+    & .activity-info { color: #bdcdc9; }
+    & .v2-section-heading h3, & #formations-section h3 {
+        font: 600 17px/1.35 var(--heading); color: #ede4ca;
+    }
+    & #formations-section h3 { padding-top: 8px; margin-bottom: 6px; }
+    & .v2-supplies, & .formations-section { margin: 0; }
+    & .tech-card { margin-bottom: 0; min-width: 0; }
+    & .tech-unequipped { opacity: 1; }
+    & .tech-row-meta { max-width: 100%; }
+    & .tech-card.tech-unequipped .tech-name { color: #d7dddb; }
+    & .techniques-list { gap: 8px; }
+    & .v2-tech-lore { color: #b6c8c0; }
+    & .ascend-locked, & .adventure-step { color: var(--v2-muted); }
+    & .adventure-choice-btn { font-size: 13px; padding: 9px 11px; }
+    & .adventure-choice-desc, & .adventure-choice-duration, & .adventure-choice-reqs {
+        font-size: 12px; color: var(--v2-muted);
+    }
+    & .adventure-choice-duration { color: var(--v2-gold); }
+    & #expeditions-list .expedition-duration { color: #e6d3ac; }
+    & #expeditions-list .expedition-ascend-progress { color: #becbc6; }
+    & #expeditions-list .v2-expedition-lore { color: #d7dfd1; }
+    & #expeditions-list .expedition-card.expedition-locked { opacity: .8; }
+    & .tab-content.active :focus-visible { outline-offset: -2px; }
+    & .stats-panel :focus-visible { outline: 2px solid var(--v2-jade); outline-offset: 0; }
+    & .stats-panel #realm { filter: brightness(1.25); }
+    & .stats-panel :is(#spiritual-root, #body-name) { filter: brightness(1.35); }
+}
+@container play (min-width: 685px) {
+    body[data-layout] #tab-cultivation.active {
+        grid-template-columns: clamp(332px, 45%, 440px) minmax(0, 1fr);
+    }
+    body[data-layout] #tab-cultivation.active > .v2-supplies { grid-column: 1; }
+    body[data-layout] #tab-cultivation.active > .formations-section { grid-column: 2; }
+}
+@container play (min-width: 792px) {
+    body[data-layout] {
+        & #techniques-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        & #techniques-list > :not(.tech-card) { grid-column: 1 / -1; }
+        & #techniques-list .tech-row-meta { flex-wrap: wrap; justify-content: flex-start; }
+        & .activity-row { padding: 12px; }
+        & .activity-name { font-size: 13px; }
+        & .activity-info { font-size: 12px; }
+    }
+}
+@container play (min-width: 985px) {
+    body[data-layout] #expeditions-list .v2-expedition-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container play (max-width: 705px) {
+    body[data-layout] {
+        & .activity-row { padding: 7px; gap: 6px; }
+        & .activity-row .layout-mark { display: none; }
+        & #bt-chance-text, & #demon-chance-text { font-size: 13px; }
+        & .btn-breakthrough { padding-inline: 8px; }
+    }
+}
+@container play (max-width: 598px) {
+    body[data-layout] .activities-list:has(#activity-fate:not([style*="none"])) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+/* В невысоком окне уменьшаются отступы, все тексты и цены остаются доступны. */
+@media (max-height: 800px) {
+    body[data-layout] {
+        & #tab-cultivation.active { gap: 7px; }
+        & .v2-goal { padding: 9px 12px; }
+        & .v2-next-step { margin: 3px 0 6px; }
+        & .qi-section h3 { margin-bottom: 3px; }
+        & .qi-bar-container, & .dao-bar-container { margin-bottom: 3px; }
+        & .v2-goal .actions { margin-top: 4px; }
+        & .v2-section-heading { margin-bottom: 4px; }
+        & .activity-row { padding-block: 5px; }
+        & .activity-header { gap: 2px; }
+        & #formations-section h3 { padding-top: 5px; margin-bottom: 4px; }
+        & .v2-formation-card { padding: 6px 9px; }
+        & .v2-formation-progress { margin: 3px 0; }
+        & .v2-formation-lore { margin-bottom: 2px; line-height: 1.32; }
+        & .v2-formation-bonus { margin-bottom: 3px; }
+        & .v2-formation-footer { padding-top: 3px; }
+        & .v2-formation-button { min-height: 29px; padding-block: 4px; }
+        & #expeditions-list {
+            & > h3 { margin: 6px 0; }
+            & .expedition-card { padding: 8px 10px; }
+            & .v2-expedition-grid { gap: 8px; }
+            & .v2-expedition-lore { margin: 0 0 5px; }
+            & .v2-expedition-main-rewards { margin: 4px 0; line-height: 1.35; row-gap: 2px; }
+            & .v2-expedition-artifact-preview { margin: 0; }
+            & .expedition-ascend-progress { margin: 0; }
+            & .v2-expedition-footer { padding-top: 5px; }
+        }
+    }
+}
+@media (1024px <= width < 1200px) {
+    body[data-layout] {
+        & .v2-header { gap: 10px; }
+        & .v2-world { font-size: 11px; flex-direction: column; justify-content: center; align-items: start; }
+        & .v2-header-actions .tab-btn { padding-inline: 6px; }
+        & .v2-header h1 { font-size: 17px; }
+    }
+}

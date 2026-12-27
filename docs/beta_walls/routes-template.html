@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<title>Карма и путь к бессмертию</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5f0;color:#212e2e;font:15px/1.45 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+main{width:1120px;margin:32px auto;padding:0 12px 40px}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between}
+h1{font:normal 39px/1.18 Georgia,serif;letter-spacing:-.7px;margin:6px 0}
+.eyebrow{font-size:12px;letter-spacing:1.55px;color:#186252;font-weight:bold}
+p{color:#566763;margin:8px 0 16px}
+nav{margin:24px 0 12px}nav div{display:flex;gap:4px;padding:4px;background:#e6e9e2;border-radius:10px}
+button,select{font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;border-radius:7px;padding:7px 17px}
+button[aria-pressed=true]{background:#175449;color:white}
+select{border:1px solid #bec9c1;padding:7px 12px;background:#fff;margin-left:10px}
+section{background:white;border:1px solid #dfe3dd;border-radius:14px;overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:13px 15px;border-bottom:1px solid #e8ebe6}
+th{font-size:13px;font-weight:600;background:#eff1ec;color:#4b5a56}
+th:first-child,td:first-child{text-align:left;padding-left:22px}
+td:first-child{width:32%;font-weight:600}tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#faf9f2}td:last-child,th:last-child{padding-right:22px}
+td em{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:12px}
+.better{color:#066451;font-weight:600}.worse{color:#a34825}.muted{color:#63726c}
+small{font-size:13px}.note{font-size:14px;padding:2px 6px}
+.track{background:#ecefea;border-radius:4px;display:inline-block;width:68px;height:7px;vertical-align:middle;margin-left:10px}
+.track i{display:block;height:100%;background:#428c79;border-radius:4px}
+details{padding:12px 6px;border-top:1px solid #d5dad3}summary{cursor:pointer;font-weight:600}
+footer{margin-top:10px}a{color:#115749;text-underline-offset:3px}
+.pair{border-bottom:1px solid #dfe3dd;text-align:left;padding:14px 20px;font-size:15px;background:#eaf1ed}
+#detail td:first-child{width:auto}#detail td{padding-top:8px;padding-bottom:8px}
+</style>
+<main>
+<header><div><div class="eyebrow">ПУТЬ КУЛЬТИВАТОРА　 /　 БАЛАНС БЕТЫ</div><h1>Сколько даёт автоматизация</h1></div>
+<div class="muted" id="sample"></div></header>
+<p>От первого рождения до Земного Бессмертного. В режиме «Авто» в приоритете «Зов наставника» и «Расписание практики».</p>
+<nav><div id="tabs"><button data-mode="time">Время</button><button data-mode="input">Управление</button><button data-mode="life">Жизни и откаты</button></div>
+<label id="switch">Режим<select id="toggle"><option value="0">Без автоматизации</option><option value="1">С автоматизацией</option></select></label></nav>
+<section><table id="board"></table></section>
+<p class="note" id="note"></p>
+<details id="detail"><summary>Посмотреть отдельные старты</summary>
+<p><label>Маршрут<select id="which"></select></label></p>
+<section><div class="pair" id="caption"></div><table id="seeds"></table></section>
+</details>
+<details><summary>Как сравнивали</summary>
+<p>В каждой паре один начальный seed. В первом прохождении карма идёт на развитие. Во втором герой сначала копит на «Зов наставника» и «Расписание практики» по игровым ценам. Если он успел купить только одно улучшение, результат тоже учитывается. Расписание включает приоритет ци и Дао, в пути тренируется сила. Прорыв остаётся ручным.</p>
+<p>Год занимает 5 секунд на ×1. Бот тратит одну секунду на активную команду. Между жизнями время мира стоит. Срок наблюдения — 30 000 активных лет или 20 жизней. За 23 часа можно прожить 16 560 лет. На скорость влияют и изменившиеся траты кармы, и случайные события. После разных действий у одинакового seed броски могут разойтись.</p>
+<p>Учитываются команды бота. Игрок может объединять приём пилюль. В число откатов входит потеря подуровня с Весной IV, даже если герой сохранил ступень. Лимит означает, что прохождение остановлено до достижения цели.</p>
+</details>
+<footer><small class="muted">Сводка серии · скорость ×1</small><small><a href="routes-runs.csv">Все старты</a>　 <a href="routes-pairs.csv">Пары</a>　 <a href="routes-lives.csv">Жизни</a>　 <a href="karma-utility.md">Аудит кармы</a>　 <a href="karma-bonuses.md">Бонусы и фарм</a></small></footer>
+</main>
+<script>
+const data=/*SERIES*/[];
+const labels={
+ cult:['Торговец → Воин → Культ','#71489b'],fortune:['Отшельник → Фортуна','#247762'],
+ spring:['Крестьянин → Весна IV','#699241'],lakeFlame:['Озеро → Воин → Пламя','#397da6'],
+ lakeCult:['Озеро → Воин → Культ','#397da6'],mirror:['Три школы → Скрытая','#74788a'],
+ smith:['Кузнец → наследник в Пламени','#aa7930'],flame:['Воин → Алое Пламя','#ba503d']};
+const el=id=>document.getElementById(id);
+const num=n=>n.toLocaleString('ru-RU',{maximumFractionDigits:1});
+function med(ns){if(!ns.length)return null;ns.sort((a,b)=>a-b);return (ns[Math.floor(ns.length/2)]+ns[Math.floor((ns.length-1)/2)])/2}
+function time(yrs){if(yrs===null)return '—';const mins=Math.round(yrs/12);return Math.floor(mins/60)+' ч '+String(mins%60).padStart(2,'0')+' м'}
+const stat=(xs,k)=>med(xs.map(r=>r[k]));
+const mark=(a,b)=>'<span class="'+(a===b?'':a<b?'better':'worse')+'">'+num(a)+'</span>';
+const diff=(n,unit)=>n===null?'—':n===0?'0':'<span class="'+(n<0?'better':'worse')+'">'+(n<0?'−':'+')+num(Math.abs(n))+unit+'</span>';
+const bar=(n,total)=>n+' / '+total+'<span class="track"><i style="width:'+100*n/total+'%"></i></span>';
+const table=(id,head,rows)=>el(id).innerHTML='<thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+const groups=Object.entries(labels).map(([id,[label,color]])=>{
+ const group=data.filter(r=>r.route===id);
+ const tests=group.filter(r=>!r.auto).map(r=>[r,group.find(x=>x.auto&&x.seed===r.seed)]);
+ const paired=tests.filter(p=>p.every(r=>r.reached));
+ const finish=[0,1].map(a=>group.filter(r=>r.auto===a&&r.reached));
+ const count=[0,1].map(a=>group.filter(r=>r.auto===a&&r.within23).length);
+ return {id,label,color,tests,paired,finish,count};
+}).sort((a,b)=>stat(a.finish[0],'years')-stat(b.finish[0],'years'));
+let current='time';
+function show(mode){
+ current=mode;
+ el('switch').hidden=mode!=='life';
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+ const headers={time:['Маршрут','Вручную','Авто','За 23 ч вручную','За 23 ч авто','Разница в паре'],
+ input:['Маршрут','Вручную','Авто','Разница в паре','Меньше команд','Купили обе'],
+ life:['Маршрут','Дошли','Жизнь финиша','Смерти','Рассеивания','Откаты','Ступеней потеряно']};
+ const notes={time:'Время — медиана среди дошедших. Разница — медиана сдвига в одинаковых стартах, где дошли оба героя. Минус означает ускорение. Сравнение двух отдельных медиан может дать другую разницу.',
+ input:'Команды — медианы среди дошедших. Для разницы и числа пар с экономией берём только пары с двумя финишами. Последний столбец учитывает все попытки с автоматизацией.',
+ life:'Медианы среди дошедших. При добровольном рассеивании герой сам завершает жизнь. Весна IV позволяет пережить откат без потери целой ступени.'};
+ table('board',headers[mode],groups.map(({id,label,color,tests,paired,finish,count})=>{
+  const [a,b]=finish, n=tests.length;
+  const title='<em style="background:'+color+'"></em>'+label;
+  if(mode==='time')return [title,time(stat(a,'years')),time(stat(b,'years')),bar(count[0],n),bar(count[1],n),diff(med(paired.map(([x,y])=>(y.years-x.years)/12)),' мин')];
+  if(mode==='input')return [title,num(stat(a,'clicks')),mark(stat(b,'clicks'),stat(a,'clicks')),diff(med(paired.map(([x,y])=>y.clicks-x.clicks)),''),bar(paired.filter(([x,y])=>x.clicks>y.clicks).length,paired.length),bar(tests.filter(p=>p[1].scheduleLife).length,n)];
+  const stats=finish[+el('toggle').value];return [title,stats.length+' / '+n,...['lives','deaths','retires','falls','lost'].map(k=>num(stat(stats,k)))];
+ }));
+ el('note').textContent=notes[mode];
+}
+function details(){
+ const {tests,paired}=groups.find(g=>g.id===el('which').value);
+ el('caption').textContent='В '+paired.filter(([x,y])=>y.years<x.years).length+' из '+paired.length+' завершённых пар автоматизация ускорила путь. Номера жизней указывают, когда герой впервые получил улучшение.';
+ table('seeds',['Seed','Время вручную','Время авто','Команд вручную','Команд авто','Автонаём','Расписание'],
+ tests.map(([a,b])=>[a.seed,...[a,b].map(x=>x.reached?time(x.years):'Лимит'),num(a.clicks),num(b.clicks),b.hireLife||'—',b.scheduleLife||'—']));
+}
+el('sample').textContent=data.length+' прохождений　·　'+groups[0].tests.length+' общих seed';
+el('which').innerHTML=groups.map(g=>'<option value="'+g.id+'">'+g.label+'</option>').join('');
+el('which').onchange=details;el('toggle').onchange=()=>show(current);
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>show(b.dataset.mode));
+show(current);details();
+</script></html>

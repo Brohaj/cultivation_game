@@ -15,7 +15,7 @@ function eventQiBonus(game, pct) {
     const raw = Math.floor(game.qiNeeded() * pct);
     // На вершине пути qiNeeded=Infinity означает отсутствие следующей ступени,
     // но награда должна оставаться сериализуемым конечным числом.
-    const qps = typeof game.getMeditationQiPerSec === "function" ? game.getMeditationQiPerSec() : game.qiPerSec();
+    const qps = typeof game.getMeditationQiPerSec === "function" ? game.getMeditationQiPerSec(false) : game.qiPerSec();
     if (!Number.isFinite(raw)) return Math.max(0, qps * 600);
     if (game.realmIndex <= 5) return raw;
     // Ориентир потолка: 10 минут медитации (600 секунд × расчётный qiPerSec).
@@ -24,42 +24,80 @@ function eventQiBonus(game, pct) {
     return Math.min(raw, Math.max(cap, raw * 0.1)); // минимум 10% от raw чтобы не обнулить
 }
 
-// В игровом году пять секунд. Подготовку считаем по времени именно в медитации.
+// Награды могут выдаваться как обычными событиями, так и редкими встречами.
+function grantEventQi(game, pct) {
+    return game.addQi(eventQiBonus(game, pct));
+}
+
+function formatQiGain(gain, source = "") {
+    if (gain <= 0) return "Запас ци полон";
+    if (gain < 0.01) return `Меньше 0,01 ци${source}`;
+    const amount = gain.toLocaleString("ru-RU", { maximumFractionDigits: 2 });
+    return `+${amount} ци${source}`;
+}
+
+// Если шкала полна, в списке остаются только полученные награды.
+function withQiGain(reward, gain, source = "") {
+    return gain > 0 ? `${reward}, ${formatQiGain(gain, source)}` : reward;
+}
+
+// Подготовку считаем по времени именно в медитации.
 const JADE_PREPARATION = { yearsPerPoint: 5, maxPoints: 10 };
 
+// Один камень сверх резерва меняет долю выплаты на 1/50 000.
+// В тех же единицах храним остаток, чтобы не терять дробную прибавку.
+const STONE_INCOME_UNITS = 50_000;
+
 Object.assign(game, {
+    getStoneIncomeMult(source, realm, stones) {
+        if (source !== "year" || realm < 7 || stones <= 20_000) return 1;
+        return Math.max(.2, (70_000 - stones) / STONE_INCOME_UNITS);
+    },
+
     // В течение жизни учитывается только рекорд, зафиксированный при её начале.
-    getDaoMemoryLimit(sectId = this.sect?.id) {
-        const record = this.daoMemoryRecords?.[sectId] || 0;
-        return Math.min(8, Math.floor(record / 2));
+    getBaseDaoMemoryLimit(sectId = this.sect?.id, records = this.daoMemoryRecords) {
+        return Math.min(8, Math.floor((records?.[sectId] || 0) / 2));
+    },
+
+    getDaoMemoryLimit(sectId = this.sect?.id, school = this.flags.karmaChoices?.school, records = this.daoMemoryRecords) {
+        const base = this.getBaseDaoMemoryLimit(sectId, records);
+        if (!sectId || school !== sectId) return base;
+        const extra = 4 * (this.prestige.karmaUpgrades.daoCall || 0);
+        return Math.min(records?.[sectId] || 0, base + extra);
     },
 
     // Та же формула используется в подсказке и при тренировке. Остальные
     // источники опыта по-прежнему используют общий getDaoSpeedMultiplier().
-    getDaoTrainingPerYear(includeMemory = true) {
+    getDaoTrainingPerYear(includeMemory = true, level = this.daoLevel) {
         if (!this.sect || this.realmIndex < 3) return 0;
         const training = 1 + this.getTechBonus("techXpSpeed") + this.getArtifactBonus("techXpSpeed") * 0.01
             + this.getFormationBonus("techXpSpeed");
         const base = 3 * training * this.getDaoSpeedMultiplier();
-        return includeMemory && this.daoLevel < this.getDaoMemoryLimit() ? base * 1.5 : base;
+        const memory = includeMemory ? this.getDaoPracticeMemory(level) : 1;
+        return base * memory * (this.isStoneMeditationActive(level) ? 1.5 : 1);
     },
 
     getDaoTrainingGain(years) {
-        const base = this.getDaoTrainingPerYear(false) * years;
-        const limit = this.getDaoMemoryLimit();
-        if (this.daoLevel >= limit) return base;
-        let remaining = this.daoNeeded() - this.daoProgress;
-        if (remaining >= base * 1.5) return base * 1.5;
-        // Если граница пришлась на середину тика, остальное время идёт без ускорения.
-        for (let level = this.daoLevel + 1; level < limit && remaining < base * 1.5; level++) {
-            remaining += this.daoNeeded(level);
+        // Память и Будда могут закончиться на разных уровнях внутри одного
+        // тика. Каждый остаток времени расходуем по новой скорости.
+        let level = this.daoLevel;
+        let earned = 0;
+        let rate = this.getDaoTrainingPerYear();
+        const limit = Math.max(this.getDaoMemoryLimit(), this.getHiddenDaoLimit(),
+            this.isStoneMeditationActive() ? this.getRequiredDaoLevel() : 0);
+        while (level < limit && rate > 0) {
+            const remaining = this.daoNeeded(level) - (level === this.daoLevel ? this.daoProgress : 0);
+            if (rate * years <= remaining) break;
+            years -= remaining / rate;
+            earned += remaining;
+            rate = this.getDaoTrainingPerYear(true, ++level);
         }
-        return base + Math.min(base * .5, Math.max(0, remaining) / 3);
+        return earned + rate * years;
     },
 
     getJadePreparation() {
         const available = this.sect?.id === "jade_purity" && this.realmIndex >= 3 && this.realmIndex < REALMS.length - 1;
-        const ticksPerYear = 5 * TICK_RATE;
+        const ticksPerYear = GAME_SECONDS_PER_YEAR * TICK_RATE;
         const ticksPerPoint = JADE_PREPARATION.yearsPerPoint * ticksPerYear;
         const maxTicks = ticksPerPoint * JADE_PREPARATION.maxPoints;
         const ticks = available ? Math.min(maxTicks, this.jadeMeditationTicks || 0) : 0;
@@ -80,7 +118,9 @@ Object.assign(game, {
             else if (m.tier === "secret") milestoneBonus += 0.05;
         }
         const artifactBonus = this.getArtifactBonus("daoSpeed") * 0.01;
-        return 1 + techBonus + milestoneBonus + artifactBonus;
+        const pact = this.flags.abyssDemonChoice === "accepted" ? 0.85 : 1;
+        const spring = this.getSpringLevel() >= 3 ? 0.30 : 0;
+        return (1 + techBonus + milestoneBonus + artifactBonus + spring) * pact;
     },
 
     qiNeeded() {
@@ -94,7 +134,7 @@ Object.assign(game, {
     },
 
     // Единый множитель ци (корень * эпоха * мировое событие * карма)
-    getQiMultiplier() {
+    getQiMultiplier(includePractice = true) {
         let mult = 1.0;
         if (this.spiritualRoot) mult *= this.spiritualRoot.qiMultiplier;
         const era = this.getCurrentEra();
@@ -102,12 +142,7 @@ Object.assign(game, {
         if (this.worldEvent && this.worldEvent.modifiers.qiMultiplier) {
             mult *= this.worldEvent.modifiers.qiMultiplier;
         }
-        // Кармический бонус ци (Просветление) + бонус Архата
-        const perks = this.getActiveBodyPerks();
-        const freeLevel = perks.freeUpgradeLevel || 0;
-        const enlightenment = (this.prestige.karmaUpgrades.enlightenment || 0) + freeLevel;
-        if (enlightenment > 0) mult *= (1 + enlightenment * 0.05);
-        return mult;
+        return mult * (includePractice ? this.getQiUpgradeMultiplier() : 1) * (1 + this.getDevourBonus()) * (this.isSoulTainted() ? .70 : 1);
     },
 
     // Множитель от техник (отдельно для разбивки)
@@ -133,27 +168,13 @@ Object.assign(game, {
         return 1 + resonance * 0.12;
     },
 
-    // Вклад духа в скорость ци без усиления медитации
-    getSpiritBaseMultiplier() {
+    // Вклад духа в накопление ци
+    getSpiritMultiplier() {
         const total = this.spirit + this.getArtifactBonus("spirit");
         // Софт-кап на spirit: линейно до порога (100/150/200 по эпохе), sqrt после
         const statCap = this.getEraStatSoftcap();
         const spiritBonus = softcap(total, statCap, 0.5) * 0.06;
         return 1 + spiritBonus + this.getTechBonus("spirit");
-    },
-
-    // Отдельный множитель темпа медитации; на XP характеристик не влияет
-    getMeditationBoostMultiplier() {
-        const rawPerfBonus = this.getFormationBonus("statXpSpeed") + this.getSectBonus("statXpSpeed")
-            + this.getArtifactBonus("statXpSpeed") * 0.01 + this.getTechBonus("statXpSpeed");
-        const perks = this.getActiveBodyPerks();
-        const karmaPerf = ((this.prestige.karmaUpgrades.statSpeed || 0) + (perks.freeUpgradeLevel || 0)) * 0.05;
-        // Софт-кап на perfBonus: после +300% уходит в sqrt
-        return 1 + softcap(rawPerfBonus + karmaPerf, 3.0, 0.5);
-    },
-
-    getSpiritMultiplier() {
-        return this.getSpiritBaseMultiplier() * this.getMeditationBoostMultiplier();
     },
 
     // Множитель силы (пассивный бонус ци)
@@ -191,25 +212,29 @@ Object.assign(game, {
     },
 
     qiPerSec() {
-        if (this.currentActivity !== "meditation") return 0;
+        if (this.currentActivity !== "meditation" || this.expedition || this.qi >= this.qiNeeded()
+            || this._paused || this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return 0;
         return this.getMeditationQiPerSec() * this.getAdventureMeditationMultiplier();
     },
 
     // Записи Юнь усиливают только практику, без повторного умножения наград и пилюль.
     getAdventureMeditationMultiplier() {
+        if (this.expedition) return 1;
         return this.activeAdventures.some(a => a.id === "crane_peak" && a.flags?.studied
             && !a.awaitingChoice && a._finalStep && a.stepStartYear <= this.years
             && this.years < a.stepStartYear + a.stepDuration) ? 2 : 1;
     },
 
-    getMeditationQiPerSec() {
+    // У наград за события и походы свой расчёт от обычной медитации.
+    getMeditationQiPerSec(includePractice = true) {
         const base = 5 + this.realmIndex * 3;
         const formationMult = 1 + this.getFormationBonus("qi");
         const artifactMult = 1 + this.getArtifactBonus("qi") * 0.01;
         const sectMult = 1 + this.getSectBonus("qi");
         const karmaMult = this.getKarmaQiMultiplier();
         const elemMult = this.getElementalMultiplier();
-        return Math.max(1, Math.floor(base * this.getSpiritMultiplier() * this.getStrengthMultiplier() * this.getQiMultiplier() * this.getTechQiMultiplier() * formationMult * artifactMult * sectMult * karmaMult * elemMult));
+        const rate = Math.max(1, Math.floor(base * this.getSpiritMultiplier() * this.getStrengthMultiplier() * this.getQiMultiplier(includePractice) * this.getTechQiMultiplier() * formationMult * artifactMult * sectMult * karmaMult * elemMult));
+        return includePractice && this.isBreathingBoostActive() ? rate * 1.25 : rate;
     },
 
     // === СТАТЫ ===
@@ -225,13 +250,7 @@ Object.assign(game, {
         const base = 1.0;
         const levelMult = Math.pow(level, 0.7);
         const realmMult = 1 + this.realmIndex * 0.15;
-        // Усиление медитации учитывается в итоговом ци, а не в XP характеристик.
-        const formationMult = 1;
-        const sectMult = 1;
-        const artifactMult = 1;
-        const techMult = 1;
-        const karmaMult = 1;
-        return base * levelMult * realmMult * formationMult * sectMult * artifactMult * techMult * karmaMult;
+        return base * levelMult * realmMult;
     },
 
     // === ТЕХНИКИ ===
@@ -294,13 +313,29 @@ Object.assign(game, {
 
     // Максимальный возраст персонажа (не мировой год!)
     // Подуровень определяет долю возраста: sub1=25%, sub2=50%, sub3=75%, sub4=100%
-    maxAge(lifespanBonus = this.getTechBonus("lifespan") + this.getArtifactBonus("lifespan") * 0.01) {
+    naturalMaxAge(lifespanBonus = this.getTechBonus("lifespan") + this.getArtifactBonus("lifespan") * 0.01) {
         const cur = REALMS[this.realmIndex].maxAge;
         if (cur === Infinity) return Infinity;
         const prev = this.realmIndex > 0 ? REALMS[this.realmIndex - 1].maxAge : cur;
-        const subFraction = this.subLevel / SUB_LEVELS; // 1/4, 2/4, 3/4, 4/4
+        const spring = this.getSpringLevel();
+        if (spring >= 1) lifespanBonus += .30;
+        // Сохраняется достигнутая основа срока жизни. Снятые вещи и техники не остаются в расчёте.
+        const highest = spring === 4 ? this.flags.springMemory?.[this.realmIndex]?.highest || 0 : 0;
+        const subFraction = Math.max(this.subLevel, highest) / SUB_LEVELS;
         const base = prev + (cur - prev) * subFraction;
-        return Math.floor(base * (1 + lifespanBonus));
+        const natural = Math.floor(base * (1 + lifespanBonus) * (this.getDevourBonus() ? 0.75 : 1));
+        return this.isSoulTainted() ? Math.floor(natural * .80) : natural;
+    },
+
+    maxAgeWithoutBreath(lifespan = this.naturalMaxAge()) {
+        return Math.max(lifespan, this.getMoonSoulProtection()?.maxAge || 0, this.getHiddenAgeFloor());
+    },
+
+    maxAge(lifespanBonus) {
+        const lifespan = this.naturalMaxAge(lifespanBonus);
+        const base = this.maxAgeWithoutBreath(lifespan);
+        const breath = this.getSecondBreath(lifespan);
+        return breath ? Math.max(base, breath.until - (this.birthYear || 0)) : base;
     },
 
     getCombatPower() {
@@ -392,7 +427,8 @@ Object.assign(game, {
 
         // У Нефрита каждые пять лет дают целый процентный пункт даже при
         // исходном шансе 1%. Общий предел эпохи по-прежнему действует.
-        return Math.min(this.getEraBreakthroughCap(), Math.max(0.01, chance) + jadeBonus);
+        const victory = includeTemporary && this.flags.flameVictory ? 0.05 : 0;
+        return Math.min(this.getEraBreakthroughCap(), Math.max(0.01, chance) + jadeBonus + victory);
     },
 
     // === ВНУТРЕННИЙ ДЕМОН ===
@@ -415,12 +451,13 @@ Object.assign(game, {
 
     getDemonProtection() {
         const bodyPerks = this.getActiveBodyPerks();
-        return (bodyPerks.demonReduction || 0) + this.getFormationBonus("demonReduction") + this.getArtifactBonus("demonReduction") * 0.01;
+        return (bodyPerks.demonReduction || 0) + this.getFormationBonus("demonReduction")
+            + this.getArtifactBonus("demonReduction") * 0.01 + this.getSectBonus("demonReduction");
     },
 
     getEffectiveDemonChance(protection = this.getDemonProtection(), pact = this.flags.abyssDemonChoice === "accepted") {
         const remaining = Math.max(0, this.getDemonChance() - protection);
-        return pact ? remaining / 2 : remaining;
+        return pact ? remaining * .60 : remaining;
     },
 
     // Сколько реалмов теряется при встрече с демоном

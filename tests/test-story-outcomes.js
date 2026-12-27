@@ -30,6 +30,83 @@ function countRumor(ctx, id) {
     return ctx.run(`game.adventureRumors.filter(r=>r.id==='${id}').length`);
 }
 
+function leaveTemple(choice) {
+    const ctx = player();
+    assert.equal(ctx.run("game.addAdventureRumor('abandoned_temple') && game.acceptAdventure('abandoned_temple')"),true);
+    choose(ctx,1);
+    choose(ctx,2);
+    choose(ctx,choice);
+    return ctx;
+}
+
+test('Девятый фонарь зажигают только после поклона, на девятый год, даже если герой вырос из храма', () => {
+    for (const choice of [0,1]) {
+        const ctx = leaveTemple(choice);
+        ctx.run('game.years+=9; game.tickAdventures()');
+        assert.equal(countRumor(ctx,'ninth_lantern'),0);
+        assert.equal(ctx.run("game.addAdventureRumor('ninth_lantern')"),false);
+    }
+    let ctx = leaveTemple(2);
+    assert.match(ctx.run('game.lastAdventureReward.ending'),/девять лет/);
+    assert.equal(ctx.run('game.spirit'),103);
+    ctx.run('game.years+=8; game.tickAdventures()');
+    assert.equal(countRumor(ctx,'ninth_lantern'),0);
+    ctx = reload(ctx);
+    ctx.run('game.realmIndex=7; game.years++; game.tickAdventures(); game.tickAdventures()');
+    assert.equal(countRumor(ctx,'ninth_lantern'),1);
+    assert.equal(ctx.run("game._getAvailableAdventureRumors().some(a=>a.id==='ninth_lantern')"),false);
+    assert.equal(ctx.run("game.acceptAdventure('ninth_lantern')"),true);
+    choose(ctx,0);
+    ctx.run('game.years+=2; game.tickAdventures()');
+    assert.equal(ctx.run("game.hasTechnique('ninth_flame')"),false);
+    ctx = reload(ctx);
+    ctx.run('game.years++; game.tickAdventures(); game.tickAdventures()');
+    assert.equal(ctx.run("game.techniques.filter(t=>t==='ninth_flame').length"),1);
+    assert.equal(ctx.run("game.prestige.totalAdventures"),2);
+    assert.match(ctx.run('game.lastAdventureReward.rewards.join()'),/Девятый огонь/);
+    assert.ok(ctx.run('game.getTechBonus("qiRetention") > 0 && game.getTechBonus("daoSpeed") > 0'));
+    assert.equal(ctx.run("game.getRewardTechniquePool().some(t=>t.id==='ninth_flame')"),false);
+});
+
+test('Фонарь можно доверить девочке. Приглашение ждёт конца другой истории и не повторяется в новой жизни', () => {
+    const ctx = leaveTemple(2);
+    ctx.run("game.addAdventureRumor('lost_caravan'); game.acceptAdventure('lost_caravan'); game.years+=10; game.tickAdventures()");
+    assert.equal(countRumor(ctx,'ninth_lantern'),0);
+    assert.equal(ctx.run("game.getRewardTechniquePool().some(t=>t.id==='ninth_flame')"),false);
+    ctx.run("game.abandonAdventure(0); game.tickAdventures(); game.acceptAdventure('ninth_lantern')");
+    const before = ctx.run("game.daoEssence");
+    choose(ctx,1);
+    ctx.run('game.tickAdventures()');
+    assert.equal(ctx.run("game.daoEssence"),before+35);
+    assert.equal(ctx.run("game.daoScrolls"),2);
+    assert.equal(ctx.run("game.hasTechnique('ninth_flame')"),false);
+    assert.equal(countRumor(ctx,'ninth_lantern'),0);
+    ctx.run("game.reset(true); game.years+=300; game.tickAdventures()");
+    assert.equal(countRumor(ctx,'ninth_lantern'),0);
+    assert.equal(ctx.run("game.flags.lotus_invitation_year"),undefined);
+});
+
+test('Истёкшее приглашение хранителей не возвращается на следующем тике', () => {
+    const ctx = leaveTemple(2);
+    ctx.run("game.years+=9; game.tickAdventures(); game.years+=100; game.tickAdventures(); game.tickAdventures()");
+    assert.equal(countRumor(ctx,'ninth_lantern'),0);
+});
+
+test('Прежнюю развязку поклона можно продолжить. Одна лишь запись о завершении храма не подходит', () => {
+    const ctx = player(`game.completedAdventures=['abandoned_temple'];
+        game.lastAdventureReward={id:'abandoned_temple',year:370,name:'Храм',rewards:[]};`);
+    const unknown = reload(ctx);
+    unknown.run("game.tickAdventures()");
+    assert.equal(countRumor(unknown,'ninth_lantern'),0);
+    ctx.run('game.lastAdventureReward.ending="В ответ на ваш поклон над храмом распустился призрачный лотос. Снизу, из долины, ему ответили огоньки. Там ещё помнили, в какую ночь зажигать фонари."');
+    const remembered = reload(ctx);
+    remembered.run("game.tickAdventures()");
+    assert.equal(countRumor(remembered,'ninth_lantern'),1);
+    const after = reload(remembered);
+    after.run("game.years+=100; game.tickAdventures(); game.tickAdventures()");
+    assert.equal(countRumor(after,'ninth_lantern'),0);
+});
+
 test('Бессрочные испытания не мешают новым слухам, одна активная история и 50 лет ожидания сохраняются', () => {
     const ctx = player(`game.expeditionCompletions={spirit_forest:10,heavenly_auction:10};
         game.syncEarnedDepths(); game.stones=0; game._syncAdventureDiscovery();
@@ -125,6 +202,35 @@ test('Вступление в Орден открывает уже зарабо�
 });
 
 const crisis = step => `EVENT_CHAINS.find(e=>e.chainId==='sect_crisis'&&e.step===${step})`;
+test('Слух помнит встреченного противника после загрузки. Уход из школы закрывает след Лю', () => {
+    let ctx=player(`game.joinSect('jade_purity'); game.strength=1; game.milestones.push('win_combat');
+        game.flags.ancient_step=3; game.flags.ancient_year=450;
+        ${crisis(1)}.effect(game); game.years+=15; ${crisis(2)}.effect(game); game.years+=15;`);
+    const text = id => ctx.run(`(() => {
+        const info=game.getAdventureRumorInfo(ADVENTURES.find(a=>a.id==='${id}'));
+        return info.name+' '+info.description;
+    })()`);
+    assert.doesNotMatch(text('crane_peak'), /голем|страж|тоннел/i);
+    assert.doesNotMatch(text('elder_betrayal'), /Лю|предател|ущелье/i);
+    ctx.run("EVENT_CHAINS.find(e=>e.chainId==='ancient'&&e.step===4).effect(game)");
+    assert.match(text('crane_peak'), /голем/i);
+    assert.doesNotMatch(text('elder_betrayal'), /Лю/);
+    ctx.run(`${crisis(3)}.effect(game)`);
+    ctx=reload(ctx);
+    assert.equal(countRumor(ctx,'elder_betrayal'),1);
+    assert.match(text('elder_betrayal'), /Лю/);
+    assert.match(text('crane_peak'), /голем/i);
+    assert.ok(ctx.run('game.leaveSect()'));
+    ctx=reload(ctx);
+    assert.equal(ctx.run("game.joinSect('jade_purity')"),false);
+    assert.equal(countRumor(ctx,'elder_betrayal'),0);
+    assert.equal(ctx.run('game.flags.liu_trail_age'),undefined);
+    assert.match(text('crane_peak'), /голем/i);
+    ctx.run('game.reset(true)');
+    assert.doesNotMatch(text('crane_peak'), /голем/i);
+    assert.doesNotMatch(text('elder_betrayal'), /Лю/);
+});
+
 function pursue() {
     const ctx=player(`game.joinSect('jade_purity');game.milestones.push('win_combat');
         ${crisis(1)}.effect(game);game.years+=15;${crisis(2)}.effect(game);
@@ -155,26 +261,36 @@ test('Оба побега оставляют Лю живым. Благодарн
     }
 });
 
-test('Кризис не переходит в другую школу. Возвращение продолжает уже оплаченную погоню', () => {
+test('Кризис не переходит в другую школу. Предательство закрывает оплаченную погоню без возврата камней', () => {
     let ctx=pursue();
     const paid=ctx.run('game.stones');
     ctx.run('game.years+=20;');
     assert.equal(ctx.run(`${crisis(3)}.condition(game)`),false);
-    ctx.run('game.leaveSect();');
+    assert.ok(ctx.run('game.leaveSect()'));
     assert.equal(ctx.run('game.activeAdventures.length'),0);
+    assert.equal(ctx.run("game.joinSect('jade_purity')"),false);
     assert.equal(ctx.run("game.joinSect('crimson_flame')"),true);
     ctx=reload(ctx);
     assert.equal(ctx.run(`${crisis(3)}.condition(game)`),false);
     assert.equal(ctx.run('game.activeAdventures.length'),0);
-    ctx.run("game.leaveSect();game.joinSect('jade_purity');");
+    assert.equal(ctx.run('game.leaveSect()'),false);
+    assert.equal(ctx.run('game.flags.liu_pursuit'),undefined);
+    assert.equal(ctx.run('game.stones'),paid);
+    ctx.run('game.years+=20;game.tickAdventures()');
+    assert.equal(ctx.run('game.activeAdventures.length'),0);
+    assert.equal(countRumor(ctx,'elder_betrayal'),0);
+    assert.equal(ctx.run(`${crisis(4)}.condition(game)`),false);
+
+    // У оставшегося в школе ученика загрузка не повторяет платный шаг.
+    ctx=reload(pursue());
     assert.equal(ctx.run('game.activeAdventures[0].currentStep'),1);
     assert.equal(ctx.run('game.stones'),paid);
     choose(ctx,1);
     assert.equal(ctx.run('game.sect.contribution'),100);
-    ctx.run("game.leaveSect();game.joinSect('crimson_flame');game.years+=5;");
-    assert.equal(ctx.run(`${crisis(4)}.condition(game)`),false);
-    ctx.run("game.leaveSect();game.joinSect('jade_purity');");
+    ctx.run('game.years+=5');
     assert.equal(ctx.run(`${crisis(4)}.condition(game)`),true);
+    assert.ok(ctx.run("game.leaveSect() && game.joinSect('crimson_flame')"));
+    assert.equal(ctx.run(`${crisis(4)}.condition(game)`),false);
 });
 
 test('Оба способа победить Лю сохраняют нужный меч до свободного места, разбор не возвращает трофей', () => {
@@ -211,7 +327,7 @@ test('Голем разрушен, обойдён или принял подно
 });
 
 test('Провал открытия двери и неудачный удар оставляют разные сцены и судьбы пленницы', () => {
-    for(const [choice,pattern] of [[0,/открытая дверь/],[2,/Стука больше нет/]]) {
+    for(const [choice,pattern] of [[0,/открытая дверь/],[2,/Дверь по-прежнему закрыта.*Ответа нет/]]) {
         const ctx=player(`game.strength=1;game.spirit=1;game.ascendedLocations.forgotten_ruins=1;
             game.expeditionCompletions.forgotten_ruins=20;game.syncEarnedDepths();
             game.acceptAdventure('ascend2_forgotten_ruins');`);
@@ -236,8 +352,8 @@ test('Озеро сообщает о технике на обоих успешн
     }
 });
 
-test('Приключение и отдельная награда Древа сообщают о фактическом Дао при 0, 178,5 и 179 из 180', () => {
-    for(const progress of [0,178.5,179]) {
+test('Приключение и отдельная награда Древа сообщают о фактическом Дао при 0, 628,5 и 629 из 630', () => {
+    for(const progress of [0,628.5,629]) {
         const ctx=player(`game.realmIndex=3;game.joinSect('jade_purity');game.daoLevel=5;
             game.daoProgress=${progress};game.expeditionCompletions.spirit_forest=10;
             game.syncEarnedDepths();game.acceptAdventure('ascend_spirit_forest');Math.random=()=>0;`);
@@ -246,13 +362,13 @@ test('Приключение и отдельная награда Древа с�
         finish(ctx);
         const text=ctx.run("game.lastAdventureReward.rewards.join('|')");
         if(progress===0) {
-            assert.match(text,/\+18 постижение Дао \(Древнее Древо\)/);
+            assert.match(text,/\+63 постижение Дао \(Древнее Древо\)/);
             assert.equal((text.match(/постижение Дао/g)||[]).length,2);
-            assert.ok(ctx.run('game.daoProgress')>18);
+            assert.ok(ctx.run('game.daoProgress')>63);
         } else {
-            assert.equal(ctx.run('game.daoProgress'),179);
+            assert.equal(ctx.run('game.daoProgress'),629);
             assert.match(text,/достигнут предел/);
-            if(progress===178.5) assert.match(text,/\+0,5 постижение Дао \(Древнее Древо\)/);
+            if(progress===628.5) assert.match(text,/\+0,5 постижение Дао \(Древнее Древо\)/);
             else assert.doesNotMatch(text,/постижение Дао/);
         }
     }
@@ -272,23 +388,24 @@ test('Торговец списывает 30 камней только за пр
     assert.equal(ctx.run('game.artifacts.at(-1).tier'),'uncommon');
 });
 
-test('Откат от демона проверяет выживание после снятия техники из потерянного слота', () => {
-    for (const [age,last] of [[800,'wood_rejuvenation'],[690,'wood_rejuvenation'],[690,'oblivion_memory']]) {
-        const ctx=player(`game.realmIndex=7;game.years=800;game.birthYear=800-${age};
+test('Откат от демона учитывает сохранённое долголетие и не снимает ускорение времени', () => {
+    for (const [age,last,limit] of [[1800,'wood_rejuvenation',2283],[1800,'oblivion_memory',1575],[1565,'oblivion_memory',1575]]) {
+        const ctx=player(`game.realmIndex=7;game.years=1800;game.birthYear=1800-${age};
             game.joinSect('jade_purity');game.daoLevel=17;game.flags.demonFailsafeUsed=true;
             game.strength=game.spirit=game.luck=1;game.qi=game.qiNeeded();
-            game.equippedTechniques=['basic_breathing','iron_body','thunder_fist','void_perception','stone_meditation','${last}'];
+            game.equippedTechniques=['iron_body','${last}'];
             game.techniques=[...game.equippedTechniques];game.techLevels.${last}=10;
             var messages=[],refreshes=0;addLog=m=>messages.push(m);game.refreshTimers=()=>refreshes++;
             var rolls=[.99999,.99999,0,0];Math.random=()=>rolls.shift()??0;`);
         assert.equal(ctx.run('game.equippedTechniques.length'),ctx.run('game.getMaxTechSlots()'));
         assert.equal(ctx.run('game.breakthrough().result'),'demon');
         assert.equal(ctx.run('game.realmIndex'),5);
-        assert.equal(ctx.run('game.equippedTechniques.length'),5);
-        assert.equal(ctx.run('game.maxAge()'),700);
-        assert.equal(ctx.run("game.milestones.includes('survived_demon')"),age<700);
-        assert.match(ctx.run('messages.join(" ")'),age>=700?/Предел жизни рухнул до 700/:/Осталось всего 10 лет/);
-        assert.equal(ctx.run('refreshes'),last==='oblivion_memory'?1:0);
+        assert.deepEqual([...ctx.run('game.equippedTechniques')],['iron_body',last]);
+        assert.equal(ctx.run('game.maxAge()'),limit);
+        assert.equal(ctx.run("game.milestones.includes('survived_demon')"),age<limit);
+        if (age >= limit) assert.match(ctx.run('messages.join(" ")'),/Предел жизни рухнул до 1575/);
+        if (limit - age === 10) assert.match(ctx.run('messages.join(" ")'),/Осталось всего 10 лет/);
+        assert.equal(ctx.run('refreshes'),0);
     }
 });
 
@@ -298,7 +415,7 @@ test('Книга не подменяет Дыхание техникой выб�
         let ctx=player(`game.realmIndex=10;game.years=11000;
             game.prestige.qualifiedRebirths=game.prestige.totalRebirths=10;
             game.prestige.permanentMilestones=['win_combat','age_10000'];
-            game.prestige.karmaUpgrades={pastLifeBook:1,pathMemory:4,ancestorLegacy:2};
+            game.prestige.karmaUpgrades={pastLifeBook:1,pathMemory:3};
             game.learnTechnique('${tech}');game.learnTechnique('wood_rejuvenation');
             game.beginRebirth(false);`);
         assert.equal(ctx.run(`game.isBodyUnlocked('${body}')`),true);
@@ -319,7 +436,7 @@ test('Книга не подменяет Дыхание техникой выб�
         ctx.run('game.learnStartingTechnique()');
         assert.equal(ctx.run(`game.techniques.filter(t=>t==='${tech}').length`),1);
         assert.equal(ctx.run('game.startingTechniqueId'),'basic_breathing');
-        assert.equal(ctx.run("TECHNIQUES.find(t=>t.id==='basic_breathing').tier"),'rare');
+        assert.equal(ctx.run("TECHNIQUES.find(t=>t.id==='basic_breathing').tier"),'common');
     }
 });
 
@@ -329,6 +446,7 @@ function moonMaster() {
         game.milestones.push('ten_breakthroughs');game.joinSect('moon_lake');
         game.sect.contribution=1000000;game._syncSectRank(false);
         game.learnTechnique('wood_rejuvenation');game.techLevels.wood_rejuvenation=10;
+        game.unequipTechnique('moon_cleansing');game.equipTechnique('wood_rejuvenation');
         game.techLevels.moon_elixir_body=10;
         var armor=game.generateArtifact('rare','armor');armor.effects={lifespan:7};
         game.addArtifact(armor);game.equipArtifact(armor.id);`);
@@ -340,9 +458,9 @@ test('Озеро предупреждает о потере лет с учёто
     const before=ctx.run('game.maxAge()');
     const after=ctx.run('game.getMaxAgeAfterLeavingSect()');
     assert.ok(after<before);
-    assert.equal(after,Math.floor(6250*(1+0.03*10*1.5*1.25+0.07)));
+    assert.equal(after,Math.floor(21000*(1+0.03*10*1.5*1.25+0.07)));
     assert.ok(ctx.run('_sectLeaveAgeWarning()').includes(`с ${before} до ${after}`));
-    ctx.run(`game.birthYear=game.years-${after};`);
+    ctx.run(`game.years=game.birthYear+${after};`);
     assert.match(ctx.run('_sectLeaveAgeWarning()'),/умрёте/);
     ctx.run('game.leaveSect();');
     assert.equal(ctx.run('game.maxAge()'),after);
@@ -357,7 +475,12 @@ test('Выход из Лунного Озера сбрасывает возне�
         assert.equal(ctx.run('game.techXP.moon_elixir_body'),undefined);
         assert.equal(ctx.run('game.techLevels.moon_elixir_body'),undefined);
         if (withReload) ctx=reload(ctx);
-        ctx.run("game.joinSect('moon_lake');game.sect.contribution=1000000;game._syncSectRank(false);");
+        assert.equal(ctx.run("game.joinSect('moon_lake')"),false);
+        assert.equal(ctx.run('SECT_TECHNIQUES.moon_elixir_body.tier'),'epic');
+        assert.equal(ctx.run('SECT_TECHNIQUES.moon_elixir_body.description===TECHNIQUES_ORIGINAL_DESCRIPTIONS.moon_elixir_body'),true);
+        assert.ok(ctx.run("game.rebirth('peasant',false)"));
+        assert.ok(ctx.run("game.realmIndex=9;game.milestones.push('ten_breakthroughs');game.joinSect('moon_lake')"));
+        ctx.run("game.sect.contribution=1000000;game._syncSectRank(false);");
         assert.equal(ctx.run('SECT_TECHNIQUES.moon_elixir_body.tier'),'epic');
         assert.equal(ctx.run('game.techLevels.moon_elixir_body'),1);
         assert.equal(ctx.run('game.techXP.moon_elixir_body'),0);

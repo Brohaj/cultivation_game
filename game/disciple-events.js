@@ -24,12 +24,15 @@ Object.assign(game, {
         if (!disciple || !this._grantDiscipleEventXP(disciple.id, 5)) return false;
         this.flags.discipleHelpEventSeen = true;
         this.flags.discipleHelpTargetId = disciple.id;
+        const aboutSteps = this.prestige.totalRebirths % CHRONICLE_LIFE.letters.length === 0;
+        const reply = this.flags.discipleLetterAuthorId === disciple.id
+            ? `«Помните моё письмо${aboutSteps ? " про шаги" : ""}? А теперь слышу и ваше дыхание». К концу работы вы поднимаете связки без единой команды.`
+            : "«Ещё раз?» На этот раз канат даже не скрипнул.";
+        const outcome = `${disciple.name} берётся за другой конец. ${reply}`;
+        this.recordPersonalEvent("student", outcome);
         saveGame();
         if (typeof renderDisciples === "function") renderDisciples();
-        const reply = this.flags.discipleLetterAuthorId === disciple.id
-            ? "«Помните моё письмо про шаги? А теперь слышу и ваше дыхание». К концу работы вы поднимаете связки без единой команды."
-            : "«Ещё раз?» На этот раз канат даже не скрипнул.";
-        return `${disciple.name} берётся за другой конец. ${reply} +5 опыта.`;
+        return outcome + " +5 опыта.";
     },
 
 });

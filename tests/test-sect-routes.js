@@ -46,11 +46,12 @@ test('Ранний разбор пропускает Дао, экипирова�
 });
 
 test('Смена секты сохраняет предметы, рекорд пути и доступ к формациям. Потери задерживают прорыв', () => {
-    for (const [stay, move] of [[routes.stayWarrior, routes.switchWarrior], [routes.stayAlchemist, routes.switchAlchemist]]) {
+    // За десять походов Воин набирает 9 уровней Дао, в более длинных походах Алхимика успевает набраться десятый.
+    for (const [stay, move, dao] of [[routes.stayWarrior, routes.switchWarrior, 9], [routes.stayAlchemist, routes.switchAlchemist, 10]]) {
         assert.deepEqual(move.change, {
-            before: { rank: 2, contribution: 750, dao: 12, disciples: 2, items: 10 },
+            before: { rank: 2, contribution: 750, dao, disciples: 2, items: 10 },
             rank: 0, contribution: 0, dao: 0, disciples: 0, items: 10,
-            lostTechniques: ['blazing_fist', 'flame_tempering'], rememberedDao: 12,
+            lostTechniques: ['blazing_fist', 'flame_tempering'], rememberedDao: dao,
             retainedFormations: true, waitForMissions: 5,
         });
         assert.equal(stay.reward.dao, 0);

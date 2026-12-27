@@ -9,6 +9,20 @@ function test(name, fn) {
     catch (error) { failed++; console.error(`FAIL ${name}\n${error.stack}`); }
 }
 
+test('Известность школы по условиям или памяти не обходит требования вступления', () => {
+    const ctx = createContext();
+    ctx.run("game.realmIndex=1; game.joinSect('jade_purity')");
+    assert.equal(ctx.run("game.knowsSect('moon_lake')"),false);
+    ctx.run("game.milestones.push('ten_breakthroughs'); game.realmIndex=3");
+    assert.equal(ctx.run("game.knowsSect('moon_lake')"),true);
+    assert.equal(ctx.run("game.canJoinSect('moon_lake')"),false);
+    ctx.run("game.reset(true)");
+    assert.equal(ctx.run("game.knowsSect('jade_purity')"),true);
+    assert.equal(ctx.run("game.canJoinSect('jade_purity')"),false);
+    assert.equal(ctx.run("game.knowsSect('hidden_hermit')"),false);
+    assert.equal(ctx.run("MILESTONES.find(m=>m.id==='dao_3').tier"),'silver');
+});
+
 test('Пустой слот не выдаёт награду и повторяет подбор, если свободного задания пока нет', () => {
     const ctx = createContext();
     ctx.run(`game.realmIndex=7; game.sect={id:'jade_purity',rank:3,contribution:1800};
@@ -40,7 +54,92 @@ test('Множители вклада рангов растут до ×2 без 
     assert.equal(ctx.run('game.sect.contribution'), 1873);
 });
 
-test('Скачок через Ядрового ученика сразу выдаёт продвинутую технику', () => {
+test('Каждая школа даёт один чертёж при вступлении и второй за ранг, даже без Дао', () => {
+    const pairs = {
+        jade_purity: ['qiPillar','breakthroughAltar'],
+        crimson_flame: ['bodyPagoda','bladeArena'],
+        moon_lake: ['alchemyFurnace','wisdomLibrary'],
+        abyss_cult: ['absorptionAltar','wardCircle'],
+        hidden_hermit: ['realmGate','fateHall']
+    };
+    for (const [sect, plans] of Object.entries(pairs)) {
+        for (const discount of [0, 1]) {
+            const ctx = createContext();
+            ctx.run(`game.realmIndex=9;game.prestige.totalRebirths=3;
+                game.milestones.push('win_combat','ten_breakthroughs');
+                game.prestige.karmaUpgrades.formationRank=${discount};game.stones=100000;
+                const ranks=getSectRanks('${sect}');`);
+            const unlocked = () => Array.from(ctx.run('game.prestige.unlockedFormations'));
+            assert.ok(ctx.run(`game.joinSect('${sect}')`));
+            assert.deepEqual(unlocked(), [plans[0]]);
+            assert.equal(ctx.run('game.getSectRankIndex()'), 0);
+            assert.equal(ctx.run(`game.selectFormation('${plans[1]}')`), false);
+            ctx.run('game.sect.contribution=ranks[2].contribution;game._syncSectRank()');
+            assert.equal(ctx.run('game.sect.rank'), 2);
+            assert.deepEqual(unlocked(), discount ? plans : [plans[0]]);
+            ctx.run('game.sect.contribution=ranks[3].contribution;game._syncSectRank()');
+            assert.deepEqual(unlocked(), plans);
+            assert.equal(ctx.run('game.daoLevel'), 0);
+            assert.ok(ctx.run(`game.selectFormation('${plans[1]}')`));
+            assert.equal(ctx.run(`game.buyFormation('${plans[1]}')`), false);
+            assert.ok(ctx.run('game.leaveSect()'));
+            assert.equal(ctx.run(`game.joinSect('${sect}')`),false);
+            assert.deepEqual(unlocked(), plans);
+            ctx.run('game.reset(true)');
+            assert.deepEqual(unlocked(), plans);
+            assert.equal(ctx.run('game.selectedFormations.length'), 0);
+            assert.ok(ctx.run(`game.realmIndex=9;game.milestones.push('win_combat','ten_breakthroughs');game.joinSect('${sect}')`));
+            assert.deepEqual(unlocked(), plans);
+        }
+    }
+});
+
+test('Сын Торговца может пожертвовать камни при нулевом Дао и сразу унести Круг в другую школу', () => {
+    for (const discount of [0, 1]) {
+        const ctx = createContext();
+        ctx.run(`game.realmIndex=${7-discount};game.prestige.totalRebirths=2;
+            game.prestige.lastBody='merchant_son';game.prestige.karmaUpgrades.formationRank=${discount};
+            game.stones=10000;`);
+        assert.ok(ctx.run("game.joinSect('abyss_cult')"));
+        for (let rank=0; rank<3-discount; rank++) {
+            assert.equal(ctx.run("game.prestige.unlockedFormations.includes('wardCircle')"),false);
+            assert.ok(ctx.run("game.donateStones(game.getSectDonationToRank('stones'))"));
+        }
+        assert.equal(ctx.run('game.daoLevel'),0);
+        assert.equal(ctx.run('game.sect.rank'),3-discount);
+        assert.equal(ctx.run('10000-game.stones'),discount ? 2925 : 7800);
+        assert.ok(ctx.run("game.leaveSect() && game.joinSect('jade_purity') && game.selectFormation('wardCircle')"));
+        assert.equal(ctx.run("game.buyFormation('wardCircle')"),false);
+        ctx.run('game.daoLevel=1');
+        assert.ok(ctx.run("game.buyFormation('wardCircle')"));
+        assert.equal(ctx.run("game.buyFormation('wardCircle')"),false);
+    }
+});
+
+test('При заранее внесённом вкладе чертёж выдан в момент прорыва до ухода из секты', () => {
+    const ctx = createContext();
+    ctx.run(`game.realmIndex=2;game.subLevel=4;game.stones=18000;game.milestones.push('win_combat');
+        game.joinSect('jade_purity');game.donateStones(18000);game.qi=game.qiNeeded();`);
+    assert.equal(ctx.run('game.sect.rank'),2);
+    assert.equal(ctx.run("game.prestige.unlockedFormations.includes('breakthroughAltar')"),false);
+    assert.equal(ctx.run('game.breakthrough().result'),'great');
+    assert.equal(ctx.run('game.sect.rank'),3);
+    assert.ok(ctx.run("game.leaveSect() && game.prestige.unlockedFormations.includes('breakthroughAltar')"));
+});
+
+test('Доверие старейшин работает с подаренным рангом Гения и не даётся бесплатно Архату', () => {
+    const ctx = createContext();
+    ctx.run("game.prestige.lastBody='golden_arhat';game.applyKarmaUpgrades()");
+    assert.equal(ctx.run('game.getSectFormationRank()'),3);
+    ctx.run("game.prestige.lastBody='sect_genius';game.prestige.bodyAscensions.sect_genius=3;game.prestige.karmaUpgrades.formationRank=1");
+    assert.equal(ctx.run("game.joinSect('abyss_cult')"),false);
+    assert.ok(ctx.run("game.joinSect('jade_purity')"));
+    assert.equal(ctx.run('game.sect.rank'),2);
+    assert.equal(ctx.run('game.sect.contribution'),0);
+    assert.deepEqual(Array.from(ctx.run('game.prestige.unlockedFormations')),['qiPillar','breakthroughAltar']);
+});
+
+test('Скачок через Ядрового ученика сразу выдаёт продвинутую технику и второй чертёж', () => {
     for (const [method, resource, amount] of [
         ['donatePills', 'pills', 600],
         ['donateStones', 'stones', 30000],
@@ -51,6 +150,7 @@ test('Скачок через Ядрового ученика сразу выд�
         ctx.run(`game.realmIndex=5;game.sect={id:'moon_lake',rank:0,contribution:0};game.${resource}=${amount};`);
         assert.equal(ctx.run(`game.${method}(${amount})`), true, method);
         assert.equal(ctx.run('game.getSectRankIndex()'), 3, method);
+        assert.ok(ctx.run("game.prestige.unlockedFormations.includes('wisdomLibrary')"), method);
         assert.equal(ctx.run("game.hasTechnique('moon_elixir_body')"), true, method);
     }
 
@@ -58,6 +158,7 @@ test('Скачок через Ядрового ученика сразу выд�
     ctx.run("game.realmIndex=5;game.sect={id:'moon_lake',rank:0,contribution:0};game.sectMissions=[{templateId:'prove_spirit',reward:{contribution:3000},cooldown:0}];");
     assert.equal(ctx.run('game.completeSectMission(0)'), true);
     assert.equal(ctx.run('game.getSectRankIndex()'), 3);
+    assert.ok(ctx.run("game.prestige.unlockedFormations.includes('wisdomLibrary')"));
     assert.equal(ctx.run("game.hasTechnique('moon_elixir_body')"), true);
 });
 
@@ -200,8 +301,9 @@ test('Старые сохранённые задания проходят общ
 
 test('Перерождение возвращает первую награду, смена секты сохраняет отметку', () => {
     const ctx = createContext();
-    ctx.run(`game.flags.sectMissionArtifact_relic_hunt=true;
-        game.realmIndex=7; game.sect={id:'jade_purity',rank:1,contribution:100}; game.leaveSect();`);
+    ctx.run(`game.flags.sectMissionArtifact_relic_hunt=true; game.milestones.push('win_combat');
+        game.realmIndex=7; game.sect={id:'jade_purity',rank:1,contribution:100};`);
+    assert.ok(ctx.run("game.leaveSect() && game.joinSect('crimson_flame')"));
     assert.equal(ctx.run('game.getSectMissionArtifactReward({templateId:"relic_hunt",reward:{artifact:"rare"}}).firstReward'), false);
     ctx.run('game.reset(true);');
     assert.equal(ctx.run('game.getSectMissionArtifactReward({templateId:"relic_hunt",reward:{artifact:"rare"}}).firstReward'), true);

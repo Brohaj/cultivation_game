@@ -7,21 +7,21 @@ EVENTS.push(
     // --- Награды ---
     {
         id: "herbalist_gift",
-        text: "У лавки лекарственных трав на рынке вам протянули крошечный свёрток. Внутри пахло мятой.",
+        text: "На рынке вам протянули крошечный свёрток из лавки лекарственных трав. Сквозь бумагу пахло мятой.",
         type: "reward",
         condition: (g) => g.realmIndex <= 3,
         effect: (g) => {
             g.pills += 1;
             if (!g.flags.apothecary_knot && g.flags.mortal_funeral_year == null) {
                 g.flags.apothecary_knot = true;
-                return "«Потяни за короткий конец. Так и одной рукой развяжешь», — показал старый торговец. Платы он не взял. +1 пилюля";
+                return "«Потяни за короткий конец. Так и одной рукой развяжешь». Старый торговец показал, как это делается, и наотрез отказался от платы. +1 пилюля";
             }
             return "Подарок от лавки. +1 пилюля";
         }
     },
     {
         id: "caravan_guard",
-        text: "Торговый караван нуждался в охране через Перевал Костей. Вы вызвались.",
+        text: "Возницы столпились у дорожного столба. Впереди Перевал Костей. Вы взялись провести караван.",
         type: "reward",
         condition: (g) => g.realmIndex <= 4 && !g.flags.caravan_ally,
         effect: (g) => {
@@ -34,16 +34,16 @@ EVENTS.push(
                 g.flags.caravan_ally = true;
                 g.flags.caravan_ally_year = g.years;
                 g.flags.caravan_ally_name = name;
-                return `Караван доставлен! Торговец ${name} пожал вам руку: «Я вас запомню.» ${formatCountedReward(amount, "stones")}`;
+                return `Вы отбили нападение. Торговец ${name} дважды пересчитал повозки. «Все до одной. Я вас запомню». ${formatCountedReward(amount, "stones")}`;
             }
             const amount = 2 + Math.floor(Math.random() * 3);
             g.stones += amount;
-            return `Бандиты растащили часть груза, но вы спасли остальное. ${formatCountedReward(amount, "stones")}. Торговец ${name} вздохнул и заплатил.`;
+            return `Разбойники унесли часть тюков. Торговец ${name} вздохнул, но за спасённый груз заплатил сполна. ${formatCountedReward(amount, "stones")}`;
         }
     },
     {
         id: "caravan_ally_return",
-        text: "На рынке вас окликнули: «Друг! Помнишь Перевал Костей?» Знакомый торговец, теперь в богатых одеждах, сияет: «Дела пошли в гору!»",
+        text: "«Помните Перевал Костей?» На рукаве приказчика золотом вышиты повозки. Он протягивает вам пожелтевшее письмо. «У нас его из рук в руки передают. Велено искать вас на рынке».",
         type: "reward",
         condition: (g) => g.flags.caravan_ally && !g.flags.caravan_ally_returned && g.years - (g.flags.caravan_ally_year || 0) >= 30,
         effect: (g) => {
@@ -53,18 +53,18 @@ EVENTS.push(
                 g.pills += 3;
                 const stones = 5 + Math.floor(Math.random() * 6);
                 g.stones += stones;
-                return `${name} отсчитал вам долю с прибыли и положил сверху три пилюли. «С того рейса всё и началось». +3 пилюли, ${formatCountedReward(stones, "stones")}`;
+                return `«С того рейса всё и началось. Ваша доля ждёт в лавке». Подпись вам знакома — ${name}. К письму пришит мешочек с тремя пилюлями. +3 пилюли, ${formatCountedReward(stones, "stones")}`;
             }
             const stones = 15 + Math.floor(Math.random() * 11);
             const dust = 5 + Math.floor(Math.random() * 6);
             g.stones += stones;
             g.artifactDust += dust;
-            return `${name} развернул старую карту. К вечеру вы вдвоём откопали дедовский тайник и разделили находку. ${formatCountedReward(stones, "stones")}, +${dust} пыли`;
+            return `Под письмом расписался ${name}. На обороте нарисована карта. К вечеру вы с приказчиком уже делите содержимое тайника. ${formatCountedReward(stones, "stones")}, +${dust} пыли`;
         }
     },
     {
         id: "stone_vein",
-        text: "Во время прогулки по лесу вы наткнулись на жилу духовных камней у ручья!",
+        text: "Ручей подмыл берег и обнажил жилу духовных камней.",
         type: "reward",
         condition: (g) => g.realmIndex <= 6,
         effect: (g) => {
@@ -75,7 +75,7 @@ EVENTS.push(
     },
     {
         id: "elder_advice",
-        text: "Сгорбленный старик тащил мешки по горной тропе. Вы помогли донести. Он поблагодарил и сказал нечто странное о течении ци.",
+        text: "На подъёме вы сняли мешки с плеч сгорбленного старика. «Полегче, — сказал он. — Прежде чем поднимать, выдохни».",
         type: "reward",
         condition: (g) => g.realmIndex <= 4 && !g.flags.elder_kindness,
         effect: (g) => {
@@ -83,12 +83,12 @@ EVENTS.push(
             g.flags.elder_kindness = true;
             g.flags.elder_kindness_year = g.years;
             g.flags.elder_kindness_name = _rname();
-            return "+1 дух. Совет казался простым, но что-то в его словах засело в голове.";
+            return "На следующем привале вы попробовали. Ци сама стекла к ступням, и груз будто стал вполовину легче. +1 дух";
         }
     },
     {
         id: "elder_patriarch_reveal",
-        text: "На площади секты вы увидели знакомое лицо — тот самый «старик» с мешками! Но теперь он в церемониальных одеждах, и от него исходит давление, от которого колени подгибаются.",
+        text: "Когда патриарх вышел к воротам секты, все склонились до земли. Вы успели разглядеть его лицо. Старик с мешками.",
         type: "reward",
         condition: (g) => g.flags.elder_kindness && !g.flags.elder_patriarch_done && g.years - (g.flags.elder_kindness_year || 0) >= 40,
         effect: (g) => {
@@ -104,7 +104,7 @@ EVENTS.push(
                     const needed = g.techXpNeeded(techId);
                     g.techXP[techId] = (g.techXP[techId] || 0) + needed * 0.10;
                 }
-                return `${elderName} усмехнулся. «Единственный, кто помог. Остальные прошли мимо». Он коснулся вашего лба, и вы снова ощутили на плечах тяжесть тех мешков. +1 дух, +${essence} эссенции${g.techniques.length ? ", +10% опыта каждой изученной технике" : ""}`;
+                return `${elderName} усмехнулся. «А теперь попробуй так же с моей ци». Под её тяжестью у вас подогнулись колени. Вы выдохнули и выпрямились. +1 дух, +${essence} эссенции${g.techniques.length ? ", +10% опыта каждой изученной технике" : ""}`;
             }
             g.spirit += 1;
             return `${elderName} кивнул вам издалека. Заметив ваш поклон, он на миг ссутулился, словно опять нёс мешки. +1 дух`;
@@ -112,7 +112,7 @@ EVENTS.push(
     },
     {
         id: "pill_shop",
-        text: "В тёмном переулке ночного рынка — лавка, которой вчера не было. За прилавком — старуха с хитрыми глазами. «Пилюли, юный? Лучшие в городе. Пять камней.»",
+        text: "На ночном рынке между двумя глухими стенами уместилась лавочка. «За пять камней, милок, — позвала старуха. — Пилюли собственной работы».",
         type: "reward",
         condition: (g) => g.stones >= 5 && g.realmIndex <= 5 && !g.flags.met_granny,
         effect: (g) => {
@@ -124,17 +124,16 @@ EVENTS.push(
             const totalLuck = g.luck + g.getArtifactBonus("luck") + g.getFormationBonus("luck");
             if (_eventCheck(totalLuck, 5)) {
                 g.pills += 3;
-                const qiGain = eventQiBonus(g,0.05);
-                g.qi = Math.min(g.qi + qiGain, g.qiNeeded());
-                return `-5 камней, +3 пилюли. ${name} подмигнула: «Медитируй на рассвете, юный.» +${qiGain} ци`;
+                const qiGain = grantEventQi(g, 0.05);
+                return `${name} подмигнула. «Натощак, на рассвете». Едва вы открыли склянку, ци забурлила в жилах. −5 камней, +3 пилюли. ${formatQiGain(qiGain)}`;
             }
             g.pills += 1;
-            return `-5 камней, +1 пилюля. На вкус как мел. «Не нравится — не ешь!» — каркнула старуха.`;
+            return `От склянки пахнет мелом. «Не нравится — не ешь!» — отрезала старуха. −5 камней, +1 пилюля.`;
         }
     },
     {
         id: "granny_return",
-        text: "Знакомая лавка в переулке! Та самая старуха совсем не изменилась за десятилетия. «А, ты! Помню-помню. Сегодня кое-что особенное...»",
+        text: "Знакомая лавочка по-прежнему теснится между двумя стенами. Старуха за прилавком нисколько не постарела. «А, милок! Покажи, чем лечишься».",
         type: "reward",
         condition: (g) => g.flags.met_granny && !g.flags.granny_special && g.years - (g.flags.met_granny_year || 0) >= 40,
         effect: (g) => {
@@ -143,50 +142,48 @@ EVENTS.push(
             if (g.pills >= 10) {
                 // Если много обычных — дать очищенную
                 g.refinedPills = (g.refinedPills || 0) + 1;
-                return `${name} протянула мерцающую пилюлю. «Обычные у тебя есть. Эта — другого уровня.» +1 очищенная пилюля. ${name} исчезла вместе с лавкой к утру.`;
+                return `${name} пригляделась к вашим запасам. «Дай сюда пустую склянку. Эту храни отдельно». +1 очищенная пилюля. К утру между стенами осталась одна паутина.`;
             }
             g.pills += 3;
-            return `«Возьми, пригодится.» +3 пилюли. ${name} исчезла вместе с лавкой к утру.`;
+            return `${name} сунула вам в ладонь три пилюли. «За эти уже уплачено». +3 пилюли. Поутру вы нашли в переулке только две глухие стены.`;
         }
     },
     {
         id: "lake_meditation",
-        text: "Горное озеро — гладкое, как нефрит. Ни ветерка. Вы сели на берегу и закрыли глаза. Ци потекла сама — от воды, от камней, от неба.",
+        text: "Вы сели на берегу горного озера. Рябь всё реже касалась ваших ступней, дыхание становилось глубже.",
         type: "reward",
         condition: (g) => g.realmIndex <= 6,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.12);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци. Когда вы открыли глаза, прошло три дня.`;
+            const qiGain = grantEventQi(g, 0.12);
+            return `Когда вы открыли глаза, вода была гладкой, как зеркало. Прошло три дня. ${formatQiGain(qiGain)}`;
         }
     },
     {
         id: "monk_technique",
-        text: "Босой монах в заплатанной рясе сидел на камне у развилки. Когда вы прошли мимо, он произнёс одну фразу — и ваше дыхание само выровнялось. Вы обернулись, но камень был пуст.",
+        text: "«Куда так спешишь? Гора ещё постоит», — окликнул вас босой монах. Только тут вы заметили, что на подъёме задерживаете дыхание.",
         type: "reward",
         condition: (g) => g.realmIndex <= 5,
         effect: (g) => {
             g.spirit += 1;
-            const bonus = eventQiBonus(g,0.05);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+1 дух, +${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.05);
+            return withQiGain("+1 дух", qiGain);
         }
     },
     {
         id: "hermit_master",
-        text: "Вы нашли раненого путника и помогли ему. Он оказался скрытым мастером!",
+        text: "У дороги вы перевязали раненому путнику руку. Пока убирали бинты, он воткнул в землю посох, легко вспрыгнул на него и замер на одной ноге.",
         type: "reward",
         condition: (g) => g.realmIndex <= 6 && !g.flags.helped_hermit,
         effect: (g) => {
             g.strength += 1; g.spirit += 1;
             g.flags.helped_hermit = true;
             g.flags.helped_hermit_year = g.years;
-            return "+1 сила, +1 дух — мастер показал вам боевые приёмы. «Я запомню эту доброту.»";
+            return "«Поучить тебя?» До заката мастер показывал, как держать равновесие. +1 сила, +1 дух";
         }
     },
     {
         id: "hermit_master_return",
-        text: "На горной тропе вас окликнул знакомый голос. Тот самый путник — но теперь его аура давит как гора. «Я говорил, что запомню. Пришло время отплатить.»",
+        text: "У тропы торчит посох. На нём, скрестив ноги, сидит ваш давний знакомый. Он помахал вам сверху. «Рука зажила, а долг остался».",
         type: "reward",
         condition: (g) => g.flags.helped_hermit && !g.flags.hermit_returned && g.years - (g.flags.helped_hermit_year || 0) >= 50,
         effect: (g) => {
@@ -198,23 +195,23 @@ EVENTS.push(
                 if (unlearned.length > 0) {
                     const tech = unlearned[Math.floor(Math.random() * unlearned.length)];
                     g.learnTechnique(tech.id);
-                    return `Мастер передал вам технику: ${tech.name}! «Используй с умом.»`;
+                    return `Мастер показал вам технику «${tech.name}». До заката вы успели её освоить.`;
                 }
                 g.spirit += 2;
-                return "Мастер обучал вас три дня. +2 дух. «Техники у тебя уже хватает. Вот мудрость.»";
+                return "Три дня вы спорили, можно ли спать сидя на посохе. На четвёртое утро вас разбудил храп сверху. +2 дух";
             }
             // Провал spirit-чека: артефакт
             const art = g.generateArtifact(g.realmIndex >= 4 ? "uncommon" : "common");
             if (art && g.addArtifact(art)) {
-                return `Мастер покачал головой: «Ты ещё не готов к моим техникам. Возьми это.» ${art.name}`;
+                return `Мастер спрыгнул на тропу и достал из дорожной сумки подарок. «Примерь». Получен артефакт «${art.name}».`;
             }
             g.stones += 20;
-            return "Мастер оставил мешочек с камнями. «Тренируйся усерднее.» +20 камней";
+            return "«За повязку». Мастер оставил вам мешочек с камнями. Судя по весу, он счёл её шёлковой. +20 камней";
         }
     },
     {
         id: "lightning_minerals",
-        text: "Небесная молния ударила в скалу! В расщелине блестят редкие минералы.",
+        text: "Молния расколола скалу. В свежем разломе блестят духовные камни.",
         type: "reward",
         condition: (g) => g.realmIndex >= 3,
         effect: (g) => {
@@ -225,33 +222,31 @@ EVENTS.push(
     },
     {
         id: "spirit_cave",
-        text: "Вы почувствовали зов из глубины горы — пещера, пропитанная чистой ци!",
+        text: "Вы прошли по следу чистой ци до пещеры. Подле остывшей печи уцелел флакон с тремя пилюлями.",
         type: "reward",
         condition: (g) => g.realmIndex >= 5,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.2);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.2);
             g.pills += 3;
-            return `+${bonus} ци, +3 пилюли`;
+            return withQiGain("+3 пилюли", qiGain);
         }
     },
 
     // --- Награды (дополнительные) ---
     {
         id: "wandering_dao_singer",
-        text: "У реки сидел слепой старик с бамбуковой флейтой. Мелодия текла как вода — ваша ци сама начала двигаться в ритм, очищая меридианы один за другим.",
+        text: "Слепой флейтист на берегу протянул одну ноту, пока лодка шла через всю реку. На том же выдохе вы успели провести ци по всем меридианам.",
         type: "reward",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 5,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.07);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
+            const qiGain = grantEventQi(g, 0.07);
             g.spirit += 1;
-            return `+${bonus} ци, +1 дух`;
+            return withQiGain("+1 дух", qiGain);
         }
     },
     {
         id: "fallen_star_fragment",
-        text: "Ночью с неба упал метеорит! Осколок светился духовной энергией. В его сиянии мелькнули образы...",
+        text: "После падения звезды в поле осталась дымящаяся борозда. В осколке на её дне ещё горел свет.",
         type: "reward",
         condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 7,
         effect: (g) => {
@@ -266,15 +261,15 @@ EVENTS.push(
                     g.flags.star_prophecy = true;
                     g.flags.star_prophecy_era = nextEra.id;
                     g.spirit += 1;
-                    return `${formatCountedReward(stones, "stones")}. В осколке вы увидели будущее: звёзды шепчут о грядущей эпохе — «${nextEra.name}». +1 дух`;
+                    return `Среди искр сложились иероглифы. Вы прочли название грядущей эпохи — «${nextEra.name}». +1 дух, ${formatCountedReward(stones, "stones")}`;
                 }
             }
-            return `${formatCountedReward(stones, "stones")} из осколка небесного тела`;
+            return `Вы раскололи остывшую глыбу. ${formatCountedReward(stones, "stones")}`;
         }
     },
     {
         id: "star_prophecy_fulfilled",
-        text: "Вы вспомнили видение из метеорита — оно сбылось! Эпоха сменилась именно так, как предсказывали звёзды. Знание будущего дало вам преимущество.",
+        text: "Писец вывел на первой странице летописи название новой эпохи. Точно такие знаки вы видели в осколке упавшей звезды.",
         type: "reward",
         condition: (g) => {
             if (!g.flags.star_prophecy || g.flags.star_prophecy_claimed) return false;
@@ -289,24 +284,23 @@ EVENTS.push(
             g.stones += stones;
             const essence = 10 + g.realmIndex * 3;
             g.daoEssence += essence;
-            return `Пророчество сбылось! Вы были готовы. +2 удача, +1 дух, ${formatCountedReward(stones, "stones")}, +${essence} эссенции`;
+            return `Пока соседи привыкают к переменам, у вас уже полны кладовые. +2 удача, +1 дух, ${formatCountedReward(stones, "stones")}, +${essence} эссенции`;
         }
     },
     {
         id: "spirit_spring",
-        text: "Тысячелетний дуб раздвинул корни, и из-под земли ударил родник. Вода светится изнутри — настоящий Духовный Источник. Вы пьёте жадно. Каждый глоток — как пилюля.",
+        text: "В роднике под корнями старого дуба перекатывается жемчужина. Вы зачерпнули воды. В чашке блеснула белая пилюля, пахнущая травами.",
         type: "reward",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 6,
         effect: (g) => {
             g.pills += 1;
-            const bonus = eventQiBonus(g,0.05);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+1 пилюля, +${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.05);
+            return withQiGain("+1 пилюля", qiGain);
         }
     },
     {
         id: "old_cultivator_grave",
-        text: "На заброшенном кладбище — одинокая могила. Надпись почти стёрта временем. Рядом — мешочек с камнями и записка.",
+        text: "У старой могилы лежал мешочек духовных камней. Под завязку просунута полоска бумаги.",
         type: "reward",
         condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 7,
         effect: (g) => {
@@ -314,47 +308,44 @@ EVENTS.push(
             g.stones += stones;
             g.spirit += 1;
             const name = _rname();
-            return `Записка: «Я, ${name}, не дошёл. Дойди ты.» ${formatCountedReward(stones, "stones")}, +1 дух`;
+            return `«Я, ${name}, не дошёл. Дойди ты». ${formatCountedReward(stones, "stones")}, +1 дух`;
         }
     },
     {
         id: "qi_rain",
-        text: "Пошёл редкий Духовный Дождь! Капли пропитаны ци. Вы раскинули руки и впитали влагу всем телом.",
+        text: "Хлынул Духовный Дождь. Дорожная пыль прибита, рукава промокли насквозь. С каждой каплей в тело входит ци.",
         type: "reward",
         condition: (g) => g.realmIndex >= 3 && g.realmIndex <= 8,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.1);
-            g.qi += bonus;
-            return `+${bonus} ци от Духовного Дождя`;
+            const qiGain = grantEventQi(g, 0.1);
+            return formatQiGain(qiGain, " от Духовного Дождя");
         }
     },
 
     // --- Нейтральные ---
     {
         id: "cultivator_tea",
-        text: "Костёр в лесу — группа странствующих культиваторов делит чай и истории. Один из них, седой мечник, жестом пригласил вас к огню.",
+        text: "У дорожного костра заваривали чай. Седой мечник подвинулся и положил в вашу чашку ровно три листка.",
         type: "event",
         condition: (g) => g.realmIndex <= 6 && !g.flags.campfire_friend,
         effect: (g) => {
             const totalSpirit = g.spirit + g.getArtifactBonus("spirit");
             if (_eventCheck(totalSpirit, 4 + g.realmIndex * 3)) {
                 g.spirit += 1;
-                const qiGain = eventQiBonus(g,0.08);
-                g.qi = Math.min(g.qi + qiGain, g.qiNeeded());
+                const qiGain = grantEventQi(g, 0.08);
                 g.flags.campfire_friend = true;
                 g.flags.campfire_friend_year = g.years;
                 const cfName = _rname();
                 g.flags.campfire_friend_name = cfName;
-                return `Вы обменялись знаниями о медитации. ${cfName} кивнул: «Ещё встретимся.» +1 дух, +${qiGain} ци`;
+                return `«Последи за дыханием, пока не утонет последний листок», — предложил ${cfName}. Когда вы взялись за чашку, чай остыл. ${withQiGain("+1 дух", qiGain)}`;
             }
-            const qiGain = eventQiBonus(g,0.03);
-            g.qi = Math.min(g.qi + qiGain, g.qiNeeded());
-            return `Чай оказался крепким, истории — длинными. +${qiGain} ци`;
+            const qiGain = grantEventQi(g, 0.03);
+            return `Чай оказался крепким, истории — длинными. ${formatQiGain(qiGain)}`;
         }
     },
     {
         id: "campfire_sparring",
-        text: "На горной дороге — знакомая фигура с мечом. Тот мечник у костра! Он держится ещё прямее, аура стала плотнее. «Помнишь меня? Давай проверим, кто вырос больше.»",
+        text: "Седой мечник, с которым вы когда-то пили чай у костра, подбросил в воздух три листка. «Успеешь коснуться меня, пока они не упали?»",
         type: "danger",
         condition: (g) => g.flags.campfire_friend && !g.flags.campfire_sparred && g.years - (g.flags.campfire_friend_year || 0) >= 60,
         effect: (g) => {
@@ -363,15 +354,15 @@ EVENTS.push(
             const threshold = 8 + g.realmIndex * 6;
             if (_eventCheck(g.getCombatPower(), threshold)) {
                 g.strength += 2;
-                return `Три обмена ударами — и ${sparName} отступил, смеясь: «Ты вырос!» +2 сила`;
+                return `Листки ещё кружились в воздухе, а ${sparName} уже смеялся, потирая плечо. +2 сила`;
             }
             g.strength += 1;
-            return `${sparName} оказался быстрее. Меч остановился у горла. «Не расстраивайся. В следующий раз.» +1 сила`;
+            return `Вы почти достали его. Но ${sparName} раскрыл ладонь. Все три листка лежали на ней. +1 сила`;
         }
     },
     {
         id: "tournament",
-        text: "Городской Турнир Сотни Кулаков! Трибуны ревут, пыль столбом. Распорядитель выкрикивает: «Есть ещё желающие?!» Взгляды толпы обращаются к вам.",
+        text: "На Турнире Сотни Кулаков освободилось место. «Кто ещё?» Зрители расступились, и вы оказались у самого края помоста.",
         type: "event",
         condition: (g) => g.realmIndex <= 5,
         effect: (g) => {
@@ -382,43 +373,41 @@ EVENTS.push(
                 const stones = 8 + Math.floor(Math.random() * 8);
                 g.stones += stones;
                 g.flags.wonCombat = true;
-                return `Вы вышли на арену — и победили! Толпа скандирует! +2 сила, +1 удача, ${formatCountedReward(stones, "stones")} (призовой фонд)`;
+                return `Последний соперник заступил за черту. Распорядитель поднял вашу руку, трибуны взревели. +2 сила, +1 удача, ${formatCountedReward(stones, "stones")}`;
             }
             if (_eventCheck(g.getCombatPower(), threshold * 0.6)) {
                 g.strength += 1;
-                return "Вышли на арену, дошли до полуфинала. Достойное выступление. +1 сила";
+                return "В полуфинале вы на миг потеряли опору. Этого сопернику хватило. +1 сила";
             }
             g.spirit += 1;
-            return "Решили понаблюдать из толпы. Приёмы бойцов впечатлили. +1 дух";
+            return "У помоста хорошо видно, как бойцы переносят вес перед ударом. Вы остались до конца. +1 дух";
         }
     },
     {
         id: "ruins_rumor",
-        text: "Старик у колодца схватил вас за рукав. «Руины в горах! Я видел свечение! Там сокровища, клянусь!» Глаза горят, руки дрожат. Вы запоминаете его слова.",
+        text: "Старик у колодца клянётся, что в развалинах за перевалом по ночам горят огни. «Сокровища там, помяни моё слово!»",
         type: "event",
         condition: (g) => g.realmIndex <= 5,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.03);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `+${bonus} ци. Правда это или бред — но мысли о приключениях согрели душу.`;
+            const qiGain = grantEventQi(g, 0.03);
+            return `«Вон там». Вы проследили за его рукой. Над перевалом и вправду что-то вспыхнуло. ${formatQiGain(qiGain)}`;
         }
     },
     {
         id: "torn_scroll",
-        text: "На дне заброшенного колодца — обрывок свитка. Иероглифы мерцают, но половина текста съедена временем. В голове вспыхивают обрывки понимания.",
+        text: "На дне пересохшего колодца вы нашли половину шёлкового свитка. Каждая строка на нём обрывается на полуслове.",
         type: "event",
         condition: (g) => g.realmIndex <= 6 && !g.flags.scroll_fragment_1,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.08);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.08);
             g.flags.scroll_fragment_1 = true;
             g.flags.scroll_fragment_1_year = g.years;
-            return `+${bonus} ци. Фрагмент бережно спрятан. Может, вторая половина ещё найдётся...`;
+            return `Вы разучили начало и спрятали шёлк за пазуху. ${formatQiGain(qiGain)}`;
         }
     },
     {
         id: "torn_scroll_2",
-        text: "В лавке старьёвщика вы заметили обрывок свитка со знакомыми иероглифами. Рваный край точно совпал с тем, что вы нашли на дне колодца.",
+        text: "Из вороха тряпья в лавке старьёвщика выглянул знакомый шёлк. Края совпали с обрывком из колодца.",
         type: "event",
         condition: (g) => g.flags.scroll_fragment_1 && !g.flags.scroll_fragment_2 && g.years - (g.flags.scroll_fragment_1_year || 0) >= 50,
         effect: (g) => {
@@ -429,20 +418,20 @@ EVENTS.push(
                 if (unlearned.length > 0) {
                     const tech = unlearned[Math.floor(Math.random() * unlearned.length)];
                     g.learnTechnique(tech.id);
-                    return `Две половины сложились! Текст ожил — это полная техника: ${tech.name}!`;
+                    return `Теперь вы смогли прочесть заглавие и повторить приём целиком. Изучена техника «${tech.name}».`;
                 }
                 g.spirit += 2;
-                return "Свиток собран, но техника вам уже знакома. Зато понимание углубилось. +2 дух";
+                return "Знакомая техника. Только теперь вы поняли, где автор советовал сделать паузу. +2 дух";
             }
             g.spirit += 1;
             const essence = 5 + g.realmIndex * 2;
             g.daoEssence += essence;
-            return `Свиток собран, но часть символов всё ещё не поддаётся. +1 дух, +${essence} эссенции`;
+            return `Даже на целом свитке часть знаков не разобрать. Вы сняли с шёлка остатки эссенции. +1 дух, +${essence} эссенции`;
         }
     },
     {
         id: "golden_sky",
-        text: "Небо на рассвете окрасилось в золотой цвет. Звери замолкли, ветер стих. Даже облака застыли. Старики шепчутся: знамение.",
+        text: "На рассвете небо стало золотым. В деревне не пропел ни один петух. Старики шепчутся о знамении.",
         type: "event",
         condition: (g) => g.realmIndex <= 5,
         effect: (g) => {
@@ -450,12 +439,11 @@ EVENTS.push(
             if (_eventCheck(totalSpirit, 4 + g.realmIndex * 3)) {
                 g.luck += 1;
                 g.spirit += 1;
-                const qiGain = eventQiBonus(g,0.08);
-                g.qi = Math.min(g.qi + qiGain, g.qiNeeded());
-                return `Вы медитировали в золотом свете. Небесное Дао коснулось вас на мгновение. +1 удача, +1 дух, +${qiGain} ци`;
+                const qiGain = grantEventQi(g, 0.08);
+                return `Пока длилось сияние, вы успели провести ци по полному кругу. Под закрытыми веками всё ещё светло. +1 удача, ${withQiGain("+1 дух", qiGain)}`;
             }
             g.luck += 1;
-            return "+1 удача. Красиво, но смысл ускользнул.";
+            return "Петухи всё же запели. +1 удача";
         }
     },
     // У лавки всегда одно место среди доступных сцен. После похорон жизнь на рынке продолжается.
@@ -498,7 +486,7 @@ EVENTS.push(
     },
     {
         id: "children_playing",
-        text: "У обочины дороги трое детей старательно копировали позы культиваторов — подсмотренные, кривые, неуклюжие. Но одна девочка, сама того не зная, стояла в идеальной стойке «Корня Каменного Дуба».",
+        text: "Дети у дороги играют в культиваторов. Двое повалились в пыль, а девочка стоит в безупречной стойке «Корня Каменного Дуба».",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 4,
         effect: (g) => {
@@ -508,7 +496,7 @@ EVENTS.push(
                 g.strength += 1;
                 const stones = 3 + Math.floor(Math.random() * 3);
                 g.stones += stones;
-                return `Вы замерли. Стойка была безупречна — интуитивная, необъяснимая. Дети разбежались, но образ остался. Ваше тело вспомнило то, что знало всегда. +1 сила, +1 удача, ${formatCountedReward(stones, "stones")}`;
+                return `Вы повторили стойку. Дети навалились втроём, а сдвинуть вас так и не смогли. Один из зевак выиграл на этом пари и поделился с вами. +1 сила, +1 удача, ${formatCountedReward(stones, "stones")}`;
             }
             // XP бонус к случайной технике
             if (g.techniques.length > 0) {
@@ -518,54 +506,51 @@ EVENTS.push(
                 const tech = TECHNIQUES.find(t => t.id === tid);
                 return `Вы повторили движение, на этот раз не думая, куда поставить ногу. Получилось сразу. +1 удача, +5% опыта технике${tech ? ` «${tech.name}»` : ""}`;
             }
-            return "+1 удача. Невинность — тоже форма Дао.";
+            return "«Теперь вы водите», — объявила девочка. +1 удача";
         }
     },
     {
         id: "dao_debate",
-        text: "Два культиватора спорят посреди площади. Один кричит: «Дао — это порядок!» Другой: «Дао — это хаос!» Толпа раскрыла рты. Вы задержались.",
+        text: "Посреди площади спорят два мастера. «Дао — это порядок!» — кричит один. «Хаос!» — отвечает второй. Вокруг них уже целая толпа.",
         type: "event",
         condition: (g) => g.realmIndex >= 3 && g.realmIndex <= 8,
         effect: (g) => {
             const totalSpirit = g.spirit + g.getArtifactBonus("spirit");
             if (_eventCheck(totalSpirit, 5 + g.realmIndex * 3)) {
                 g.spirit += 1;
-                const bonus = eventQiBonus(g,0.06);
-                g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-                return `Истина — посередине. Оба правы и оба ошибаются. Это понимание пронзило вас как молния. +1 дух, +${bonus} ци`;
+                const qiGain = grantEventQi(g, 0.06);
+                return `Мимо протиснулся водонос. Толпа расступилась и тут же сомкнулась. Вёдра даже не качнулись. ${withQiGain("+1 дух", qiGain)}`;
             }
-            const bonus = eventQiBonus(g,0.03);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `Голова гудит от чужих аргументов. Ничего не поняли, но задумались. +${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.03);
+            return `К вечеру спорщики охрипли и перешли на жесты. Так стало немного понятнее. ${formatQiGain(qiGain)}`;
         }
     },
     {
         id: "strange_dream",
-        text: "Вам приснился странный сон: бескрайнее море облаков, а вы стоите на вершине мира.",
+        text: "Вам снится, что вы стоите на вершине горы. Внизу до самого горизонта плывут облака.",
         type: "event",
         condition: (g) => g.realmIndex >= 2 && g.realmIndex <= 8,
         effect: (g) => {
             // Разные сны в зависимости от состояния
             if (g.qi >= g.qiNeeded() * 0.5) {
-                const bonus = eventQiBonus(g,0.08);
-                g.qi = Math.min(g.qi + bonus, g.qiNeeded());
+                const qiGain = grantEventQi(g, 0.08);
                 if (!g.flags.prophetic_dream) {
                     g.flags.prophetic_dream = true;
-                    return `+${bonus} ци. Во сне вы успешно прорвались! Уверенность осталась и после пробуждения. (+5% к следующему прорыву)`;
+                    return `Во сне вы совершили прорыв. Проснувшись, вы сумели повторить последний вдох. ${formatQiGain(qiGain)}. +5% к следующему прорыву`;
                 }
-                return `+${bonus} ци. Вершина мира всё ближе.`;
+                return `Облака под ногами расходятся в такт вашему дыханию. ${formatQiGain(qiGain)}`;
             }
             if (g.expedition) {
                 g.luck += 1;
-                return "+1 удача. Во сне вы видели, что ждёт в экспедиции. Предупреждён — вооружён.";
+                return "С высоты хорошо виден весь ваш путь. Вы запомнили, на каком повороте осыпается тропа. +1 удача";
             }
             g.spirit += 1;
-            return "+1 дух. Во сне вы падали в бездну — и не боялись. Страх отступил.";
+            return "Вы шагнули с обрыва. По ту сторону облаков уже светало. +1 дух";
         }
     },
     {
         id: "merchant_caravan_news",
-        text: "Купеческий караван из восточных провинций остановился у чайного дома. Торговцы наперебой делятся новостями и предлагают товар.",
+        text: "У чайного дома остановился караван из восточных провинций. Пока закипала вода, торговцы успели разложить товар.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.realmIndex <= 6,
         weight: (g) => _zhouWeiWithMerchants(g) ? 3 : 1,
@@ -586,23 +571,22 @@ EVENTS.push(
                 g.pills -= 2;
                 const stones = 12 + Math.floor(Math.random() * 8);
                 g.stones += stones;
-                return `Торговец предложил хороший курс: -2 пилюли → ${formatCountedReward(stones, "stones")}. «На востоке камни дороже!»`;
+                return `«У нас за такие пилюли в очередь встанут». −2 пилюли, ${formatCountedReward(stones, "stones")}`;
             }
             if (g.stones >= 20) {
                 g.stones -= 15;
                 g.pills += 2;
-                return "-15 камней → +2 пилюли. Торговец достал флакон из рукава: «Лучшее с западных плантаций.»";
+                return "Торговец достал из рукава флакон. «С западных плантаций. Понюхайте пробку». −15 камней, +2 пилюли.";
             }
-            const bonus = eventQiBonus(g,0.02);
-            g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-            return `Новости из далёких земель: войны, открытия, чудеса. Вдохновляет. +${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.02);
+            return `Под разговоры о дальних дорогах вы просидели в чайном доме до самых сумерек. ${formatQiGain(qiGain)}`;
         }
     },
 
     // --- Опасности ---
     {
         id: "wild_dog_attack",
-        text: "Тварь выскочила из-за угла — одичавший пёс-дух с горящими глазами! Шерсть дыбом, клыки светятся демонической ци. Прохожие разбежались.",
+        text: "Из переулка выскочил одичавший пёс-дух. Прохожие бросились врассыпную. На камнях тлеют следы лап.",
         type: "danger",
         condition: (g) => g.realmIndex <= 3 && !g.flags.wonCombat,
         effect: (g) => {
@@ -611,16 +595,16 @@ EVENTS.push(
                 g.stones += 2;
                 g.strength += 1;
                 g.flags.wonCombat = true;
-                return "Один удар — и тварь отлетела. Ядро зверя рассыпалось в руке. +2 камня, +1 сила. Первая Победа!";
+                return "Удар пришёлся точно в ядро зверя. На мостовую со звоном упали два камня. Первая победа! +2 камня, +1 сила.";
             }
             const loss = Math.floor(g.qi * 0.05);
             g.qi = Math.max(0, g.qi - loss);
-            return `Вы едва увернулись от клыков и сбежали. -${loss} ци. Нужно стать сильнее...`;
+            return `Клыки сомкнулись на пустом рукаве. Вы успели захлопнуть за собой калитку. −${loss} ци.`;
         }
     },
     {
         id: "beast_attack",
-        text: "На горной тропе вас атаковал дикий демонический зверь!",
+        text: "Выше по тропе посыпались камни. Демонический зверь метит вам в горло.",
         type: "danger",
         condition: (g) => g.realmIndex <= 5,
         effect: (g) => {
@@ -629,12 +613,12 @@ EVENTS.push(
                 const reward = 2 + g.realmIndex * 2;
                 g.stones += reward;
                 g.flags.wonCombat = true;
-                return `Вы отбились! ${formatCountedReward(reward, "stones")}`;
+                return `Зверь отступил, оставив в осыпи несколько духовных камней. ${formatCountedReward(reward, "stones")}`;
             } else {
                 const loss = Math.floor(g.qi * 0.2);
                 g.qi = Math.max(0, g.qi - loss);
                 if (g.qi < g.qiNeeded() * 0.1) g.flags.survivedLowQi = true;
-                return `Вы едва сбежали. -${loss} ци`;
+                return `Вам едва удалось уйти от погони. −${loss} ци`;
             }
         }
     },
@@ -650,7 +634,7 @@ EVENTS.push(
                 const reward = 4 + g.realmIndex;
                 g.stones += reward;
                 g.flags.wonCombat = true;
-                return `Вы дали отпор! ${formatCountedReward(reward, "stones")}, +1 сила`;
+                return `Увидев, как далеко отлетел главарь, остальные побросали добычу. ${formatCountedReward(reward, "stones")}, +1 сила`;
             } else if (g.stones > 3) {
                 const lost = Math.min(g.stones, 3 + Math.floor(Math.random() * 5));
                 g.stones -= lost;
@@ -698,40 +682,38 @@ EVENTS.push(
     },
     {
         id: "formation_trap",
-        text: "Руны на земле вспыхнули под ногами — вы наступили на чужую защитную формацию! Энергия хлестнула по меридианам.",
+        text: "Под ногами вспыхнул круг рун. Вы задели чужую защитную формацию.",
         type: "danger",
         condition: (g) => g.realmIndex <= 7,
         effect: (g) => {
             if (_eventCheck(g.spirit + g.getArtifactBonus("spirit"), 5 + g.realmIndex * 3)) {
-                const bonus = eventQiBonus(g,0.03);
-                g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-                return `Дух стабилизировал поток. Обошлось! Более того — вы поняли структуру формации. +${bonus} ци`;
+                const qiGain = grantEventQi(g, 0.03);
+                return `Вы шагнули назад по собственным следам. На каждом шагу гасла одна руна. Теперь понятно, как замыкается круг. ${formatQiGain(qiGain)}`;
             }
             const loss = Math.floor(g.qi * 0.18);
             g.qi = Math.max(0, g.qi - loss);
-            return `Энергетический удар! -${loss} ци`;
+            return `Пока вы выбирались из круга, руны вытянули часть вашей ци. −${loss} ци`;
         }
     },
     {
         id: "energy_storm",
-        text: "Небо раскололось — буря духовной энергии! Молнии из чистой ци бьют в землю, деревья рассыпаются в пыль. Ветер сбивает с ног.",
+        text: "Налетела буря духовной энергии. Вы успели ухватиться за сосну, прежде чем вихрь сорвал с неё всю хвою.",
         type: "danger",
         condition: (g) => g.realmIndex <= 7,
         effect: (g) => {
             if (_eventCheck(g.strength, 3 + g.realmIndex * 3)) {
                 g.strength += 1;
-                const bonus = eventQiBonus(g,0.03);
-                g.qi = Math.min(g.qi + bonus, g.qiNeeded());
-                return `Вы выстояли в буре! Тело впитало остатки дикой ци. +1 сила, +${bonus} ци`;
+                const qiGain = grantEventQi(g, 0.03);
+                return `Вы удержались. Сквозь ладони в тело ещё долго стекала дикая ци. ${withQiGain("+1 сила", qiGain)}`;
             }
             const loss = Math.floor(g.qi * 0.1);
             g.qi = Math.max(0, g.qi - loss);
-            return `-${loss} ци. Вас швырнуло в овраг. Пока выбирались — буря стихла.`;
+            return `Вас швырнуло в овраг. Пока выбирались, буря стихла. −${loss} ци`;
         }
     },
     {
         id: "battlefield_remains",
-        text: "Выжженная земля, трещины в скале, воздух дрожит от остаточной ци. Здесь дрались двое — и ни один не ушёл. Среди обломков блестят духовные камни.",
+        text: "Две цепочки следов сходятся у расколотой скалы. Обратно не ведёт ни одна. Среди обломков блестят духовные камни.",
         type: "danger",
         condition: (g) => g.realmIndex >= 2,
         effect: (g) => {
@@ -741,34 +723,35 @@ EVENTS.push(
                 const stones = 5 + g.realmIndex * 2;
                 g.stones += stones;
                 g.spirit += 1;
-                return `Вы стабилизировали ци и собрали осколки. ${formatCountedReward(stones, "stones")}, +1 дух (уроки чужого боя)`;
+                return `Вы восстановили ход поединка и обошли места, где ещё кипит ци. ${formatCountedReward(stones, "stones")}, +1 дух`;
             }
             const loss = Math.floor(g.qi * 0.12);
             g.qi = Math.max(0, g.qi - loss);
             g.stones += 3;
-            return `-${loss} ци от ударной волны, но +3 камня подобрали убегая`;
+            return `Вы успели подобрать три камня, прежде чем вас отбросило ударной волной. −${loss} ци, +3 камня`;
         }
     },
     {
         id: "heavenly_tribulation",
-        text: "Небо потемнело. Тучи сгущаются — Небесная Кара обрушивается на вас!",
+        text: "Гром грянул прямо над головой. Вы узнали первый удар Небесной Кары.",
         type: "danger",
         condition: (g) => g.realmIndex === 8,
         effect: (g) => {
             const totalPower = g.strength + g.spirit + g.luck;
             if (totalPower >= 50 + g.subLevel * 10) {
                 g.strength += 2; g.spirit += 2;
-                return "Вы выстояли под молниями! +2 сила, +2 дух";
+                return "Вы устояли. Оплавленная земля под ногами ещё долго остывала. +2 сила, +2 дух";
             } else {
                 const loss = Math.floor(g.qi * 0.4);
                 g.qi = Math.max(0, g.qi - loss);
-                return `Молнии обрушились! -${loss} ци`;
+                return `Молния пробила вашу защиту. −${loss} ци`;
             }
         }
     },
 
     // --- Техники через события ---
-    // iron_body убрана из случайных событий — будет наградой за приключение (см. бэклог)
+    // iron_body и stone_meditation доступны из общего пула и на Ядре.
+    // Ученик Бродячего Мастера начинает с iron_body II.
     // thunder_fist → ascend_beast_cave (тир 2)
     // stone_meditation → ascend_spirit_forest (тир 2)
     // wood_rejuvenation → ascend2_spirit_forest (тир 3)
@@ -786,7 +769,7 @@ EVENTS.push(
     },
     {
         id: "rumor_abandoned_temple",
-        text: "Путник рассказал о странном сиянии в Нефритовых горах — там, где стоял древний храм...",
+        text: "Путник заночевал в Нефритовых горах. «Свет в окнах видел, своими глазами. А утром гляжу — храм давно в развалинах».",
         type: "event",
         condition: (g) => g.canDiscoverAdventureRumor("abandoned_temple") && Math.random() < 0.20,
         effect: (g) => {
@@ -795,7 +778,7 @@ EVENTS.push(
     },
     {
         id: "rumor_root_eater",
-        text: "Крестьяне в панике: духовные посевы гибнут за одну ночь. Что-то под землёй пожирает корни, и оно растёт...",
+        text: "Крестьяне принесли на рынок целый сноп увядших трав. За одну ночь кто-то объел все корни.",
         type: "event",
         condition: (g) => g.canDiscoverAdventureRumor("root_eater") && Math.random() < 0.20,
         effect: (g) => {
@@ -804,7 +787,7 @@ EVENTS.push(
     },
     {
         id: "rumor_hundred_schools",
-        text: "На стене таверны — объявление, написанное золотыми чернилами: «Поединок Ста Школ. Вход свободный. Выход — только для победителей.»",
+        text: "На стене таверны золотыми чернилами выведено «Поединок Ста Школ». Внизу кто-то приписал углём «Вход свободный. Выход только для победителей».",
         type: "event",
         condition: (g) => g.canDiscoverAdventureRumor("hundred_schools") && Math.random() < 0.20,
         effect: (g) => {

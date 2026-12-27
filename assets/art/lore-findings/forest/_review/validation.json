@@ -1,0 +1,175 @@
+{
+  "exported": 7,
+  "target": 7,
+  "lighting": "upper-left",
+  "items": [
+    {
+      "file": "forest_golden_leaf.png",
+      "name": "Золотой лист",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "hasAlpha": true,
+      "occupancy": 0.8281,
+      "bounds": {
+        "left": 22,
+        "top": 22,
+        "width": 212,
+        "height": 212
+      },
+      "transparentPixels": 48587,
+      "opaquePixels": 453,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 54775
+    },
+    {
+      "file": "forest_measuring_thread.png",
+      "name": "Мерная нить",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "hasAlpha": true,
+      "occupancy": 0.8281,
+      "bounds": {
+        "left": 31,
+        "top": 22,
+        "width": 193,
+        "height": 212
+      },
+      "transparentPixels": 39764,
+      "opaquePixels": 592,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 78601
+    },
+    {
+      "file": "forest_straw_hat.png",
+      "name": "Соломенная шляпа",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "hasAlpha": true,
+      "occupancy": 0.8281,
+      "bounds": {
+        "left": 22,
+        "top": 63,
+        "width": 212,
+        "height": 130
+      },
+      "transparentPixels": 50690,
+      "opaquePixels": 401,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 46973
+    },
+    {
+      "file": "forest_branch_section.png",
+      "name": "Срез древней ветви",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "hasAlpha": true,
+      "occupancy": 0.8281,
+      "bounds": {
+        "left": 29,
+        "top": 22,
+        "width": 197,
+        "height": 212
+      },
+      "transparentPixels": 35519,
+      "opaquePixels": 429,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 90590
+    },
+    {
+      "file": "forest_jade_record.png",
+      "name": "Нефритовая табличка Лунного Озера",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "hasAlpha": true,
+      "occupancy": 0.8281,
+      "bounds": {
+        "left": 54,
+        "top": 22,
+        "width": 148,
+        "height": 212
+      },
+      "transparentPixels": 35614,
+      "opaquePixels": 510,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 89635
+    },
+    {
+      "file": "forest_life_seed.png",
+      "name": "Семя Жизни",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "hasAlpha": true,
+      "occupancy": 0.8281,
+      "bounds": {
+        "left": 45,
+        "top": 22,
+        "width": 166,
+        "height": 212
+      },
+      "transparentPixels": 39319,
+      "opaquePixels": 413,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 80350
+    },
+    {
+      "file": "forest_name_tablet.png",
+      "name": "Старая именная дощечка",
+      "width": 256,
+      "height": 256,
+      "format": "png",
+      "hasAlpha": true,
+      "occupancy": 0.8281,
+      "bounds": {
+        "left": 74,
+        "top": 22,
+        "width": 108,
+        "height": 212
+      },
+      "transparentPixels": 51783,
+      "opaquePixels": 459,
+      "cornerAlpha": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "bytes": 44831
+    }
+  ]
+}

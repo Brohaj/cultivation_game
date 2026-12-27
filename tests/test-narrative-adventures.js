@@ -57,6 +57,7 @@ test('Каждый успешный финальный выбор обычной
                 const ctx = player();
                 if (story.id === 'crane_peak') ctx.run('game.flags.ancient_step=3');
                 if (story.id === 'elder_betrayal') ctx.run('game.flags.sect_crisis_step=2');
+                if (story.id === 'ninth_lantern') ctx.run('game.completedAdventures.push("abandoned_temple"); game.flags.lotus_invitation_year=game.years;');
                 ctx.run(`while (game.realmIndex<14 && !ADVENTURES.find(a=>a.id==='${story.id}').condition(game)) game.realmIndex++;`);
                 start(ctx, story.id);
                 play(ctx, ...route);
@@ -108,12 +109,32 @@ test('Ранее завершённый караван без отметки и�
         document.getElementById=id=>id==='adventures-list' ? container : null;
         renderAdventures();`);
     assert.equal(ctx.run('container.children[0].children.length'), 2);
-    assert.match(ctx.run("EVENTS.find(e=>e.id==='fox_demon_echo').effect(game)"), /Тот самый лис/);
+    assert.match(ctx.run("EVENTS.find(e=>e.id==='fox_demon_echo').effect(game)"), /Лис подмигнул и скрылся за коньком крыши/);
     ctx.run(`game.lastAdventureReward.ending='<b>Это текст из сохранения</b>';
         container.children=[];renderAdventures();`);
     assert.equal(ctx.run('container.children[0].children[1].textContent'), '<b>Это текст из сохранения</b>');
     assert.equal(ctx.run('container.children[0].children[1].innerHTML'), '');
     assert.equal(ctx.run('historyLines.length'), 0);
+});
+
+test('Восемь оттисков видны только после обезвреживания рун, пленницу не выдают раньше разговора', () => {
+    for (const [route, stat, noticed] of [[0, 35, true], [0, 34, false], [1, 32, false], [1, 31, false]]) {
+        let ctx = player();
+        ctx.run(`game.strength=game.spirit=${stat}; game.expeditionCompletions.forgotten_ruins=10;`);
+        start(ctx, 'ascend_forgotten_ruins');
+        play(ctx, route);
+        ctx = reload(ctx);
+        const scene = ctx.run(`ADVENTURES.find(a=>a.id==='ascend_forgotten_ruins')
+            .steps[1].text(game.activeAdventures[0].flags)`);
+        assert.equal(/восемь оттисков/.test(scene), noticed);
+    }
+    const before = createContext().run(`(() => {
+        const a=ADVENTURES.find(a=>a.id==='ascend2_forgotten_ruins');
+        return [a.rumor, a.description, a.steps[0].text,
+            ...a.steps[0].choices.flatMap(c=>[c.text,c.description])].join(' ');
+    })()`);
+    assert.match(before, /стучат трижды/);
+    assert.doesNotMatch(before, /пленниц|женщин|узниц|голосовала|Мастер Юнь/i);
 });
 
 function visitCouncil(ctx, route) {

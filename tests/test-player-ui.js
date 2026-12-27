@@ -18,7 +18,6 @@ const { chromium } = require('playwright');
         await page.goto(pathToFileURL(path.join(PROJECT_ROOT,'index.html')).href);
         if (await page.locator('#btn-accept-root').isVisible()) {
             await page.locator('#btn-accept-root').click();
-            await page.locator('#intro-modal button').click();
         }
         await page.evaluate(()=>game.stop());
 
@@ -127,9 +126,12 @@ const { chromium } = require('playwright');
         });
         await clickAcrossRefresh(page.locator('#art-card-ui_keep'));
         const fusionCosts=await page.evaluate(()=>({essence:game.daoEssence,dust:game.artifactDust}));
+        assert.equal(await page.locator('.btn-fuse').isEnabled(),false);
+        await page.evaluate(()=>{game.receiveMoonBatches([{id:'extract',count:1}]);renderArtifacts()});
         assert.equal(await page.locator('.btn-fuse').isEnabled(),true);
-        assert.equal(await page.locator('.fusion-cost').textContent(),`Цена: ✦ ${fusionCosts.essence} эссенции + ◆ ${fusionCosts.dust} пыли`);
+        assert.equal(await page.locator('.fusion-cost').textContent(),`Цена: ✦ ${fusionCosts.essence} эссенции + ◆ ${fusionCosts.dust} пыли + Экстракт Слияния ×1 (в запасе 1)`);
         await clickAcrossRefresh(page.locator('.btn-fuse'));
+        assert.equal(await page.evaluate(()=>game.getMoonSupply('extract')),0);
         assert.deepEqual(await page.evaluate(()=>({ids:game.artifacts.map(a=>a.id),transcend:game.artifacts[0].transcend,essence:game.daoEssence,dust:game.artifactDust})),{ids:['ui_keep'],transcend:1,essence:0,dust:0});
         console.log('PASS Слияние применяет скидку кузнеца в цене, доступности и оплате');
 
@@ -205,8 +207,8 @@ const { chromium } = require('playwright');
             game.prestige.lastBody='peasant';game.prestige.karmaUpgrades.talent=2;
             switchTab('cultivation');updateUI();
         });
-        const rewardBonus=await page.evaluate(()=>(game.getRewardLuckBonus()*100).toFixed(1));
-        assert.match(await page.locator('#tip-luck').textContent(),new RegExp(`Награды: \\+${rewardBonus}%`));
+        const rewardBonus=await page.evaluate(()=>(game.getRewardLuckBonus()*100).toLocaleString('ru-RU',{maximumFractionDigits:1}));
+        assert.ok((await page.locator('#tip-luck').textContent()).includes(`Награды: +${rewardBonus}%`));
         const expectedSpeed=await page.evaluate(()=>game.techXpPerTick('basic_breathing').toFixed(2));
         assert.equal(await page.locator('#tech-speed-value').textContent(),`×${expectedSpeed}`);
         assert.doesNotMatch(await page.locator('#tip-karma').textContent(),/Сокровищница/);
@@ -278,6 +280,17 @@ const { chromium } = require('playwright');
         console.log('PASS Команда проводника снимает требования духа и финальную ловушку при удаче 1');
 
         await page.evaluate(()=>{
+            game.realmIndex=0;game.expedition=null;game.ascendedLocations={};game.expeditionCompletions={spirit_forest:4};
+            game.adventureRumors=[];game.activeAdventures=[];switchTab('expeditions');renderExpeditions();
+        });
+        const unknown = page.locator('.expedition-card.expedition-locked');
+        assert.equal(await unknown.locator('.expedition-name').innerText(), '???');
+        assert.match(await unknown.innerText(), /Золотое Ядро/);
+        assert.equal(await unknown.locator('img,.expedition-desc').count(),0);
+        const forestCard = page.locator('.expedition-card[data-location="spirit_forest"]');
+        assert.equal(await forestCard.locator('.expedition-ascend-progress').innerText(), '4/10 успешных походов');
+        assert.doesNotMatch(await forestCard.innerHTML(),/Сердце Древнего Леса|Корень Мира|Восстановление Древесной Ци/);
+        await page.evaluate(()=>{
             game.realmIndex=10;game.stones=100000;game.sect={id:'jade_purity',contribution:100000,rank:4};
             game.expedition=null;game.gameOver=false;game.pendingRebirth=null;
             game.flags.expedition_sect_secret_realm=true;
@@ -291,10 +304,12 @@ const { chromium } = require('playwright');
         assert.equal(await realmCard('sect_secret_realm').locator('.expedition-ascend-ready,.expedition-ascend-progress').count(),0);
         assert.equal(await realmCard('heavenly_auction').locator('.expedition-ascend-ready,.expedition-ascend-progress').count(),0);
         assert.match(await realmCard('spirit_forest').innerText(),/14\/20 успешных походов/);
+        assert.match(await realmCard('spirit_forest').innerText(),/Сердце Древнего Леса/);
+        assert.doesNotMatch(await realmCard('spirit_forest').innerHTML(),/Корень Мира|Восстановление Древесной Ци/);
         assert.equal(await realmCard('spirit_forest').locator('.expedition-ascend-ready').count(),0);
         await page.evaluate(()=>{game.expeditionCompletions.spirit_forest=20;game.rememberEarnedDepth('spirit_forest');renderExpeditions();});
         assert.match(await realmCard('spirit_forest').innerText(),/Высшее испытание доступно/);
-        assert.doesNotMatch(await realmCard('spirit_forest').innerText(),/Опасность значительно вырастет/);
+        assert.doesNotMatch(await realmCard('spirit_forest').innerHTML(),/Опасность значительно вырастет|Корень Мира|Восстановление Древесной Ци/);
         console.log('PASS Показаны только существующие испытания локаций и 20 успешных походов');
 
         await page.evaluate(()=>{
@@ -320,10 +335,13 @@ const { chromium } = require('playwright');
         console.log('PASS Закрытая жизнь блокирует снаряжение и пилюли, не выдавая +0 артефакт за +10');
 
         await page.evaluate(()=>{switchTab('formations');renderFormations();updateTickUI();});
-        for(const button of await page.locator('#formations-list button[onclick^="selectFormationUI"],#formations-list button[data-cost]').all()) {
-            assert.equal(await button.isDisabled(),true);
+        // У закрытой жизни нет data-cost. Проверяем сами кнопки и после лёгкого обновления.
+        const closedFormations = page.locator('#formations-list');
+        assert.equal(await closedFormations.locator('[data-formation="qiPillar"]').count(), 1);
+        assert.equal(await closedFormations.locator('[data-formation-select="breakthroughAltar"]').count(), 1);
+        for (const button of await closedFormations.locator('button[data-formation-select],button[data-formation]').all()) {
+            assert.equal(await button.isDisabled(), true);
         }
-        assert.ok(await page.locator('#formations-list button[data-cost]').count()>0);
         await page.evaluate(()=>{switchTab('techniques');renderTechniques();});
         assert.match(await page.locator('.ascend-locked').first().textContent(),/Жизнь завершена/);
         const techButtons=page.locator('#techniques-list .btn-equip,#techniques-list .btn-unequip');

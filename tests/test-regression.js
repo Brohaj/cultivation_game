@@ -322,33 +322,33 @@ test('Дыхание Уединения увеличивает множител�
     assert.equal(ctx.run('game.getSpiritMultiplier()'), base);
 });
 
-test('Ци и усиление медитации повышают один темп без ускорения опыта характеристик', () => {
+test('Пагода Закалки и Наследие Бродячего Мастера ускоряют накопление ци без ускорения роста духа', () => {
     const ctx = createContext();
     ctx.run('game.realmIndex=3; game.spirit=10; game.strength=10; game.spiritualRoot={qiMultiplier:1,elements:[]};');
     const baseQi = ctx.run('game.getMeditationQiPerSec()');
-    const baseSpirit = ctx.run('game.getSpiritBaseMultiplier()');
+    const baseSpirit = ctx.run('game.getSpiritMultiplier()');
     const baseStatXp = ctx.run('game.statXpPerTick("spirit")');
+    const baseTechXp = ctx.run('game.techXpPerTick("basic_breathing")');
 
-    ctx.run('game.getFormationBonus = key => key === "statXpSpeed" ? 0.2 : 0;');
-    const meditationQi = ctx.run('game.getMeditationQiPerSec()');
-    assert.equal(ctx.run('game.getSpiritBaseMultiplier()'), baseSpirit);
-    assert.equal(ctx.run('game.getMeditationBoostMultiplier()'), 1.2);
-    assert.equal(ctx.run('game.getSpiritMultiplier()'), baseSpirit * 1.2);
-    assert.equal(ctx.run('game.statXpPerTick("spirit")'), baseStatXp);
-
-    ctx.run('game.getFormationBonus = key => key === "qi" ? 0.2 : 0;');
-    assert.equal(ctx.run('game.getSpiritBaseMultiplier()'), baseSpirit);
-    assert.equal(ctx.run('game.getMeditationBoostMultiplier()'), 1);
-    assert.equal(ctx.run('game.getMeditationQiPerSec()'), meditationQi);
-    assert.equal(ctx.run('game.statXpPerTick("spirit")'), baseStatXp);
+    ctx.run('game.selectedFormations=["bodyPagoda"]; game.formations.bodyPagoda=5;');
+    assert.equal(ctx.run('game.getFormationBonus("qi")'), 0.2);
     assert.equal(baseQi, 29);
-    assert.equal(meditationQi, 34);
+    assert.equal(ctx.run('game.getMeditationQiPerSec()'), 34);
+    assert.equal(ctx.run('game.getSpiritMultiplier()'), baseSpirit);
+    assert.equal(ctx.run('game.statXpPerTick("spirit")'), baseStatXp);
+    assert.equal(ctx.run('game.techXpPerTick("basic_breathing")'), baseTechXp);
+
+    ctx.run('game.selectedFormations=[]; game.learnTechnique("body_masters_legacy"); game.techLevels.body_masters_legacy=5;');
+    assert.ok(ctx.run('game.getMeditationQiPerSec()') > baseQi);
+    assert.equal(ctx.run('game.getSpiritMultiplier()'), baseSpirit);
+    assert.equal(ctx.run('game.statXpPerTick("spirit")'), baseStatXp);
+    assert.ok(ctx.run('game.techXpPerTick("basic_breathing")') > baseTechXp);
 });
 
-test('Печь применяет заявленные 8% к базовой пилюле', () => {
+test('Печь применяет заявленные 5% к базовой пилюле', () => {
     const ctx = createContext();
     ctx.run(`game.formations.alchemyFurnace=1; game.selectedFormations=['alchemyFurnace']; game.pills=1;`);
-    assert.equal(ctx.run('game.getPillQi(1)'), 540);
+    assert.equal(ctx.run('game.getPillQi(1)'), 525);
 });
 
 test('После снижения стата XP оплачивает каждый следующий уровень по его собственному порогу', () => {

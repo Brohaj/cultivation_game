@@ -3,8 +3,21 @@
 // ============================================================
 
 let _sectAnimLock = false;
-let _sectLeaveConfirmVisible = false;
-const _v2SectDetails = {};
+let _sectBetrayalSource = null;
+
+const _sectBonusNames = {
+    qi: "Ци", combatPower: "Боевая мощь", breakthroughBonus: "Шанс прорыва", dangerReward: "Награды за опасность",
+    pillEffect: "Ци от пилюль", qiRetention: "Сохранение ци", techXpSpeed: "Обучение техник",
+    karmaMultiplier: "Карма", disassembleBonus: "Разбор", expeditionProgressReduction: "Походы до углубления",
+};
+
+function _sectBonusAmount(key, value) {
+    if (key === "karmaMultiplier") return "×" + value.toLocaleString("ru-RU", {maximumFractionDigits: 2});
+    const percent = Math.round(Math.abs(value) * 1000) / 10;
+    if (!percent) return "0%";
+    const sign = key === "expeditionProgressReduction" || value < 0 ? "−" : "+";
+    return sign + percent.toLocaleString("ru-RU") + "%";
+}
 
 function _v2SectTrainingText(sect) {
     if (sect.id === "hidden_hermit") return "Любая тренировка, кроме медитации.";
@@ -13,36 +26,123 @@ function _v2SectTrainingText(sect) {
     return activities.map(activity => names[activity] || activity).join(" или ") + ".";
 }
 
-function _v2SectOpen(key) {
-    return _v2SectDetails[key] ? " open" : "";
-}
-
 function _sectSpecialty(sect) {
     if (sect.id === "hidden_hermit") {
-        return "Запоминает уровни, освоенные практикой в этой школе. В следующих жизнях знакомая техника учится вдвое быстрее до сохранённого уровня, максимум до 4-го. Озарение в память не входит.";
+        if (game.sect?.id !== sect.id) return "Путь Свободы учитывает рекорды других школ даже из этой жизни. Зеркало отражает один продвинутый приём, который вы освоили в другой школе в одной из прошлых жизней. Выученные здесь практикой уровни техник до 4-го в следующих жизнях восстанавливаются вдвое быстрее.";
+        return "В следующих жизнях вы вдвое быстрее освоите уровни техник, достигнутые здесь практикой. Предел памяти — 4-й уровень.";
     }
     if (sect.id === "jade_purity") {
-        return "С Золотого Ядра медитируйте с полной ци. Каждые 5 лет дают +1 п.п. к шансу ближайшего прорыва, до +10 п.п.";
+        return "С Золотого Ядра каждые 5 лет медитации с полной ци дают +1 п. п. к шансу прорыва (до +10). За 10 очков можно создать печать. При активном Нефритовом Барьере Духа она сохранит подуровень и уровни Дао ценой всей ци и опыта текущего уровня Дао.";
     }
     if (sect.id === CRIMSON_HUNT.sectId) {
         const cave = game.getLocationName(CRIMSON_HUNT.locationId);
-        return `В царстве «${cave}» к обычному походу добавляется охота. За дополнительные годы в пути вы гарантированно получите артефакт при победе.`;
+        const battle = game.getFlameBattle();
+        const hunts = game.sect?.id === sect.id ? ` Опасность от ${battle.minDanger}. Побед до боя — ${battle.hunts}/3.` : "";
+        return `Успешная охота в царстве «${cave}» приносит артефакт. С активной Закалкой Алым Пламенем вы можете сразиться с демоном. Победы в опасных походах дают по +5 п. п. к шансу выиграть следующий бой, до +15.${hunts}`;
     }
     if (sect.id === "moon_lake") {
-        return `С Золотого Ядра разбор даёт ${DISASSEMBLE_DAO.common}–${DISASSEMBLE_DAO.divine} опыта Дао по исходному качеству артефакта, пока есть место на шкале. Ранг главы навсегда открывает приоритет брони с долголетием при перерождении.`;
+        return `В разделе «Пилюли» можно приготовить защиту от демона и вернуть часть ци. С ранга Ядрового Ученика можно запечатать припасы на следующую жизнь. С Золотого Ядра разбор артефактов даёт ${DISASSEMBLE_DAO.common}–${DISASSEMBLE_DAO.divine} опыта Дао. Глава навсегда открывает приоритет брони с долголетием при перерождении.`;
     }
     if (sect.id === "abyss_cult") {
-        if (game.flags.abyssDemonChoice === "accepted") return "Вы приняли демона. До конца жизни риск встречи снижен вдвое. Демону достанется 40% итоговой кармы.";
-        if (game.flags.abyssDemonChoice === "suppressed") return "Вы отвергли сделку. В этой жизни демон больше её не предложит.";
-        return "Когда первая защита исчерпана, можно один раз принять демона. Вы избежите отката и вдвое снизите риск до конца жизни ценой 40% итоговой кармы.";
+        if (game.isSoulTainted()) return "Душа осквернена. Пока скверна с вами, Круг защищает вполсилы и демон не предложит сделку. Способы очищения открыты во вкладке «Культивация».";
+        if (game.flags.abyssDemonChoice === "accepted") return "Вы приняли демона. До конца жизни риск встречи после всех защит −40%, итоговая карма −40%, скорость постижения Дао −15%."
+            + (game.willTaintSoul() ? " Если за эту жизнь вы не достигнете бессмертия, при смерти или рассеивании душа покроется скверной." : " Вы уже достигли бессмертия в этой жизни. Сделка не оставит скверны.");
+        if (game.flags.abyssDemonChoice === "devoured") return `Вы поглотили демона. Накопление ци +${game.getDevourBonus() * 100}%, предел жизни −25%. Риск встречи прежний.`;
+        if (game.flags.abyssDemonChoice === "suppressed") return "Вы подавили демона. До конца жизни он больше не предложит вам сделку.";
+        return "После первой защиты можно подавить демона и пережить откат, поглотить его (+25% к накоплению ци, −25% к пределу жизни) или принять сделку. Сделка снижает риск следующих встреч на 40% ценой 40% итоговой кармы и 15% скорости постижения Дао. Если за эту жизнь не достичь бессмертия, демон осквернит душу.";
     }
     return "";
 }
 
 function _sectDaoMemory(sect) {
+    const hidden = game.getHiddenDaoLimit(sect.id);
+    if (hidden && (game.sect?.id !== sect.id || game.daoLevel < hidden)) {
+        return `<p class="sect-training-hint">Путь Свободы · опыт Дао от тренировок ×3 до уровня ${hidden} (лучший результат в других школах).</p>`;
+    }
     const limit = game.getDaoMemoryLimit(sect.id);
     if (!limit || (game.sect?.id === sect.id && game.daoLevel >= limit)) return "";
-    return `<p class="sect-training-hint">Память Дао · +50% опыта пути от тренировок до уровня ${limit}.</p>`;
+    const name = limit > game.getBaseDaoMemoryLimit(sect.id) ? "След прежнего Дао" : "Память Дао";
+    return `<p class="sect-training-hint">${name} · +50% опыта пути от тренировок до уровня ${limit}.</p>`;
+}
+
+const _mirrorSkills = {
+    jade_purity: "Печать за 75 лет медитации с полной ци. Шанс прорыва не растёт.",
+    crimson_flame: "Бой с демоном при 75% от шанса победы Ордена.",
+    moon_lake: "«Лунное Возвращение» за 3 очищенные пилюли и 30 пыли. Одно место, восстановление за 100 лет.",
+    abyss_cult: "Поглощение демона без сделки. Ци +15%, предел жизни −25%."
+};
+
+function _mirrorChoicePanel() {
+    if (!game.hasTechnique(MIRROR_TECHNIQUE)) return "Зеркало откроется в ранге Ядрового Ученика.";
+    const source = game.getMirrorTechnique();
+    if (source) {
+        const status = game.getMirrorSect() ? "Активно" : "Активируйте Зеркало в техниках";
+        return `<strong>${status} · ${source.name}</strong> · ${MIRROR_EFFECT * 100}% силы. ${_mirrorSkills[game.flags.mirrorChoice]}`;
+    }
+    if (game.gameOver || game.pendingRebirth) return "Жизнь завершена.";
+    const options = game.getMirrorChoices();
+    if (!options.length) return "Зеркало помнит только те продвинутые техники, которые вы сами изучили в других школах в прошлых жизнях. Выученный в этой жизни приём появится в Зеркале после перерождения.";
+    const mirror = SECT_TECHNIQUES[MIRROR_TECHNIQUE];
+    return `Один выбор до перерождения. Вместо ускорения обучения активное Зеркало даст ${MIRROR_EFFECT * 100}% силы техники и ослабленный приём школы.`
+        + options.map(id => {
+            const preview = Object.create(game);
+            preview.flags = { ...game.flags, mirrorChoice: id };
+            const effect = formatTechEffects(mirror, game.techLevels[mirror.id], false, preview);
+            return `<div class="sect-mirror-choice"><div><strong>${effect}</strong><br>${_mirrorSkills[id]}</div>
+                <button class="btn btn-small btn-secondary" data-mirror="${id}" onclick="chooseSectMirror('${id}')">Отразить</button></div>`;
+        }).join("");
+}
+
+function chooseSectMirror(id) {
+    if (!game.getMirrorChoices().includes(id)) return;
+    const name = game.getMirrorTechnique(id).name;
+    if (window.confirm(`Отразить «${name}» до конца этой жизни? Бонус Зеркала к обучению сменится на эффект выбранной техники.`)) {
+        game.chooseMirror(id);
+    }
+}
+
+function _hiddenSectPanel() {
+    const names = { jade_purity: "Вода", crimson_flame: "Меч", moon_lake: "Алхимия", abyss_cult: "Пустота" };
+    const paths = Object.entries(MIRROR_PATHS).map(([id, path]) => {
+        const record = game.prestige.daoLevels?.[id] || 0;
+        const amount = game.getHiddenPathBonus(id);
+        const effect = path.effect === "demonReduction" ? "риск демона" : _sectBonusNames[path.effect].toLowerCase();
+        const value = n => path.effect === "demonReduction" ? `−${Math.round(n * 100)} п. п.` : _sectBonusAmount(path.effect, n);
+        const label = amount ? `${effect} ${value(amount)}` : `с 12 ур. ${effect} ${value(path.amount)}`;
+        return `<span class="${amount ? "sect-check-ready" : "v2-muted"}">${names[id]} ${record} · ${label}</span>`;
+    });
+    const count = game.getHiddenMastery();
+    const target = game.getHiddenRecovery();
+    const recovery = target ? `До возврата на ${target.realm}.${target.sub} ци +${count * 10}%${target.age ? `, предел жизни от ${target.age} лет` : ""}.`
+        : `При восстановлении ци +${count * 10}%.`;
+    const threshold = (n, text, spent = false) => `<span class="${count >= n && !spent ? "sect-check-ready" : "v2-muted"}">${n} · ${text}</span>`;
+    const guard = game.getSpringLevel() === 4 ? "Весна IV сохраняет ступень, уровни Дао и срок жизни."
+        : threshold(3, "откат на ступень меньше, минимум одна")
+          + threshold(4, game.flags.hiddenGuardUsed ? "уровни Дао сохраняются"
+              : "сохраняются уровни Дао, при новом откате до восстановления — и предел жизни")
+          + (game.flags.hiddenGuardUsed
+              ? '<span class="v2-muted">Защита предела жизни уже сработала.</span>'
+              : threshold(5, "предел жизни сохраняется уже при первом откате")
+                + '<span>При четырёх и пяти техниках предел можно удержать лишь раз за жизнь.</span>');
+    const mastery = count ? `Потери характеристик от демона −${count * 10}%. ${recovery}`
+        : "Каждая уменьшает потери характеристик от демона на 10% и даёт +10% ци при восстановлении.";
+    return `<div class="sect-hidden-paths"><span>Рекорды Дао · с уровня 20 бонус удваивается</span>
+        <div class="sect-bonus-list">${paths.join("")}</div></div>
+        <p class="sect-training-hint"><strong>Освоено в активном наборе · ${count}/5</strong> (максимум уровня или вознесение за эссенцию). ${mastery}</p>
+        <div class="sect-bonus-list">${guard}</div>
+        <section class="sect-mirror"><h4>Зеркало Сердца Дао</h4>${_mirrorChoicePanel()}</section>`;
+}
+
+function _sectFormationPlans(sect) {
+    const required = getSectRanks(sect.id)[game.getSectFormationRank()];
+    const plans = sect.formations.map((id, index) => {
+        const formation = CULT_FORMATIONS.find(f => f.id === id);
+        const known = game.prestige.unlockedFormations.includes(id);
+        const condition = index === 0 ? "при вступлении" : `ранг «${required.name}»`;
+        const status = known ? '<span class="sect-check-ready">открыт навсегда</span>' : condition;
+        return `<span data-sect-plan="${id}" title="${formation.description}">${formation.name} — ${status}</span>`;
+    });
+    return `<div class="sect-formation-plans"><span>Чертежи формаций</span>${plans.join("")}</div>`;
 }
 
 function _sectLeaveAgeWarning() {
@@ -52,6 +152,34 @@ function _sectLeaveAgeWarning() {
     const risk = game.characterAge() >= after
         ? " Вы уже достигли этого предела. Без дополнительного долголетия вы умрёте в следующем году." : "";
     return `<p class="inline-confirm-warning">Предел жизни снизится с ${before} до ${after} лет.${risk}</p>`;
+}
+
+function _sectBetrayalNotice() {
+    if (!game.flags.betrayedSect) return "";
+    const former = SECTS.find(s => game.isBetrayedSect(s.id));
+    const rule = game.sect ? "Вторую школу нельзя покинуть до перерождения."
+        : "Вернуться в эту школу нельзя. Следующая секта станет последней в этой жизни.";
+    return `<p class="sect-betrayal-note"><strong>Предательство${former ? ` · «${former.name}»` : ""}</strong> ${rule}</p>`;
+}
+
+function _sectCrisisWarning() {
+    const step = game.flags.sect_crisis_step;
+    if (!game.isSectCrisisHome() || !step || step === 99) return "";
+    const text = game.flags.liu_defeated ? "Старейшины уже не смогут отблагодарить вас за победу над Лю."
+        : game.flags.met_elder_liu ? "Погоня за Лю оборвётся." : "Расследование в этой школе оборвётся.";
+    return `<p class="inline-confirm-warning">${text}</p>`;
+}
+
+function _sectSpringWarning() {
+    const level = game.getSpringLevel(true);
+    if (!level) {
+        const text = game.prestige.spring?.interval
+            ? "В этой жизни ива уже не даст вам свой дар. В другой жизни без предательства вернитесь с добычей из Леса. Новое семя не нужно."
+            : "Некоторые поступки придётся повторить в другой жизни без предательства.";
+        return `<p class="inline-confirm-warning">${text}</p>`;
+    }
+    return level === 4 ? '<p class="inline-confirm-detail">Вечная Весна IV сохранится.</p>'
+        : '<p class="inline-confirm-warning">Новые ступени Вечной Весны до перерождения не откроются. Открытые свойства и отметки сохранятся. Для каждой пропущенной ступени придётся повторить один поступок.</p>';
 }
 
 function updateSectRankBar() {
@@ -76,9 +204,6 @@ function renderSects() {
     container.classList.toggle("v2-sect-member", !!game.sect);
     // Не перерисовывать пока идёт анимация завершения/повышения
     if (_sectAnimLock || container.querySelector(".sect-rankup-overlay")) return;
-    container.querySelectorAll("details[data-sect-detail]").forEach(detail => {
-        _v2SectDetails[detail.dataset.sectDetail] = detail.open;
-    });
     const existingDisciplesSection = container.querySelector("#disciples-section");
     // Не отрываем поле суммы от DOM на тике, иначе теряются фокус и ввод.
     const donationPanel = container.querySelector(".sect-donations");
@@ -86,21 +211,19 @@ function renderSects() {
     else container.innerHTML = "";
 
     if (!game.sect) {
-        _sectLeaveConfirmVisible = false;
+        _sectBetrayalSource = null;
         // Выбор секты
-        container.innerHTML = "<h3>Выберите секту</h3>";
-        const desc = document.createElement("p");
-        desc.className = "empty-msg";
-        desc.textContent = "Каждая секта хранит свой путь, техники и формации.";
-        container.appendChild(desc);
+        container.innerHTML = "<h3>Выберите секту</h3>" + _sectBetrayalNotice();
 
         const grid = document.createElement("div");
         grid.className = "sect-grid";
 
         for (const sect of SECTS) {
             const canJoin = game.canJoinSect(sect.id);
+            const betrayed = game.isBetrayedSect(sect.id);
             const card = document.createElement("div");
-            card.className = `sect-card ${canJoin ? "" : "sect-locked"}`;
+            card.dataset.sectId = sect.id;
+            card.className = `sect-card ${canJoin ? "" : "sect-locked"}${betrayed ? " sect-betrayed" : ""}`;
             card.style.borderColor = canJoin ? sect.color : "#333";
 
             // Требования
@@ -117,26 +240,10 @@ function renderSects() {
             if (req.rebirths) reqText.push(`Перерождений: ${req.rebirths}+ ${game.prestige.totalRebirths >= req.rebirths ? "✓" : "✗"}`);
 
             // Бонусы (из dao)
-            const bonusNames = {
-                qi: "Накопление ци", combatPower: "Боевая мощь",
-                breakthroughBonus: "Шанс прорыва", dangerReward: "Награды за опасность",
-                pillEffect: "Эффект пилюль", qiRetention: "Удержание ци",
-                techXpSpeed: "Обучение техник", statXpSpeed: "Усиление медитации",
-                karmaMultiplier: "Карма", disassembleBonus: "Разбор артефактов",
-                expeditionProgressReduction: "Походы до углубления царств"
-            };
-            const bonusParts = [];
-            if (sect.dao) {
-                for (const [k, v] of Object.entries(sect.dao)) {
-                    if (k === "expeditionProgressReduction") {
-                        bonusParts.push(`−${Math.round(v.min * 100)}% ${bonusNames[k]}`);
-                    } else if (k === "karmaMultiplier") {
-                        bonusParts.push(`x${v.min.toFixed(2)} -> x${v.max.toFixed(2)} ${bonusNames[k] || k}`);
-                    } else {
-                        bonusParts.push(`${v.min > 0 ? "+" : ""}${Math.round(v.min * 100)}% -> ${v.max > 0 ? "+" : ""}${Math.round(v.max * 100)}% ${bonusNames[k] || k}`);
-                    }
-                }
-            }
+            const bonusParts = Object.entries(sect.dao || {}).map(([key, { min, max }]) => {
+                const end = min === max ? "" : ` → ${_sectBonusAmount(key, max)}`;
+                return `${_sectBonusNames[key] || key} ${_sectBonusAmount(key, min)}${end}`;
+            });
 
             // Стихия секты совпадает со стихией её техник: корень усиливает именно их.
             const elemObj = sect.element ? ELEMENTS.find(e => e.id === sect.element) : null;
@@ -154,20 +261,19 @@ function renderSects() {
                 ${renderSceneryImage(getSectScenery(sect.id), 'sect-scenery')}
                 <div class="sect-name" style="color:${sect.color}">${sect.name}</div>
                 <div class="sect-path">${sect.path === "righteous" ? "Праведный" : sect.path === "combat" ? "Боевой" : sect.path === "alchemy" ? "Алхимический" : sect.path === "demonic" ? "Демонический" : "Отшельнический"} путь <span style="color:${diffColors[sect.difficulty] || '#aaa'}" title="В сложных сектах нужно больше вклада для повышения ранга">(${diffNames[sect.difficulty] || sect.difficulty})</span></div>
-                ${daoPathText ? `<div class="sect-dao-path">Путь секты: ${daoPathText}</div>` : ""}
+                ${daoPathText ? `<div class="sect-dao-path">${daoPathText}</div>` : ""}
                 ${specialty ? `<p class="sect-specialty">${specialty}</p>` : ""}
-                <p class="sect-training-hint">Тренировка пути: ${_v2SectTrainingText(sect)}</p>
+                <p class="sect-training-hint">Рост Дао · ${_v2SectTrainingText(sect)}</p>
                 ${_sectDaoMemory(sect)}
-                <div class="sect-bonuses">Основные бонусы: ${Object.keys(sect.dao || {}).map(key => bonusNames[key] || key).join(", ")}</div>
-                <details class="v2-details" data-sect-detail="sect-${sect.id}"${_v2SectOpen(`sect-${sect.id}`)}><summary>Бонусы и история секты</summary>
                 <div class="sect-element">Стихия: ${elemObj ? `<span style="color:${elemObj.color}">${elemObj.icon} ${elemText}</span>` : elemText}${affinityText}</div>
                 <div class="sect-desc">${game.getCurrentEra().id === "desolation" ? sect.desolation : sect.description}</div>
-                <div class="sect-bonuses">От начального пути до 5-го уровня: ${bonusParts.join(" | ")}</div>
-                </details>
-                <div class="sect-req">Для вступления: ${reqText.length ? reqText.join(" | ") : "доступно сразу"}</div>
+                <div class="sect-bonuses" title="Бонусы с 0-го по 5-й уровень Дао">${bonusParts.join(" · ")}</div>
+                ${_sectFormationPlans(sect)}
+                ${betrayed ? '<div class="sect-betrayal-note">Вы предали эту секту.</div>'
+                    : `<div class="sect-req">Для вступления: ${reqText.length ? reqText.join(" | ") : "доступно сразу"}</div>`}
                 ${canJoin
                     ? `<button class="btn btn-small btn-primary" onclick="joinSectUI('${sect.id}')">Вступить</button>`
-                    : `<span class="sect-locked-text">Недоступно</span>`
+                    : `<span class="sect-locked-text">${betrayed ? "Возвращение только после перерождения" : "Недоступно"}</span>`
                 }
             `;
             grid.appendChild(card);
@@ -204,9 +310,9 @@ function _v2SectRequirements(mission) {
         spirit: ["Дух", game.spirit + game.getArtifactBonus("spirit")],
         luck: ["Удача", game.luck + game.getArtifactBonus("luck") + game.getFormationBonus("luck")],
         breakthroughs: ["Прорывы", game.totalBreakthroughs - (mission.breakthroughsAtStart || 0),
-            "Засчитываются успешные прорывы после получения поручения, в том числе на следующий подуровень."],
+            "Любой успешный прорыв после получения поручения."],
         combatExpeditions: ["Успешные боевые походы", (game.flags.combatExpeditionsCompleted || 0) - (mission.combatExpeditionsAtStart || 0),
-            "После получения поручения вернитесь с победой из Пещеры, Руин или другого опасного царства. Подойдут и обычный поход, и охота, даже при нулевом риске. Обычный Лес и Аукцион не подходят."],
+            "Вернитесь с победой из Пещеры, Руин или другого опасного царства. Учитывается и охота при нулевом риске."],
         meditationYears: ["Медитация, лет", game.meditationYears - (mission.meditationYearsAtStart || 0)],
         pillsDonated: ["Пожертвовано пилюль", (game.flags.pillsDonated || 0) - (mission.pillsDonatedAtStart || 0)],
     };
@@ -245,9 +351,11 @@ function _renderV2SectMember(container, sect, existingDisciplesSection) {
     const header = document.createElement("div");
     header.className = "sect-active-header";
     header.innerHTML = `${renderSceneryImage(getSectScenery(sect.id), 'sect-scenery')}<div class="sect-title-line"><div class="sect-name" style="color:${sect.color}">${sect.name}</div><span class="sect-rank-name">${rank.name}</span></div>
+        ${_sectBetrayalNotice()}
         <p class="sect-lore-prose">${game.getCurrentEra().id === "desolation" ? sect.desolation : sect.description}</p>
         ${specialty ? `<p class="sect-training-hint">${specialty}</p>` : ""}
         ${_sectDaoMemory(sect)}
+        ${_sectFormationPlans(sect)}
         <div class="sect-rank-info"><span class="sect-contribution" title="Вклад за поручения и пожертвования">Вклад ${game.sect.contribution}</span>
         ${nextRank ? `<span class="sect-next-rank">${nextRank.name}: ${Math.max(0, nextRank.contribution - game.sect.contribution)} вклада${nextRank.realmReq > 0 ? ` · ${REALMS[nextRank.realmReq]?.name || "Ступень " + nextRank.realmReq} ${game.realmIndex >= nextRank.realmReq ? "✓" : "✗"}` : ""}</span>` : '<span class="sect-max-rank">Высший ранг</span>'}</div>`;
     main.appendChild(header);
@@ -259,25 +367,23 @@ function _renderV2SectMember(container, sect, existingDisciplesSection) {
         main.appendChild(bar);
     }
 
-    const bonusNames = {
-        qi: "Ци", combatPower: "Боевая мощь", breakthroughBonus: "Шанс прорыва", dangerReward: "Награды за опасность",
-        pillEffect: "Пилюли", qiRetention: "Сохранение ци", techXpSpeed: "Обучение", statXpSpeed: "Медитация",
-        karmaMultiplier: "Карма", disassembleBonus: "Разбор",
-        expeditionProgressReduction: "Походы до углубления",
-    };
     const bonusParts = Object.keys(sect.dao || {}).map(key => {
-        const value = game.getSectBonus(key);
-        const amount = key === "expeditionProgressReduction" ? `−${Number((value * 100).toFixed(1))}%`
-            : key === "karmaMultiplier" ? `×${Number(value.toFixed(2))}`
-            : `${value >= 0 ? "+" : ""}${Number((value * 100).toFixed(1))}%`;
+        const value = game.getSectPathBonus(key);
         const resource = key === "pillEffect" ? " v2-resource-pills" : "";
-        return `<span class="sect-bonus-item${resource}${value < 0 ? " sect-bonus-negative" : ""}">${bonusNames[key] || key} ${amount}</span>`;
+        return `<span class="sect-bonus-item${resource}${value < 0 ? " sect-bonus-negative" : ""}">${_sectBonusNames[key] || key} ${_sectBonusAmount(key, value)}</span>`;
     });
+    const masteryBonus = game.getActiveBodyPerks().masteryBonus;
+    if (masteryBonus) {
+        const points = Math.round(game.getGeniusMasteryBonus() * 100);
+        const perSkill = Math.round(masteryBonus * 100);
+        bonusParts.push(`<span class="sect-bonus-item" title="По ${perSkill} п. п. за каждую освоенную технику вашей секты в активном слоте">Гений Секты · прорыв +${points} п. п.</span>`);
+    }
     const bonuses = document.createElement("div");
     bonuses.className = "sect-active-bonuses";
     const daoDescriptions = typeof DAO_LEVEL_DESCRIPTIONS !== "undefined" ? DAO_LEVEL_DESCRIPTIONS[sect.daoPath] : null;
     const daoLore = daoDescriptions?.[game.daoLevel - 1];
     bonuses.innerHTML = `<div class="sect-path-line"><h4>${sect.daoDisplayName || "Путь секты"} · ${game.daoLevel}</h4></div>${daoLore ? `<p class="sect-path-lore">${daoLore}</p>` : ""}<div class="sect-bonus-list">${bonusParts.join("")}</div>`;
+    if (sect.id === "hidden_hermit") bonuses.innerHTML += _hiddenSectPanel();
     main.appendChild(bonuses);
 
     // Карточки и их анимация живут между обновлениями остальных частей секты.
@@ -345,14 +451,26 @@ function _renderV2SectMember(container, sect, existingDisciplesSection) {
 
     _renderSectDonations(container, donationPanel);
 
+    const eligible = game.canLeaveSect();
+    if (!eligible || _sectBetrayalSource !== game.sect) _sectBetrayalSource = null;
+    if (game.flags.betrayedSect) return;
     const leave = document.createElement("div");
     leave.className = "sect-leave";
-    const closedLife = game.gameOver || game.pendingRebirth;
-    leave.innerHTML = `<button class="btn btn-small btn-danger-btn" id="btn-leave-sect" onclick="showLeaveSectConfirm()" style="display:${_sectLeaveConfirmVisible ? "none" : ""}" ${closedLife ? "disabled" : ""}>Покинуть секту</button>
-        <div id="leave-sect-confirm" class="inline-confirm-panel" style="display:${_sectLeaveConfirmVisible ? "block" : "none"}"><p class="inline-confirm-warning">Покинуть школу «${sect.name}»?</p>
-        ${_sectLeaveAgeWarning()}
-        ${game.getJadePreparation().ticks ? '<p class="inline-confirm-warning">Накопленная подготовка к прорыву исчезнет.</p>' : ''}
-        <p class="inline-confirm-detail">Вклад и ранг обнулятся. Вы потеряете техники секты вместе с их улучшениями. Активный путь начнётся с нуля. Достигнутый уровень останется в истории, открытые формации сохранятся.${typeof getDiscipleLeaveWarning === "function" ? _discipleEscape(getDiscipleLeaveWarning()) : ""}</p><div class="inline-confirm-actions"><button class="btn btn-small btn-danger-btn" onclick="confirmLeaveSect()" ${closedLife ? "disabled" : ""}>Покинуть</button><button class="btn btn-small btn-secondary" onclick="cancelLeaveSect()">Отмена</button></div></div>`;
+    const sealed = sect.id === "moon_lake" ? game.getMoonWorkshop().sealed : [];
+    const unavailable = !eligible && !game.hasSectAlternative()
+        ? '<p class="sect-training-hint">Пока ни одна другая школа не готова вас принять. С Золотого Ядра для прорыва нужна секта.</p>' : "";
+    leave.innerHTML = `${unavailable}
+        <button class="btn btn-small btn-danger-btn" id="btn-leave-sect" onclick="showLeaveSectConfirm()"
+            ${_sectBetrayalSource ? "hidden" : ""} ${eligible ? "" : "disabled"}>Предать секту</button>
+        <div id="leave-sect-confirm" class="inline-confirm-panel" ${_sectBetrayalSource ? "" : "hidden"}>
+        <p class="inline-confirm-warning">Предать секту «${sect.name}»? Сменить школу можно раз за жизнь. До перерождения нельзя вернуться сюда или покинуть следующую школу.</p>
+        ${_sectSpringWarning()}${_sectCrisisWarning()}${_sectLeaveAgeWarning()}
+        ${game.flags.moonReserve?.length || game.flags.moonSoul ? '<p class="inline-confirm-warning">Запас лунных пилюль и защита Души исчезнут.</p>' : ''}
+        ${sealed.length ? `<p class="inline-confirm-warning">Запечатанные партии на следующую жизнь пропадут · ${sealed.map(moonBatchName).join(", ")}.</p>` : ""}
+        ${game.getJadePreparation().ticks || game.flags.mirrorJadeTicks ? '<p class="inline-confirm-warning">Подготовка к прорыву исчезнет.</p>' : ''}
+        ${game.flags.jadeSeal != null ? '<p class="inline-confirm-warning">Нефритовая печать исчезнет.</p>' : ''}
+        <p class="inline-confirm-detail">Вы потеряете ранг, вклад, поручения и техники школы со всеми улучшениями. Дао начнётся с нуля. Рекорд Дао и чертежи формаций сохранятся.${game.flags.abyssDemonChoice === "accepted" ? " Уход из Культа не отменит сделку с демоном." : ""}${typeof getDiscipleLeaveWarning === "function" ? _discipleEscape(getDiscipleLeaveWarning()) : ""}</p>
+        <div class="inline-confirm-actions"><button class="btn btn-small btn-danger-btn" onclick="confirmLeaveSect()" ${eligible ? "" : "disabled"}>Предать секту</button><button class="btn btn-small btn-secondary" onclick="cancelLeaveSect()">Отмена</button></div></div>`;
     main.appendChild(leave);
 }
 
@@ -468,13 +586,13 @@ function _updateSectDonation(panel) {
     } else {
         details.push(_sectDonationSummary(resource, amount, quote));
         if (quote.mission) details.push(game.getDaoProgressRoom() > 0
-            ? "Награда за поручение учтена. Также вы получите опыт Дао."
-            : "Награда за поручение учтена.");
+            ? "Включая поручение · +опыт Дао"
+            : "Включая поручение");
         if (required && amount > required) details.push(`До ранга хватит ${required}.`);
         if (amount > terms.available) details.push(`Не хватает ${amount - terms.available}.`);
     }
     if (next && game.realmIndex < next.realmReq) details.push(`Для повышения нужна ступень «${REALMS[next.realmReq]?.name || next.realmReq}».`);
-    if (terms.maxed) details.push("Для всех рангов вклада достаточно.");
+    if (terms.maxed && next) details.push("Вклада достаточно.");
     const preview = panel.querySelector("#sect-donation-preview");
     const text = details.join("\n");
     if (preview.textContent !== text) preview.textContent = text;
@@ -574,21 +692,19 @@ function _showRankUpEffect() {
 }
 
 function showLeaveSectConfirm() {
-    if (!game.sect || game.gameOver || game.pendingRebirth) return;
-    _sectLeaveConfirmVisible = true;
-    document.getElementById("btn-leave-sect").style.display = "none";
-    document.getElementById("leave-sect-confirm").style.display = "block";
+    if (!game.canLeaveSect()) return;
+    _sectBetrayalSource = game.sect;
+    renderSects();
 }
 
 function confirmLeaveSect() {
-    if (!_sectLeaveConfirmVisible) return;
-    _sectLeaveConfirmVisible = false;
-    game.leaveSect();
+    const confirmed = _sectBetrayalSource && _sectBetrayalSource === game.sect;
+    _sectBetrayalSource = null;
+    if (confirmed && game.canLeaveSect()) game.leaveSect();
     renderSects();
 }
 
 function cancelLeaveSect() {
-    _sectLeaveConfirmVisible = false;
-    document.getElementById("leave-sect-confirm").style.display = "none";
-    document.getElementById("btn-leave-sect").style.display = "";
+    _sectBetrayalSource = null;
+    renderSects();
 }

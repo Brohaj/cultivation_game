@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Гений Секты · техники школы</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f0;color:#1f3330;font:15px/1.45 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+main{width:1110px;margin:34px auto;padding:0 12px 40px}
+h1{font:normal 39px/1.19 Georgia,serif;letter-spacing:-.7px;margin:7px 0}
+.eyebrow{font-size:12px;letter-spacing:1.55px;color:#186252;font-weight:bold}
+p{color:#536762;margin:6px 0 16px}
+nav,footer,.row{display:flex;align-items:center;justify-content:space-between}
+nav{margin:24px 0 14px}nav div{display:flex;gap:4px;padding:4px;background:#e6e9e2;border-radius:10px}
+button,select{font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;border-radius:7px;padding:7px 17px}
+button[aria-pressed=true]{background:#175449;color:white}
+select{border:1px solid #bec9c1;padding:7px 12px;background:#fff;margin-left:10px}
+.panel{background:white;border:1px solid #dfe3dd;border-radius:14px;overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:11px 13px;border-bottom:1px solid #e8ebe6}
+th{font-size:13px;font-weight:600;background:#eff1ec;color:#4b5a56}
+th:first-child,td:first-child{text-align:left;padding-left:22px}
+#overview td:first-child{width:28%;font-weight:600}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#faf9f2}td:last-child,th:last-child{padding-right:22px}
+td em{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:12px}
+.good{color:#076452;font-weight:600}.faint{color:#677873}.late{color:#9e4c2b}
+#caption{font-size:14px;margin:10px 4px 20px}
+summary{cursor:pointer;font-weight:600}
+details{padding:14px 5px;border-top:1px solid #d5dad3}
+.row{margin:12px 0}.row p{margin:0}
+#detail td{padding-top:7px;padding-bottom:7px}
+footer{padding:16px 5px;font-size:14px;border-top:1px solid #d5dad3}
+a{color:#115749;text-underline-offset:3px}
+#overview td:first-child{width:24%}
+td{white-space:nowrap}#overview td{padding-top:15px;padding-bottom:15px}
+.arrow{color:#8e9b91;display:inline-block;margin:0 10px}
+#overview td strong{display:inline-block;min-width:19px}
+#brief{margin:0;padding:13px 22px;color:#23483f;background:#e8f0e9;border-top:1px solid #d5e0d9}
+small{font-size:14px}#detail td{font-size:14px}
+nav button:focus-visible,summary:focus-visible{outline:2px solid #247667;outline-offset:3px}
+#overview tbody tr:nth-child(2) td{background:#f8f6fc}
+#overview tbody tr:nth-child(2) td:first-child{padding-left:33px;font-weight:400}
+#overview tbody tr:nth-child(2) td:first-child em{width:7px;height:7px}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">ГЕНИЙ СЕКТЫ &nbsp; / &nbsp; 40 · 60 · 100</div>
+<h1>Два места для техник секты</h1>
+<p>Слева обычный подбор. Справа Гений оставляет изученные свитки своей школы в наборе и меняет остальные.</p>
+<nav>
+<div aria-label="Что сравнить">
+<button aria-pressed="true">Бессмертие</button>
+<button aria-pressed="false">Бонус техник</button>
+<button aria-pressed="false">Потери и замены</button>
+</div>
+<label>Удобства<select id="auto"><option value="">Оба режима</option><option value="0">Без покупок удобств</option><option value="1">Автонайм и расписание</option></select></label>
+</nav>
+<div class="panel">
+<table id="overview" aria-label="Прежние и новые результаты"></table>
+<p id="brief" aria-live="polite"></p>
+</div>
+<p id="caption"></p>
+<details id="pairs">
+<summary>Сравнить одинаковые сиды</summary>
+<div class="row"><label>Секта<select id="school"></select></label>
+<label><input id="changed" type="checkbox"> Только пары с разным исходом за 23 часа</label></div>
+<div class="panel"><table id="detail" aria-label="Пары стартов"></table></div>
+<p>Время в часах и минутах от новой игры. Прочерк означает, что бот не получил нужную звезду. Лимит означает остановку без достижения 10.1.</p>
+</details>
+<details>
+<summary>Как устроена проверка</summary>
+<p>В каждой группе одни и те же 20 сидов. В одном режиме бот покупает автонайм и расписание, в другом обходится без этих улучшений. До первого выбора Гения подготовка попарно совпадает. Время подготовки включено. Цель — первый прорыв в бессмертие за 23 часа. Наблюдение продолжается до прорыва, 30 000 лет или 20 жизней.</p>
+<p>Основной вариант сохраняет каждую технику своей секты с момента изучения. Вторая занимает место только после выдачи. Перестановка доступна раз в 60 секунд, каждый клик занимает секунду. В дополнительной серии Скрытой удержание включается на II звезде. Эта серия сравнивается с теми же 40 обычными стартами и в общий итог не входит.</p>
+<p>Звёзды стоят 40, 60 и 100 кармы. С I бот копит на II. На II и III активная освоенная техника собственной школы даёт +4 п. п. к шансу прорыва до ограничений. За две положено +8. В Скрытой Зеркало с отражением Озера занимает одно место. В Культе без Круга его место остаётся свободным.</p>
+</details>
+<footer><span><a href="genius-hold.md">Выводы</a> &nbsp; · &nbsp; <a href="genius-second.html">Предыдущая серия</a></span><span><a href="genius-hold-pairs.csv">Пары</a> &nbsp; · &nbsp; <a href="genius-hold-runs.csv">Старты</a> &nbsp; · &nbsp; <a href="genius-hold-lives.csv">Жизни</a></span></footer>
+</main>
+<script>
+'use strict';
+const rows=/*GENIUS_HOLD*/;
+const cohorts=[
+['hidden','Скрытая Секта','#736ca2'],['late','Скрытая · только с II','#9f90be'],['circle','Культ с Кругом','#9c455d'],['cult','Культ без Круга','#c0808a'],
+['flame','Алое Пламя','#c87847'],['lake','Лунное Озеро','#5486ae'],['jade','Нефритовая Чистота','#33816b']
+];
+const byId=id=>document.getElementById(id);
+const select=byId('auto'),school=byId('school'),changed=byId('changed'),buttons=Array.from(document.querySelectorAll('nav button'));
+cohorts.forEach(([key,name])=>school.add(new Option(name,key)));
+let tab=0;
+const fmt=n=>n===null?'—':String(n).replace('.',',');
+function clock(y){
+    if(y===null)return '—';
+    const m=Math.round(y/12);
+    return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+}
+function median(rows,k){
+    const a=rows.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);
+    return a.length?(a[a.length>>1]+a[(a.length-1)>>1])/2:null;
+}
+function table(id,labels,rows){
+    const t=byId(id);
+    t.innerHTML='<thead><tr>'+labels.map(a=>'<th scope="col">'+a+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+
+function compare(a,b,format=fmt){
+    return '<span class="faint">'+format(a)+'</span><span class="arrow">→</span><strong>'+format(b)+'</strong>';
+}
+const count=(xs,f)=>xs.filter(f).length;
+const total=(xs,k)=>xs.reduce((s,x)=>s+x[k],0);
+const pct=(xs,k)=>total(xs,'rolls71')?(total(xs,k)*100/total(xs,'rolls71')).toFixed(1).replace('.',',')+'%':'—';
+const final=r=>r.reached?clock(r.years):'Лимит';
+const unit=(n)=>n%10===1&&n%100!==11?'старт':n%10>=2&&n%10<=4&&!(n%100>=12&&n%100<=14)?'старта':'стартов';
+function redraw(){
+    const a=rows.filter(r=>select.value===''||r.old.auto===+select.value);
+    const group=key=>a.filter(r=>r.school===key);
+    const n=group('hidden').length;
+    const columns=[
+        ['Секта','За 23 часа','До 10.1 всего','Время до 10.1','Откаты'],
+        ['Секта','Попытки с 7.1','Обе надеты','Условие +8 п. п.','Ботов с +8 п. п.'],
+        ['Секта','Смерти','Рассеивания','Откаты','Клики по техникам']
+    ][tab];
+    const values=cohorts.map(([key,title,color])=>{
+        const current=group(key),a=current.map(x=>x.old),b=current.map(x=>x.now);
+        const label='<em style="background:'+color+'"></em>'+title;
+        const both=(f,format)=>compare(f(a),f(b),format);
+        const totals=(f,format)=>both(xs=>count(xs,f),format);
+        const med=(k,format)=>both(xs=>median(xs,k),format);
+        if(tab===1)return [label,both(xs=>total(xs,'rolls71')),both(xs=>pct(xs,'wornOnII')),both(xs=>pct(xs,'two71')),totals(r=>r.two71>0)];
+        if(tab===2)return [label,med('deaths'),med('retires'),med('falls'),med('swaps')];
+        return [label,totals(r=>r.within23,x=>x+'/'+n),totals(r=>r.reached),both(xs=>median(xs.filter(r=>r.reached),'years'),clock),med('falls')];
+    });
+    table('overview',columns,values);
+    const main=a.filter(r=>r.school!=='late'),x=main.map(r=>r.old),y=main.map(r=>r.now);
+    const gained=count(main,r=>r.now.within23>r.old.within23);
+    const lost=count(main,r=>r.old.within23>r.now.within23);
+    byId('brief').textContent=[
+        'За 23 часа успели только с удержанием — '+gained+', только с обычным подбором — '+lost+'. Всего побед за 23 часа — '+total(x,'within23')+' → '+total(y,'within23')+' из '+main.length+'.',
+        'Во всех шести основных группах обе техники освоены и надеты на '+pct(x,'two71')+' → '+pct(y,'two71')+' поздних попыток с II или III.',
+        'За всё наблюдение в шести основных группах зарегистрировано '+total(x,'falls')+' → '+total(y,'falls')+' откатов.'
+    ][tab];
+    byId('caption').textContent='В каждой строке по '+n+' '+unit(n)+'. '+[
+        'Время до 10.1 — медиана среди достигших. Откаты — медиана по всем стартам. Вторая строка проверяет удержание только с II и в общую сумму не входит.',
+        'Учтены броски с 7.1 при II или III звезде, включая те, где второй свиток ещё не выдан. Условие бонуса проверено до ограничения шанса. Последний столбец показывает число стартов, где оно выполнилось хотя бы раз.',
+        'Медианы по всем стартам до победы или остановки. Снятие и экипировка считаются отдельными командами.'
+    ][tab];
+    const detail=group(school.value).filter(x=>!changed.checked||x.now.within23!==x.old.within23).map(({old:r,now:s})=>
+        [r.seed,r.auto?'Да':'Нет',compare(r,s,final),compare(r.star2Year,s.star2Year,clock),compare(r.star3Year,s.star3Year,clock),compare(r.falls,s.falls)]);
+    table('detail',['Сид','Удобства','10.1','Время до II','Время до III','Откаты'],detail);
+    if(!detail.length)byId('detail').tBodies[0].innerHTML='<tr><td colspan="6">В выбранных парах исход за 23 часа совпал.</td></tr>';
+}
+buttons.forEach((b,i)=>b.onclick=()=>{
+    tab=i;
+    buttons.forEach((el,j)=>el.setAttribute('aria-pressed',String(j===tab)));
+    redraw();
+});
+select.onchange=school.onchange=changed.onchange=redraw;
+redraw();
+</script>
+</body>
+</html>

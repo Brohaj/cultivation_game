@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Путь Культиватора · Сравнение интерфейсов</title>
+<style>
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    --accent: #aae3cd;
+    --surface: #152523;
+    --edge: #3b554e;
+    background: radial-gradient(ellipse at 30% 0, var(--surface), transparent 80%), #080f12;
+    color: #eee9da;
+    min-height: 100vh;
+    font: 15px/1.5 "Segoe UI", sans-serif;
+    color-scheme: dark;
+}
+body[data-mode="moon"] { --accent: #f0cf93; --surface: #18243a; --edge: #3f4e62; }
+body[data-mode="classic"] { --accent: #c3d6d6; --surface: #1b262b; --edge: #405157; }
+main { width: min(96%, 1280px, max(880px, (100dvh - 194px) * 16 / 9)); margin: auto; padding: 18px 0 12px; }
+header, footer, nav, [role="group"] { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+header, nav, footer { justify-content: space-between; gap: 10px 24px; }
+header { margin-bottom: 16px; }
+h1 { margin: 0; font: 600 clamp(21px, 2.4vw, 29px)/1.2 Georgia, serif; }
+h1 span { color: #ddc492; font-weight: normal; margin-right: .4em; }
+a, button { font: inherit; color: inherit; cursor: pointer; border-radius: 6px; padding: 7px 15px; }
+a { text-decoration: none; background: var(--accent); color: #14221f; font-weight: 600; }
+button { border: 1px solid var(--edge); color: #bbcbc6; background: transparent; }
+button[aria-pressed="true"], button:hover { color: var(--accent); border-color: var(--accent); background: var(--surface); }
+a:hover { filter: brightness(1.09); }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#screens button { font-size: 14px; padding: 6px 10px; }
+img { display: block; width: 100%; height: auto; border-radius: 9px; border: 1px solid var(--edge); margin: 13px 0; }
+footer { color: #b5c5c1; font-size: 14px; }
+p { margin: 0; }
+#note { color: #ede6d7; }
+small { font: inherit; color: #90a6a4; }
+@media (max-width: 720px) {
+    main { padding-inline: 5px; }
+    a, button { padding: 7px 10px; font-size: 14px; }
+    #screens button { padding: 5px 9px; }
+}
+</style>
+</head>
+<body data-mode="jade">
+<main>
+    <header>
+        <h1><span aria-hidden="true">道</span>Путь Культиватора</h1>
+        <a id="open" href="index.html?layout=jade">Играть · Нефрит →</a>
+    </header>
+    <nav aria-label="Сравнить раскладки">
+        <div id="modes" role="group" aria-label="Интерфейс">
+            <button type="button" value="classic">Классический</button>
+            <button type="button" value="jade" aria-pressed="true">Нефрит</button>
+            <button type="button" value="moon">Луна</button>
+        </div>
+        <div id="screens" role="group" aria-label="Экран игры">
+            <button type="button" value="cultivation" aria-pressed="true">Культивация</button>
+            <button type="button" value="sect">Секта</button>
+            <button type="button" value="expeditions">Походы</button>
+        </div>
+    </nav>
+    <img id="preview" src="docs/screenshots/layout-jade-cultivation.png" alt="Нефрит · Культивация" width="1280" height="720">
+    <footer>
+        <p id="note" aria-live="polite"></p>
+        <small>Снимки игры · 1280 × 720</small>
+    </footer>
+</main>
+<script>
+const notes = {
+    jade: "Меню и запасы слева. Справа вся колонка отдана Хроникам.",
+    moon: "Больше места для карточек. Герой и запасы над Хрониками.",
+    classic: "Исходная версия с вкладками над игровым полем."
+};
+const modes = document.querySelectorAll("#modes button");
+const screens = document.querySelectorAll("#screens button");
+const play = document.getElementById("open");
+const preview = document.getElementById("preview");
+function pick(list, value, fallback) {
+    const current = [...list].find(button => button.value === value) || list[fallback];
+    list.forEach(button => button.setAttribute("aria-pressed", String(button === current)));
+    return current;
+}
+function render() {
+    const [mode, screen] = location.hash.slice(1).split("/");
+    const layout = pick(modes, mode, 1);
+    const page = pick(screens, screen, 0);
+    document.body.dataset.mode = layout.value;
+    preview.src = "docs/screenshots/layout-" + layout.value + "-" + page.value + ".png";
+    preview.alt = layout.textContent + " · " + page.textContent;
+    document.getElementById("note").textContent = notes[layout.value];
+    play.href = "index.html?layout=" + layout.value + "&view=" + page.value;
+    play.textContent = "Играть · " + layout.textContent + " →";
+}
+for (const button of [...screens, ...modes]) {
+    button.addEventListener("click", () => {
+        const mode = button.parentElement.id === "modes" ? button.value : document.body.dataset.mode;
+        const screen = button.parentElement.id === "screens" ? button.value : document.querySelector("#screens [aria-pressed=true]").value;
+        location.hash = mode + "/" + screen;
+    });
+}
+window.addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>

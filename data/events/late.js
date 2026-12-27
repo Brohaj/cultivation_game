@@ -11,13 +11,12 @@ EVENTS.push(
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
             if (g.spirit >= 30 + g.realmIndex * 5) {
-                const bonus = eventQiBonus(g,0.1);
-                g.qi += bonus;
-                return `Вы поглотили остаточную энергию молний! +${bonus} ци`;
+                const qiGain = grantEventQi(g, 0.1);
+                return `Вы поймали молнию в ладони и провели остаток разряда через меридианы. ${formatQiGain(qiGain)}`;
             }
             const loss = Math.floor(g.qi * 0.2);
             g.qi = Math.max(0, g.qi - loss);
-            return `Молнии ранили вас. -${loss} ци`;
+            return `Кожу на плече рассекло до кости. −${loss} ци`;
         }
     },
     {
@@ -41,30 +40,29 @@ EVENTS.push(
     },
     {
         id: "spatial_rift",
-        text: "Пространственная трещина открылась прямо перед вами! Внутри мерцает энергия иного мира.",
+        text: "Поперёк горной тропы открылась трещина. По ту сторону тоже утро, только солнце встаёт на западе.",
         type: "reward",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.25);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.25);
             g.pills += 5;
-            return `Вы проникли в трещину и вернулись с сокровищами! +${bonus} ци, +5 пилюль`;
+            return `Вы шагнули за трещину и тут же отдёрнули ногу. В руке оказалась склянка с пятью пилюлями. ${withQiGain("+5 пилюль", qiGain)}`;
         }
     },
     {
         id: "fallen_immortal_will",
-        text: "Остаточная воля падшего бессмертного пытается захватить ваше тело! Ваше сознание — поле битвы.",
+        text: "Ваши пальцы сами складываются в печать. «Какие у тебя послушные руки», — произносит вашими губами дух павшего бессмертного.",
         type: "danger",
         condition: (g) => g.realmIndex >= 8,
         effect: (g) => {
             if (g.spirit >= 40 + g.realmIndex * 5) {
                 g.spirit += 2;
                 g.luck += 1;
-                return "Вы подавили волю и поглотили её знания! +2 дух, +1 удача";
+                return "Вы разжали пальцы по одному. Чужая воля угасла, а память о печати осталась. +2 дух, +1 удача";
             }
             const loss = Math.floor(g.qi * 0.4);
             g.qi = Math.max(0, g.qi - loss);
-            return `Еле вырвались из-под контроля! -${loss} ци`;
+            return `Чтобы сорвать печать, пришлось ударить себя по руке. −${loss} ци`;
         }
     },
 
@@ -75,21 +73,20 @@ EVENTS.push(
         type: "reward",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.15);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.15);
             g.spirit += 1;
-            return `К подножию вы спустились на одном выдохе. +${bonus} ци, +1 дух`;
+            return `К подножию вы спустились на одном выдохе. ${withQiGain("+1 дух", qiGain)}`;
         }
     },
     {
         id: "tribulation_lightning_harvest",
-        text: "Остаточные молнии после чьей-то Небесной Кары бьют в скалы. Вы собрали насыщенные громовой энергией минералы.",
+        text: "На скале, в которую била Небесная Кара, выросла щётка кристаллов. Между гранями ещё скачут искры.",
         type: "reward",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
             const stones = 25 + Math.floor(Math.min(100, Math.max(0, g.luck)) * 4);
             g.stones += stones;
-            return `${formatCountedReward(stones, "stones")}. Громовые минералы высоко ценятся.`;
+            return `За громовые минералы платят щедро. ${formatCountedReward(stones, "stones")}`;
         }
     },
     {
@@ -101,54 +98,51 @@ EVENTS.push(
             if (g.spirit >= 25 + g.realmIndex * 4) {
                 g.strength += 1;
                 g.spirit += 1;
-                return "+1 сила, +1 дух. Вы выдержали — и ответили тем же. Взаимное уважение.";
+                return "Вы ответили поклоном. Плиты под ногами встречного просели на ту же глубину. Он улыбнулся. +1 сила, +1 дух";
             }
             const loss = Math.floor(g.qi * 0.12);
             g.qi = Math.max(0, g.qi - loss);
-            return `-${loss} ци. Давление было невыносимым, но вы устояли на ногах.`;
+            return `Вы удержались на ногах, но ответить на приветствие смогли, лишь когда мастер прошёл мимо. −${loss} ци.`;
         }
     },
     {
         id: "ancient_battlefield_legacy",
-        text: "На месте древней битвы бессмертных вы обнаружили кристаллизованные остатки ци. Им тысячи лет, но сила не угасла.",
+        text: "Тысячи лет назад здесь бились бессмертные. Там, где столкнулись два удара, ци до сих пор стоит в воздухе стеной кристаллов.",
         type: "reward",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.18);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.18);
             const stones = 15 + g.realmIndex * 3;
             g.stones += stones;
-            return `+${bonus} ци, ${formatCountedReward(stones, "stones")} из кристаллов древней силы`;
+            return withQiGain(`${formatCountedReward(stones, "stones")} из кристаллов древней силы`, qiGain);
         }
     },
     {
         id: "heavenly_dao_test",
-        text: "Небо озарилось! Вы чувствуете, как Небесное Дао проверяет вашу решимость. Невидимая сила давит на сознание.",
+        text: "Вы почувствовали взгляд Небес. Внезапно даже собственное имя пришлось вспоминать по слогам.",
         type: "danger",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
             const totalPower = g.strength + g.spirit;
             if (totalPower >= 40 + g.realmIndex * 5) {
                 g.spirit += 1;
-                const bonus = eventQiBonus(g,0.1);
-                g.qi += bonus;
-                return `+1 дух, +${bonus} ци. Небесное Дао признало вашу волю.`;
+                const qiGain = grantEventQi(g, 0.1);
+                return `Вы назвали себя вслух. Давление исчезло. ${withQiGain("+1 дух", qiGain)}`;
             }
             const loss = Math.floor(g.qi * 0.2);
             g.qi = Math.max(0, g.qi - loss);
-            return `-${loss} ци. Испытание оказалось не по силам... пока.`;
+            return `Когда наваждение прошло, вы стояли на коленях. −${loss} ци`;
         }
     },
     {
         id: "void_whale_sighting",
-        text: "В небе проплыло гигантское существо — Пустотный Кит. Его тень накрыла горы. Остаточная ци с его чешуи осыпалась, как золотая пыль.",
+        text: "Тень Пустотного Кита легла сразу на два горных хребта. С его чешуи сыплется золотая пыль.",
         type: "event",
         condition: (g) => g.realmIndex >= 8 && g.realmIndex <= 9,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.08);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.08);
             g.luck += 1;
-            return `+${bonus} ци, +1 удача. Увидеть Пустотного Кита — к великой удаче.`;
+            return `Вы успели подставить под неё ладони. ${withQiGain("+1 удача", qiGain)}`;
         }
     },
 
@@ -180,9 +174,8 @@ EVENTS.push(
             const statBonus = 2 + Math.floor(g.realmIndex / 2);
             g.strength += statBonus;
             g.spirit += statBonus;
-            const bonus = eventQiBonus(g,0.3);
-            g.qi += bonus;
-            return `Фрагмент артефакта влился в ваше тело! +${statBonus} сила, +${statBonus} дух, +${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.3);
+            return `Фрагмент артефакта влился в ваше тело! +${statBonus} сила, ${withQiGain(`+${statBonus} дух`, qiGain)}`;
         }
     },
     {
@@ -195,9 +188,8 @@ EVENTS.push(
             const luckBonus = 1 + Math.floor(g.realmIndex / 3);
             g.spirit += spiritBonus;
             g.luck += luckBonus;
-            const bonus = eventQiBonus(g,0.2);
-            g.qi += bonus;
-            return `«Упорство — единственный путь.» Мудрость Золотого Бессмертного! +${spiritBonus} дух, +${luckBonus} удача, +${bonus} ци`;
+            const qiGain = grantEventQi(g, 0.2);
+            return `«Упорство — единственный путь.» Мудрость Золотого Бессмертного! +${spiritBonus} дух, ${withQiGain(`+${luckBonus} удача`, qiGain)}`;
         }
     },
     {
@@ -226,10 +218,9 @@ EVENTS.push(
         condition: (g) => g.realmIndex >= 10,
         effect: (g) => {
             if (g.spirit >= 60 + g.realmIndex * 10) {
-                const bonus = eventQiBonus(g,0.15);
-                g.qi += bonus;
+                const qiGain = grantEventQi(g, 0.15);
                 g.luck += 1;
-                return `Вы прочитали узоры бури и постигли тайну пространства! +${bonus} ци, +1 удача`;
+                return `Вы прочитали узоры бури и постигли тайну пространства! ${withQiGain("+1 удача", qiGain)}`;
             }
             const loss = Math.floor(g.qi * 0.25);
             g.qi = Math.max(0, g.qi - loss);
@@ -256,10 +247,9 @@ EVENTS.push(
         type: "reward",
         condition: (g) => g.realmIndex >= 10,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.12);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.12);
             g.spirit += 1 + Math.floor(g.realmIndex / 4);
-            return `+${bonus} ци, +${1 + Math.floor(g.realmIndex / 4)} дух. Постижение Закона.`;
+            return `${withQiGain(`+${1 + Math.floor(g.realmIndex / 4)} дух`, qiGain)}. Постижение Закона.`;
         }
     },
     {
@@ -291,9 +281,8 @@ EVENTS.push(
             if (g.spirit >= 50 + g.realmIndex * 8) {
                 g.strength += 1;
                 g.spirit += 1;
-                const bonus = eventQiBonus(g,0.08);
-                g.qi += bonus;
-                return `+1 сила, +1 дух, +${bonus} ци. Наблюдение за боем мастеров — бесценный опыт.`;
+                const qiGain = grantEventQi(g, 0.08);
+                return `+1 сила, ${withQiGain("+1 дух", qiGain)}. Наблюдение за боем мастеров — бесценный опыт.`;
             }
             const loss = Math.floor(g.qi * 0.15);
             g.qi = Math.max(0, g.qi - loss);
@@ -336,10 +325,9 @@ EVENTS.push(
         type: "event",
         condition: (g) => g.realmIndex >= 11,
         effect: (g) => {
-            const bonus = eventQiBonus(g,0.1);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.1);
             g.spirit += 1;
-            return `+${bonus} ци, +1 дух. Карма плетёт свои узоры...`;
+            return `${withQiGain("+1 дух", qiGain)}. Карма плетёт свои узоры...`;
         }
     },
     {
@@ -352,11 +340,10 @@ EVENTS.push(
         },
         effect: (g) => {
             g.prestige.lastNineSunsYear = g.years;
-            const bonus = eventQiBonus(g,0.2);
-            g.qi += bonus;
+            const qiGain = grantEventQi(g, 0.2);
             const stones = 30 + g.realmIndex * 5;
             g.stones += stones;
-            return `Летописцы ждут такого рассвета по десять тысяч лет. +${bonus} ци, ${formatCountedReward(stones, "stones")}`;
+            return `Летописцы ждут такого рассвета по десять тысяч лет. ${withQiGain(formatCountedReward(stones, "stones"), qiGain)}`;
         }
     },
     {
@@ -366,9 +353,8 @@ EVENTS.push(
         condition: (g) => g.realmIndex >= 10,
         effect: (g) => {
             g.spirit += 2;
-            const bonus = eventQiBonus(g,0.1);
-            g.qi += bonus;
-            return `+2 дух, +${bonus} ци. Мудрость тысячелетий сконцентрирована в одном зале.`;
+            const qiGain = grantEventQi(g, 0.1);
+            return `${withQiGain("+2 дух", qiGain)}. Мудрость тысячелетий сконцентрирована в одном зале.`;
         }
     },
     {
@@ -415,7 +401,7 @@ EVENTS.push(
     // === СЛУХИ О ПРИКЛЮЧЕНИЯХ ===
     {
         id: "rumor_fallen_immortal",
-        text: "Небо раскололось над Пиком Девяти Драконов. Пространственная рябь не исчезает — старейшины шепчутся: «Осколок Небесного Дворца...»",
+        text: "Над Пиком Девяти Драконов треснуло небо. В разломе виден край крыши. Старейшины спорят, от какого зала Небесного Дворца он откололся.",
         type: "event",
         condition: (g) => g.canDiscoverAdventureRumor("fallen_immortal") && Math.random() < 0.20,
         effect: (g) => {

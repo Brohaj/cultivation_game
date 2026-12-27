@@ -98,7 +98,7 @@ test('Случайное событие не меняет жизнь во вре
 function elderlyHermit() {
     const ctx = createContext();
     ctx.run(`game.reset(); game.selectSpiritualRoot('common');
-        game.realmIndex=7; game.subLevel=2; game.years=2800; game.birthYear=0;
+        game.realmIndex=7; game.subLevel=2; game.years=9000; game.birthYear=0;
         game.prestige.lastBody='dao_hermit'; game.prestige.bodyAscensions.dao_hermit=3;
         game.daoEssence=160; game.learnTechnique('wood_rejuvenation');
         game.techLevels.wood_rejuvenation=10; Math.random=()=>.99;`);
@@ -108,14 +108,14 @@ function elderlyHermit() {
 test('Вознесение Отшельника пропускает смертельный сброс и сохраняет эссенцию', () => {
     const ctx = elderlyHermit();
     const info = ctx.run("game.getTechAscendInfo('wood_rejuvenation')");
-    assert.deepEqual([info.ageBefore, info.ageAfter, info.lethal], [3480,2529,true]);
+    assert.deepEqual([info.ageBefore, info.ageAfter, info.lethal], [10911,7931,true]);
     ctx.run("game.passYear()");
     assert.equal(ctx.run('game.gameOver'), false);
     assert.equal(ctx.run('game.daoEssence'), 160);
     assert.equal(ctx.run('game.techLevels.wood_rejuvenation'), 10);
-    ctx.run('game.years=2528; game.passYear()');
+    ctx.run(`game.years=${info.ageAfter - 1}; game.passYear()`);
     assert.equal(ctx.run('game.daoEssence'), 160, 'На самой границе предел уже смертелен');
-    ctx.run('game.years=2000; game.passYear()');
+    ctx.run(`game.years=${info.ageAfter - 2}; game.passYear()`);
     assert.equal(ctx.run('game.daoEssence'), 0);
     assert.equal(ctx.run('game.techLevels.wood_rejuvenation'), 1);
     assert.equal(ctx.run('game.maxAge()'), info.ageAfter);
@@ -165,14 +165,27 @@ test('Экспорт игрока v14 проходит миграцию и по�
         'strength','spirit','luck','years','birthYear','realmIndex','subLevel','daoProgress','daoLevel']) {
         assert.equal(migrated[key], original[key] ?? 0, key);
     }
-    for (const key of ['techniques','equippedTechniques','techLevels','artifacts','equippedArtifacts',
+    assert.deepEqual(migrated.equippedTechniques, original.equippedTechniques.slice(0, 2));
+    for (const key of ['techniques','techLevels','techXP','equippedArtifacts',
         'formations','selectedFormations','sect','sectMissions','ascendedLocations','expeditionCompletions']) {
         assert.deepEqual(migrated[key], original[key], key);
     }
+    const pearl = original.artifacts.find(a => a.id === 'art_1791747631144_3112');
+    assert.deepEqual(pearl.effects, { statXpSpeed: 11.9 });
+    assert.deepEqual(migrated.artifacts, original.artifacts.map(a => a === pearl ? { ...a, effects: { qi: 11.9 } } : a));
     assert.deepEqual(migrated.prestige, { ...original.prestige, karmaSpent: 0, qualifiedRebirths: 0, bodyLives: {},
         previousLife: null, firstAscension: null, lastNineSunsYear: null,
-        hiddenTechMemory: {}, moonArmorPriority: false,
+        hiddenTechMemory: {}, moonArmorPriority: false, soulTainted: false,
         expeditionsCompleted: 32, // 13 в Лесу, 6 в Пещере, 4 на Аукционе, 7 в Руинах и 2 в Бездне
+        // Счётчик старых побед не выдаёт герою встречи с жителями задним числом.
+        lore: {
+            forest: { visits: 0, free: 0, found: {}, additions: {}, seen: {} },
+            cave: { visits: 0, free: 0, found: {}, additions: {}, seen: {} },
+            ruins: { visits: 0, free: 0, found: {}, additions: {}, seen: {} },
+            abyss: { visits: 0, free: 0, found: {}, additions: {}, seen: {} },
+            palace: { visits: 0, free: 0, found: {}, additions: {}, seen: {} }
+        },
+        loreUnread: [], personalHistory: [],
         lifetimeBreakthroughs: original.totalBreakthroughs, heavenlyStats: original.prestige.heavenlyStats ?? {} });
     const reloaded = createContext(migrated);
     reloaded.run('applyLoadedState(loadGame()); saveGame();');
@@ -206,7 +219,8 @@ test('Четыре пожертвования и уход не меняют за
     for (const status of ['alive','dead','pending']) {
         const ctx = createContext();
         ctx.run(`game.realmIndex=7;game.daoLevel=10;game.stones=1000;game.pills=100;game.daoEssence=100;game.artifactDust=100;
-            game.sect={id:'jade_purity',rank:0,contribution:0};game.sectMissions=[];Math.random=()=>.5;`);
+            game.sect={id:'jade_purity',rank:0,contribution:0};game.sectMissions=[];Math.random=()=>.5;
+            game.milestones.push('win_combat');`);
         if (status === 'dead') ctx.run('game.gameOver=true;');
         if (status === 'pending') ctx.run('game.beginRebirth(false);');
         const snapshot = `JSON.stringify({stones:game.stones,pills:game.pills,essence:game.daoEssence,dust:game.artifactDust,
@@ -252,5 +266,52 @@ test('Старое вознесение царства не списывает �
         assert.equal(ctx.run("game.ascendLocation('spirit_forest')"),status === 'alive',status);
         if (status === 'alive') assert.equal(ctx.run('game.ascendedLocations.spirit_forest'),1);
         else assert.equal(ctx.run(snapshot),before,status);
+    }
+});
+
+test('Аура и скульптор заполняют только остаток шкалы, сохраняя флаг встречи и награду духа', () => {
+    for (const [id, flag, spirit] of [['dark_lord_aura', 'met_dark_lord', 0], ['sculptor_cultivator', 'met_sculptor', 1]]) {
+        for (const room of [0, 13]) {
+            const ctx = createContext();
+            ctx.run(`game.realmIndex=3; game.subLevel=3; game.spirit=48;
+                game.qi=game.qiNeeded()-${room};
+                game.getChainEvent=()=>null;
+                const available=MANHUA_ENCOUNTERS.filter(e=>!e.condition || e.condition(game));
+                const index=available.findIndex(e=>e.id==='${id}');
+                const rolls=[.75, .01, (index+.5)/available.length];
+                Math.random=()=>rolls.shift() ?? .5;
+                game.triggerEvent();`);
+            assert.equal(ctx.run(`game.flags.${flag}`), true, id);
+            assert.equal(ctx.run('game.spirit'), 48 + spirit, id);
+            assert.equal(ctx.run('game.qi'), ctx.run('game.qiNeeded()'), id);
+        }
+    }
+});
+
+test('Загрузка исправляет старое переполнение ци и сохраняет дробный прогресс в пределах шкалы', () => {
+    const ctx = createContext();
+    ctx.run(`game.selectSpiritualRoot('common'); game.realmIndex=3; game.subLevel=3; saveGame();`);
+    const limit = ctx.run('game.qiNeeded()');
+    for (const qi of [limit * 1.25, limit - 13.2]) {
+        const loaded = createContext({...ctx.saved(), qi});
+        loaded.run('applyLoadedState(loadGame()); saveGame();');
+        assert.equal(loaded.run('game.qi'), Math.min(qi, limit));
+        assert.equal(loaded.saved().qi, Math.min(qi, limit));
+    }
+});
+
+test('Хроника озера учитывает свободное место для ци и не выводит погрешность дробных чисел', () => {
+    const ctx = createContext();
+    ctx.run(`game.realmIndex=3; game.subLevel=3;
+        const lake=EVENTS.find(e=>e.id==='lake_meditation');
+        const log=[]; addLog=text=>log.push(text);`);
+    for (const room of [0, 13, 13.2]) {
+        ctx.run(`log.length=0; game.qi=game.qiNeeded()-${room}; game.executeEvent(lake);`);
+        const text = ctx.run("log.join(' ')");
+        assert.equal(ctx.run('game.qi'), ctx.run('game.qiNeeded()'));
+        assert.doesNotMatch(text, /[.,]\d{6,}/);
+        if (room === 0) assert.doesNotMatch(text, /\+\s*[1-9][\d\s.,]*ци/iu);
+        if (room === 13) assert.match(text, /\+\s*13\s*ци/iu);
+        if (room === 13.2) assert.match(text, /\+\s*13(?:[.,]2)?\s*ци/iu);
     }
 });

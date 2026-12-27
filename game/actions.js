@@ -35,6 +35,24 @@ Object.assign(game, {
         if (needed !== Infinity && this.qi > needed) this.qi = needed;
     },
 
+    // Возвращаем именно зачисленную награду, в том числе дробный остаток шкалы.
+    addQi(amount) {
+        if (!Number.isFinite(amount) || amount <= 0) return 0;
+        const gained = Math.min(amount, this.qiNeeded() - this.qi);
+        if (!(gained > 0) || !Number.isFinite(gained)) return 0;
+        // Храним долю защищённой ци в текущем запасе. При списании ци
+        // (включая события) обе части запаса убывают пропорционально.
+        if (this.realmIndex >= 3) {
+            const share = this.flags.ironBodyShare || 0;
+            const guarded = this.isTechEquipped("iron_body");
+            if (guarded || share) {
+                this.flags.ironBodyShare = (this.qi * share + (guarded ? gained : 0)) / (this.qi + gained);
+            }
+        }
+        this.qi += gained;
+        return gained;
+    },
+
     canBreakthrough() {
         return !this.gameOver && !this.pendingRebirth && this.flags.abyssDemonChoice !== "pending"
             && this.qi >= this.qiNeeded() && this.realmIndex < REALMS.length - 1;
@@ -80,41 +98,48 @@ Object.assign(game, {
             }
         }
 
+        // Недостаток ци, Дао или кармы попыткой не считается.
+        delete this.flags.fullMoonUses;
         if (this.realmIndex >= 3) {
             const successChance = this.getBreakthroughChance();
             this.jadeMeditationTicks = 0;
+            delete this.flags.mirrorJadeTicks;
+            delete this.flags.flameVictory;
             // Сброс бонуса духовной пилюли (расходуется при попытке)
             if (this.flags._pillBreakthroughBonus) delete this.flags._pillBreakthroughBonus;
             if (Math.random() > successChance) {
+                this.flags.attemptedBreakthrough = true;
                 // Потеря ци и дао (100%, удержание смягчает)
                 const qiRetention = this.getQiRetention();
                 const loss = Math.floor(this.qi * (1 - qiRetention));
+                const charge = this.isTechEquipped("iron_body") ? this.getIronBodyCharge() : 0;
+                const refund = Math.max(0, Math.min(Math.floor(loss * charge / 3), loss - Math.ceil(this.qi * .05)));
                 this.qi = Math.max(0, this.qi - loss);
                 // Потеря прогресса Дао (100%, удержание смягчает)
-                if (this.daoProgress > 0) {
+                if (this.daoProgress > 0 && this.getSpringLevel() < 3) {
                     const daoLoss = Math.floor(this.daoProgress * (1 - qiRetention));
                     this.daoProgress = Math.max(0, this.daoProgress - daoLoss);
-                    if (daoLoss > 0) addLog(`-${daoLoss} постижение Дао.${qiRetention > 0 ? ` (удержание: ${Math.round(qiRetention * 100)}%)` : ""}`, "danger");
+                    if (daoLoss > 0) addLog(`-${daoLoss} постижение Дао.${qiRetention > 0 ? ` (удержание: ${Math.round(qiRetention * 100)}%)` : ""}`, "danger", { important: true });
                 }
                 this.flags.failedBreakthrough = true;
                 if (!this.flags.breakthroughFails) this.flags.breakthroughFails = {};
                 this.flags.breakthroughFails[this.realmIndex] = (this.flags.breakthroughFails[this.realmIndex] || 0) + 1;
-                addLog("Прорыв провалился! Ци хлынула обратно.", "danger");
-                addLog(`-${loss} ци.${qiRetention > 0 ? ` (удержание: ${Math.round(qiRetention * 100)}%)` : ""}`, "danger");
+                addLog("Прорыв провалился! Ци хлынула обратно.", "danger", { important: true });
+                addLog(`-${loss} ци.${qiRetention > 0 ? ` (удержание: ${Math.round(qiRetention * 100)}%)` : ""}`, "danger", { important: true });
 
                 // Потеря статов на высоких реалмах (qiRetention может защитить)
                 if (this.realmIndex >= 7) {
                     const statLoss = this.realmIndex >= 10 ? 2 : 1;
                     if (qiRetention > 0 && Math.random() < qiRetention) {
-                        addLog("Удержание ци смягчило откат. Сила и дух сохранились.", "system");
+                        addLog("Удержание ци смягчило откат. Сила и дух сохранились.", "system", { important: true });
                     } else {
                         if (this.strength > statLoss) {
                             this.strength -= statLoss;
-                            addLog(`-${statLoss} сила от отката энергии.`, "danger");
+                            addLog(`-${statLoss} сила от отката энергии.`, "danger", { important: true });
                         }
                         if (this.spirit > statLoss) {
                             this.spirit -= statLoss;
-                            addLog(`-${statLoss} дух от отката энергии.`, "danger");
+                            addLog(`-${statLoss} дух от отката энергии.`, "danger", { important: true });
                         }
                     }
                 }
@@ -122,14 +147,19 @@ Object.assign(game, {
                 // Внутренний демон — катастрофический откат реалмов
                 const demonChance = this.getEffectiveDemonChance();
                 let demonTriggered = false;
+                let defense = null;
                 if (demonChance > 0 && Math.random() < demonChance) {
                     // Failsafe: раз в жизнь демон отражается автоматически
                     if (!this.flags.demonFailsafeUsed) {
                         this.flags.demonFailsafeUsed = true;
-                        addLog(`🛡 Внутренний демон попытался поглотить ваш разум... но скрытая воля оттолкнула его!`, "event");
-                        addLog(`Защитный инстинкт сработал — но больше такого не повторится.`, "system");
-                    } else if (this.sect?.id === "abyss_cult" && !this.flags.abyssDemonChoice) {
+                        const scene = "На третьем счёте внутренний демон выдохнул за вас. На четвёртом вы снова дышали сами.";
+                        const result = "Первая встреча в этой жизни прошла без отката. Потери от провала остались. Такая защита вернётся при перерождении.";
+                        this.recordPersonalEvent("demon", scene + " " + result);
+                        addLog(scene, "event", { important: true });
+                        addLog(result, "system", { important: true });
+                    } else if (this.canOfferDemonChoice()) {
                         // Потери за сам провал уже списаны. Решение касается только последствий встречи.
+                        this.refundSpringQi(loss);
                         this.flags.abyssDemonChoice = "pending";
                         this.flags.abyssResume = !this._paused;
                         this.pause();
@@ -138,19 +168,31 @@ Object.assign(game, {
                         syncAbyssChoiceUI();
                         return { result: "abyssChoice" };
                     } else {
-                        this._applyDemonSetback();
-                        demonTriggered = true;
+                        defense = this.trySectDefense();
+                        if (!defense) {
+                            this._applyDemonSetback();
+                            demonTriggered = true;
+                        }
                     }
                 }
 
+                const ordinary = !demonTriggered && (!defense || defense === "moon");
+                if (ordinary && refund > 0) {
+                    // Возвращаем часть прежнего запаса без повторной зарядки.
+                    this.qi += refund;
+                    addLog(`Железное Тело вернуло ${refund} ци.`, "reward", { important: true });
+                }
+                if (ordinary) this.refundSpringQi(loss - refund);
                 this.checkMilestones();
                 saveGame();
                 updateUI();
-                return { result: demonTriggered ? "demon" : "fail" };
+                return { result: demonTriggered ? "demon" : "fail", ...(defense ? { defense } : {}) };
             }
         }
 
         this.qi = 0;
+        delete this.flags.ironBodyShare;
+        delete this.flags.attemptedBreakthrough;
         this.totalBreakthroughs++;
         this.prestige.lifetimeBreakthroughs++;
         if (this.flags.prophetic_dream) delete this.flags.prophetic_dream;
@@ -158,13 +200,15 @@ Object.assign(game, {
         if (this.subLevel < SUB_LEVELS) {
             const oldMaxAge = this.maxAge();
             this.subLevel++;
+            this._finishHiddenRecovery();
+            if (this.flags.secondBreath) this.syncSecondBreath(true);
             const newMaxAge = this.maxAge();
             addLog(
                 `Прорыв! ${REALMS[this.realmIndex].name} — ${SUB_LEVEL_NAMES[this.subLevel - 1]} уровень`,
-                "breakthrough"
+                "breakthrough", { important: true }
             );
             if (newMaxAge !== Infinity && newMaxAge > oldMaxAge) {
-                addLog(`Продолжительность жизни: ${oldMaxAge} → ${newMaxAge} лет`, "reward");
+                addLog(`Продолжительность жизни: ${oldMaxAge} → ${newMaxAge} лет`, "reward", { important: true });
             }
             this.checkMilestones();
             recordBreakthroughScene(this);
@@ -174,38 +218,62 @@ Object.assign(game, {
         } else {
             const oldMaxAge = this.maxAge();
             this.realmIndex++;
+            delete this.flags.jadeSeal;
             this._maxRealmThisLife = Math.max(this._maxRealmThisLife || 0, this.realmIndex);
             this.subLevel = 1;
+            this._finishHiddenRecovery();
+            if (this.flags.secondBreath) this.syncSecondBreath(true);
+            // Вклад мог быть накоплен до прорыва. Выдаём награды до сохранения и выхода из секты.
+            this._syncSectRank();
 
             const isAscension = REALMS[this.realmIndex].tier === "immortal" && REALMS[this.realmIndex - 1].tier === "mortal";
             const btText = REALM_BREAKTHROUGH_TEXTS[this.realmIndex];
 
             if (btText && btText.flavor) {
-                addLog(btText.flavor, "event");
+                addLog(btText.flavor, "event", { important: true });
             }
 
             if (isAscension) {
-                addLog("Небо распахнулось. Вы перешли в Бессмертный мир и достигли ступени «Земной Бессмертный».", "breakthrough");
+                // Запоминаем школу в момент перехода 9.4 → 10.1. Позднее
+                // вступление в другую школу уже не меняет этот результат.
+                if (this.sect && !this.flags.betrayedSect) {
+                    this.flags.loyalAscensionSect = this.sect.id;
+                }
+                addLog("Небо распахнулось. Вы перешли в Бессмертный мир и достигли ступени «Земной Бессмертный».", "breakthrough", { important: true });
             } else {
-                addLog(`Великий прорыв! Ступень «${REALMS[this.realmIndex].name}» · начальный уровень`, "breakthrough");
+                addLog(`Великий прорыв! Ступень «${REALMS[this.realmIndex].name}» · начальный уровень`, "breakthrough", { important: true });
             }
 
             if (btText && btText.log) {
-                addLog(btText.log, "breakthrough");
+                addLog(btText.log, "breakthrough", { important: true });
             }
 
             this.strength += 2;
             this.spirit += 2;
-            addLog("+2 сила, +2 дух", "reward");
+            addLog("+2 сила, +2 дух", "reward", { important: true });
             const newMaxAge = this.maxAge();
             if (newMaxAge !== Infinity && newMaxAge > oldMaxAge) {
-                addLog(`Продолжительность жизни: ${oldMaxAge} → ${newMaxAge} лет`, "reward");
+                addLog(`Продолжительность жизни: ${oldMaxAge} → ${newMaxAge} лет`, "reward", { important: true });
             }
             this.checkMilestones();
             recordBreakthroughScene(this);
+            if (this.openBookPage()) {
+                const tech = TECHNIQUES.find(t => t.id === this.startingTechniqueId);
+                const practice = this.isTechEquipped(tech.id) ? "" : " Для практики освободите активный слот.";
+                addLog(`На месте Дыхания открылась страница Книги прошлых жизней. Вы вспомнили «${tech.name}».${practice}`, "reward", { important: true });
+            }
             saveGame();
             updateUI();
             return { result: isAscension ? "ascension" : "great" };
+        }
+    },
+
+    _finishHiddenRecovery() {
+        const target = this.flags.hiddenRecovery;
+        if (!target || this.getHiddenRecovery()) return;
+        delete this.flags.hiddenRecovery;
+        if (target.age && this.sect?.id === "hidden_hermit") {
+            this.logPersonal("demon", "Вы вернулись на прежний подуровень. Техники Скрытой Секты больше не удерживают предел жизни.", "reward");
         }
     },
 
@@ -235,7 +303,7 @@ Object.assign(game, {
     _consumePill(field, qiGain) {
         this[field]--;
         this.flags.pillsUsedTotal = (this.flags.pillsUsedTotal || 0) + 1;
-        this.qi += qiGain;
+        this.addQi(qiGain);
     },
 
     // Тир 1: Пилюля Ци (+500 ци × бонусы)
@@ -423,6 +491,7 @@ Object.assign(game, {
         while ((this.techLevels[techId] || 1) < tech.maxLevel && this.techXP[techId] >= this.techXpNeeded(techId)) {
             this.techXP[techId] -= this.techXpNeeded(techId);
             this.techLevels[techId] = (this.techLevels[techId] || 1) + 1;
+            if (this.flags.secondBreath && this.getTechniqueEffects(tech).lifespan) this.syncSecondBreath();
             if (this.techLevels[techId] >= tech.maxLevel) addLog(`Техника "${tech.name}" достигла максимума! Вознесение доступно.`, "breakthrough");
             if (tech.effects.timeSpeed) this.refreshTimers();
         }

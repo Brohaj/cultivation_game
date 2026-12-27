@@ -61,7 +61,7 @@ const {chromium} = require('playwright');
             assert.doesNotMatch(await confirmation.innerText(),/\+0\b/);
             assert.match(await single.getAttribute('title'),/Предел Дао/);
             await click(confirmation.locator('.btn-disassemble'));
-            assert.deepEqual(await totals(),[21,13,5,179,0]);
+            assert.deepEqual(await totals(),[21,13,5,629,0]);
         });
 
         await check('Массовый разбор считает доход следующего предмета после роста Пути Алхимии',async()=>{

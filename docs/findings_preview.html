@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Находки · Летопись мира</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#314542;--amber:#e3c18a;--text:#e2e8de;--muted:#aec3b9}
+body{margin:0;color:var(--text);background:#0b1316;font:15px/1.48 "Segoe UI",sans-serif}
+main{width:min(1060px,96%);margin:clamp(12px,4vh,54px) auto;background:#131f22;border:1px solid #415650;border-radius:12px;box-shadow:0 20px 70px #0006;overflow:hidden}
+button,select{cursor:pointer;font:inherit;color:inherit;background:#1a2a2b;border:1px solid var(--line);border-radius:7px;padding:8px 13px}
+button:hover,select:hover{border-color:#9bb8a4;background-color:#253a35}
+button:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #f2d593;outline-offset:2px}
+button[aria-pressed=true]{color:var(--amber);background-color:#2b3028;border-color:#a48b5e}
+button,select,summary{font-size:14px}
+h1,h2,h3,p{margin:0}
+nav,footer,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+nav,footer{padding:14px 22px}
+nav h1{font-size:18px;margin-right:10px}
+.note,footer,a,small{font-size:13px;color:var(--muted)}
+.note{margin-left:auto}
+@media(max-width:1050px){.note{display:none}}
+a{color:#c7dccb;text-underline-offset:3px}
+header{background:linear-gradient(90deg,rgba(7,18,19,.91),rgba(7,18,19,.55) 40%,transparent 86%),var(--view) center 52%/cover;border-block:1px solid var(--line);padding:24px 28px}
+.kicker{color:var(--amber);font-size:12px;letter-spacing:.13em;text-transform:uppercase;font-weight:600}
+header h2,h3{font:normal 35px/1.16 Georgia,serif;color:#faf0da;margin-top:8px}
+.row{justify-content:space-between;padding:15px 22px;border-bottom:1px solid var(--line)}
+.row div{display:flex;gap:7px;flex-wrap:wrap}
+#reading{display:grid;grid-template-columns:370px minmax(0,1fr);min-height:402px}
+#cards{display:grid;align-content:start;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:20px;border-right:1px solid var(--line)}
+#cards button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:7px 4px 10px;background-image:radial-gradient(ellipse at 50% 25%,#6089661a,transparent 70%);font-size:13px;line-height:1.28}
+#cards img{width:63px;height:63px}
+#cards.names{grid-template-columns:1fr;gap:6px}
+#cards.names button{flex-direction:row;align-items:center;gap:16px;text-align:left;font-size:15px;padding:10px 14px}
+#cards.names span{color:#b1bfac;font-variant-numeric:tabular-nums;font-size:12px}
+article{padding:24px 30px;background:linear-gradient(125deg,#20322c4d,transparent 70%)}
+#feature{display:flex;gap:20px;align-items:center}
+#feature img{width:160px;height:160px;filter:drop-shadow(0 6px 12px #080f0e70)}
+h3{font-size:30px}
+article p{white-space:pre-line;font:18px/1.55 Georgia,serif;margin:14px 0}
+article .log{font:16px/1.5 "Segoe UI",sans-serif;color:#d0e7dc;background:#0d191a;padding:12px 16px;border-left:2px solid #82ab98}
+details{padding:13px 0 0;margin-top:13px;border-top:1px solid var(--line)}
+summary{cursor:pointer;color:var(--amber)}
+#more{margin-top:16px}
+#notes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:22px}
+#notes div{background:#19292a;border:1px solid var(--line);border-radius:7px;padding:14px}
+#notes small{color:var(--amber)}
+#notes p{margin-top:6px;font-size:15px}
+footer{border-top:1px solid var(--line);justify-content:space-between;background:#101b1e}
+[hidden]{display:none!important}
+@media(min-width:851px){
+main{margin:18px auto;display:flex;flex-direction:column;max-height:calc(100dvh - 36px)}
+nav,header,.row,footer{flex:none}
+#reading{min-height:0}
+#cards,article,#notes{overflow-y:auto;scrollbar-color:#50665b #131f22;scrollbar-width:thin}
+}
+@media(min-width:851px) and (max-height:820px){
+main{margin:8px auto;max-height:calc(100dvh - 16px)}
+nav,footer,.row{padding-block:8px}
+header{padding:14px 22px}
+header h2{font-size:30px}
+article{padding:16px 24px}
+#feature img{width:128px;height:128px}
+#cards{padding:14px}
+#cards img{width:56px;height:56px}
+details{margin-top:8px;padding-top:8px}
+article p{margin-block:10px}
+}
+@media(max-width:850px){
+#reading{grid-template-columns:255px minmax(0,1fr)}
+#cards{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px}
+article{padding:18px}
+#feature img{width:100px;height:100px}
+#notes{grid-template-columns:repeat(2,minmax(0,1fr))}
+.note{display:none}
+}
+@media(max-width:630px){
+#reading,#notes{grid-template-columns:1fr}
+#cards{grid-template-columns:repeat(3,minmax(0,1fr));border:0;border-bottom:1px solid var(--line)}
+nav h1{flex-basis:100%}
+nav,footer,.row,header,#notes{padding:13px}
+header h2{font-size:28px}
+h3{font-size:25px}
+#feature{gap:10px}
+#feature img{width:75px;height:75px}
+#cards.names{grid-template-columns:1fr 1fr}
+#cards.names button{font-size:13px;padding:10px}
+#cards.names span{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+    <nav aria-label="Царство">
+        <h1>Летопись мира</h1>
+        <button data-region="forest">Лес</button>
+        <button data-region="cave">Пещера</button>
+        <button data-region="ruins">Руины</button>
+        <button data-region="abyss">Бездна</button>
+        <button data-region="palace">Дворец</button>
+        <button data-region="personal">Мои жизни</button>
+        <span class="note">Все записи открыты</span>
+    </nav>
+    <header id="banner"><div class="kicker" id="location"></div><h2 id="story"></h2></header>
+    <div class="row">
+        <div>
+            <button data-mode="findings">Находки</button>
+            <button data-mode="observations">Наблюдения</button>
+            <button data-mode="ages" hidden>Возраст</button>
+            <button data-mode="memories" hidden>Воспоминания</button>
+            <button data-mode="letters" hidden>Письма</button>
+        </div>
+        <small id="count"></small>
+        <select id="group" aria-label="Источник наблюдения" hidden></select>
+    </div>
+    <section id="reading">
+        <div id="cards" role="group" aria-label="Выбор находки"></div>
+        <article aria-live="polite">
+            <div id="feature"></div>
+            <div id="text"></div>
+            <div id="more"></div>
+        </article>
+    </section>
+    <section id="notes" aria-label="Наблюдения" hidden></section>
+    <footer><span id="status"></span><a id="link" href="forest_lore.html">А-Лань и возвращение →</a></footer>
+</main>
+<script src="../data/locations.js"></script>
+<script src="../data/lore/forest.js"></script>
+<script src="../data/lore/cave.js"></script>
+<script src="../data/lore/ruins.js"></script>
+<script src="../data/lore/abyss.js"></script>
+<script src="../data/lore/palace.js"></script>
+<script src="../data/lore/life.js"></script>
+<script src="../data/lore/catalog.js"></script>
+<script>
+const regions = LORE_BOOKS;
+const labels = {
+    jade_purity:"Нефритовая Чистота",crimson_flame:"Орден Алого Пламени",moon_lake:"Лунное Озеро",abyss_cult:"Культ Бездны",hidden_hermit:"Скрытая Секта",
+    blazing_fist:"Пылающий Кулак",thunder_fist:"Кулак Грома",sword_of_ten_thousand:"Десять Тысяч Мечей",iron_body:"Техника Железного Тела",
+    stone_meditation:"Медитация Каменного Будды",wood_rejuvenation:"Восстановление Древесной Ци",basic_breathing:"Базовая Техника Дыхания",
+    qiPillar:"Нефритовый Столб Ци",alchemyFurnace:"Алхимическая Печь",wisdomLibrary:"Библиотека Мудрости",bladeArena:"Арена Тысячи Клинков",bodyPagoda:"Пагода Закалки",
+    peace:"Мирная Эпоха",conflict:"Эпоха Конфликта",invasion:"Демоническое Нашествие",golden:"Золотая Эра",twilight:"Сумерки Богов",heavenly_schism:"Раскол Небес",
+    hunt:"Охота Ордена",crimson_watch:"Западная тропа Леса"
+};
+const branches = {
+    pursuit:"Охота Ордена · Логово и глубже",offering:"Подношение Праотцу",
+    hunted:"Угодья · Успешная охота",scar:"Угодья · Ранение на охоте",
+    listening:"Угодья · Успешное наблюдение",paths:"Угодья · Неудачное наблюдение",
+    hat_work:"Через 15–49 лет",hat_fit:"Через 50–71 год",hat_legacy:"Спустя 72 года или больше",
+    seed_held:"Если получили своё семя",entrusted:"Если оставили семя в роще"
+};
+const outcomes = {
+    ascended:"Архив · Запрещённые свитки",ascended_practical:"Архив · Кристаллы памяти",
+    opened:"Открыть дверь · Успех",opened_fail:"Открыть дверь · Неудача",talked_through:"Говорить через дверь",
+    destroyed:"Разрушить камеру · Успех",destroyed_fail:"Разрушить камеру · Неудача",
+    touched:"Коснуться Сердца · Успех",touched_fail:"Коснуться Сердца · Неудача",
+    meditated:"Медитировать · Успех",meditated_fail:"Медитировать · Неудача",
+    altar_strength:"Алтарь Силы · Успех",altar_str_fail:"Алтарь Силы · Неудача",
+    altar_spirit:"Алтарь Духа · Успех",altar_spi_fail:"Алтарь Духа · Неудача",
+    throne:"Сесть на трон · Успех",throne_fail:"Сесть на трон · Неудача"
+};
+const memoryGroups = {
+    "Встречи":["first_letter","prisoner","fox_name","fox_toll","fox_wait","merchant","hermit","granny","caravan","former_school"],
+    "Прежние жизни":["prior_ascension","previous_letter","previous_fox","fox_shadow","previous_merchant","past_name"],
+    "Летопись и походы":["buckets","left_hand","lu","third_pear","lullaby","rest_stop","throne","pulse","ruins"],
+    "Школы":["jade_flood","jade_ladle","flame_return","flame_chalk","moon_dose","moon_pot","cult_receipt","cult_ink","hidden_path","hidden_gone"],
+    "Практика":["tea","rain","breath","touch","strike","ink","brush","coin","swallows"],
+    "Долгая жизнь":["stars"]
+};
+const filters = {all:"Все источники",place:"В пути",mode:"Охота Ордена",sect:"Школы",technique:"Техники",formation:"Формации",era:"Эпохи"};
+const el = id => document.getElementById(id);
+function node(tag, value="", cls="") {
+    const n=document.createElement(tag);
+    n.textContent=value;
+    n.className=cls;
+    return n;
+}
+let region, current;
+const selected={forest:"hat",cave:"tally"};
+function art(f) {
+    const image=node("img");
+    image.alt="";
+    image.src="../"+current.art+f.icon;
+    return image;
+}
+function press(b, yes) { b.setAttribute("aria-pressed", String(yes)); }
+function choose(id) {
+    selected[region]=id;
+    el("reading").querySelector("article").scrollTop=0;
+    const f=current.findings[id];
+    for (const b of el("cards").children) press(b,b.dataset.id===id);
+    const heading=node("div");
+    const depth=lorePlaceName(current,f.minDepth)+(f.visits ? " · С "+f.visits+"-го похода" : "");
+    heading.append(node("div",depth,"kicker"),node("h3",f.title));
+    el("feature").replaceChildren(heading);
+    if (f.icon) el("feature").prepend(art(f));
+    const image=current.locationId+"-"+(f.minDepth||0)+".webp";
+    el("banner").style.setProperty("--view","url(../assets/art/expeditions/"+image+")");
+    el("text").replaceChildren(node("p",f.log,"log"),node("p",f.entry));
+    el("more").replaceChildren();
+    for (const [k,r] of Object.entries(current.additions)) {
+        if (r.target!==id) continue;
+        if (k==="home") {
+            const a=node("a","Посмотреть своё возвращение в рощу →");
+            a.href="forest_lore.html#time";
+            el("more").append(a);
+            continue;
+        }
+        const d=node("details");
+        d.append(node("summary",branches[k] || outcomes[r.flag]),node("p",r.log,"log"),node("p",r.entry));
+        el("more").append(d);
+    }
+}
+function matches(o,key) {
+    if (key==="all") return true;
+    if (key==="place") return !(o.mode || o.sect || o.technique || o.formation || o.era);
+    return Boolean(o[key]);
+}
+function list() {
+    const box=el("notes");
+    box.replaceChildren();
+    box.scrollTop=0;
+    for (const o of current.observations.filter(o=>matches(o,el("group").value))) {
+        const tags=[o.sect,o.technique,o.formation,o.mode,o.era,o.forestNote].filter(Boolean).map(id=>labels[id]);
+        if (o.minDepth) tags.push(lorePlaceName(current,o.minDepth));
+        if (o.has) tags.push(current.findings[o.has].title);
+        const tile=node("div");
+        tile.append(node("small",tags.join(" · ") || "Любая глубина"), node("p",o.text));
+        box.append(tile);
+    }
+    el("count").textContent=box.childElementCount+" из "+current.observations.length;
+}
+function listLife(key) {
+    const box=el("notes");
+    box.replaceChildren();
+    box.scrollTop=0;
+    const add=(name,line)=>{
+        const tile=node("div");
+        tile.append(node("small",name),node("p",line));
+        box.append(tile);
+    };
+    if (key==="ages") {
+        for (const [age,line] of Object.entries(CHRONICLE_LIFE.milestones)) add(Number(age).toLocaleString("ru-RU")+" лет",line);
+    } else if (key==="letters") {
+        CHRONICLE_LIFE.letters.forEach((s,i)=>add("Письмо · "+(i+1),"«Наставник, поручение выполнено. "+s+"»."));
+    } else {
+        const sample={flags:{discipleLetterAuthorName:"Линь Юй"}};
+        for (const m of CHRONICLE_LIFE.memories) {
+            const group=Object.keys(memoryGroups).find(k=>memoryGroups[k].includes(m.id)) || "В пути";
+            if (el("group").value==="all" || el("group").value===group)
+                add(group,typeof m.text==="function" ? m.text(sample) : m.text);
+        }
+    }
+    el("count").textContent=key==="memories" ? box.childElementCount+" из "+CHRONICLE_LIFE.memories.length : "Всего "+box.childElementCount;
+}
+function mode(key) {
+    const reading=key==="findings";
+    for (const b of document.querySelectorAll("[data-mode]")) {
+        b.hidden=(region==="personal")!==["ages","memories","letters"].includes(b.dataset.mode);
+        press(b,b.dataset.mode===key);
+    }
+    el("reading").hidden=!reading;
+    el("notes").hidden=reading;
+    el("group").hidden=key!=="observations" && key!=="memories";
+    if (region==="personal") return listLife(key);
+    if (reading) {
+        const n=Object.keys(current.findings).length;
+        el("count").textContent="Открыто "+n+" из "+n;
+    } else list();
+}
+function loadRegion(key) {
+    region=key;
+    current=regions[region];
+    for (const b of document.querySelectorAll("[data-region]")) press(b,b.dataset.region===region);
+    el("link").textContent="Лор и работа с текстом →";
+    el("link").href="lore.md";
+    el("group").replaceChildren();
+    if (region==="personal") {
+        el("location").textContent="Мои жизни";
+        el("story").textContent="Память героя";
+        el("banner").style.setProperty("--view","url(../assets/art/expeditions/spirit_forest-0.webp)");
+        el("status").textContent="Тексты разных жизней. Имя в подписи дано для примера. Урок у склада даёт отдельное письмо.";
+        el("group").add(new Option("Все воспоминания","all"));
+        for (const name of [...Object.keys(memoryGroups),"В пути"]) el("group").add(new Option(name,name));
+        return mode("ages");
+    }
+    el("location").textContent=current.title;
+    el("story").textContent=current.story;
+    el("cards").classList.toggle("names",!current.art);
+    el("cards").scrollTop=0;
+    el("cards").replaceChildren();
+    let order=0;
+    for (const [id,f] of Object.entries(current.findings)) {
+        const b=node("button",f.title);
+        b.dataset.id=id;
+        b.prepend(f.icon ? art(f) : node("span",String(++order).padStart(2,"0")));
+        b.onclick=()=>choose(id);
+        el("cards").append(b);
+    }
+    el("status").textContent="Авторский просмотр · Записи из разных прохождений показаны вместе.";
+    if (region==="forest" || region==="cave") {
+        el("link").textContent=region==="cave" ? "Замысел и условия находок →" : "А-Лань и возвращение →";
+        el("link").href=region==="cave" ? "cave_lore.md" : "forest_lore.html#time";
+    }
+    for (const [id,title] of Object.entries(filters)) {
+        if (current.observations.some(o=>matches(o,id))) el("group").add(new Option(title,id));
+    }
+    choose(selected[region] || Object.keys(current.findings)[0]);
+    mode("findings");
+}
+for (const b of document.querySelectorAll("[data-region]")) b.onclick=()=>{location.hash=b.dataset.region};
+for (const b of document.querySelectorAll("[data-mode]")) b.onclick=()=>mode(b.dataset.mode);
+el("cards").onkeydown=e=>{
+    const buttons=Array.from(el("cards").children);
+    const columns=getComputedStyle(el("cards")).gridTemplateColumns.split(" ").length;
+    const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const dest=buttons[buttons.indexOf(e.target)+step];
+    if (dest) { dest.focus(); dest.click(); }
+};
+el("group").onchange=()=>region==="personal" ? listLife("memories") : list();
+function openChapter() {
+    const key=location.hash.slice(1);
+    loadRegion(key==="personal" || Object.hasOwn(regions,key) ? key : "forest");
+}
+window.addEventListener("hashchange",openChapter);
+openChapter();
+</script>
+</body>
+</html>

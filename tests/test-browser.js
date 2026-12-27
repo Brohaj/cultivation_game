@@ -11,9 +11,10 @@ const { chromium } = require('playwright');
         const page = await browser.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
+        // Загрузка должна завершить оплаченную очередь до первого тика обычной практики.
+        await page.addInitScript(() => window.addEventListener('load', () => game.stop()));
         await page.goto(pathToFileURL(path.join(PROJECT_ROOT, 'index.html')).href);
         await page.locator('#btn-accept-root').click();
-        await page.locator('#intro-modal button').click();
         await page.evaluate(() => game.stop());
         assert.equal(await page.evaluate(() => EVENTS.some(e => e.id === 'rumor_lost_caravan')), true);
         console.log('PASS запуск первой жизни и регистрация слуха о пропавшем караване');
@@ -145,11 +146,11 @@ const { chromium } = require('playwright');
         assert.deepEqual(reward,{stones:484,gross:574,essence:228,dust:179,pills:17,scrolls:1});
         // Карточка называет виды трофеев, точные суммы показывает отчёт после похода.
         const result=page.locator('.expedition-last-items');
-        for (const [key,value,label] of [['stones',reward.gross,'камней'],['essence',reward.essence,'эссенции']]) {
+        for (const [key,value,label] of [['stones',reward.gross,'камня'],['essence',reward.essence,'эссенции']]) {
             assert.ok(value>=preview[key][0] && value<=preview[key][1]);
             assert.equal(await result.locator(`.v2-resource-${key}`).innerText(),`+${value} ${label}`);
         }
-        assert.match(await result.locator('.v2-resource-scrolls').innerText(),/^\+1 Свиток/);
+        assert.equal(await result.locator('.v2-resource-scrolls').innerText(), '+1 свиток Воли Дао');
         console.log('PASS предпросмотр экспедиции совпадает с ограниченной наградой');
 
         await page.evaluate(() => { game.stones=987654; game.daoEssence=123456; saveGame(); });

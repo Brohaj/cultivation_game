@@ -87,6 +87,18 @@ Object.assign(game, {
 
     // === ИНВЕНТАРЬ ===
 
+    grantSecondBreath() {
+        if (this.gameOver || this.pendingRebirth || this.flags.secondBreathGranted
+            || this.artifacts.some(a => a.secondBreath || a.id === "second_breath")) return false;
+        const treasure = {
+            id:"second_breath", name:"Второе Дыхание", tier:"epic", slot:"treasure",
+            secondBreath:true, effects:{}, enhance:0, transcend:0, investedDust:0, investedEssence:0
+        };
+        if (!this.addArtifact(treasure)) return false;
+        this.flags.secondBreathGranted = true;
+        return this.equipArtifact(treasure.id);
+    },
+
     hasArtifactSpace(forHuntTrophy = false) {
         const reserved = this.expedition?.mode === "hunt" && !forHuntTrophy ? 1 : 0;
         return this.artifacts.length < ARTIFACT_MAX_INVENTORY - reserved;
@@ -100,7 +112,8 @@ Object.assign(game, {
         }
         this.artifacts.push(artifact);
         const tierData = ARTIFACT_TIERS[artifact.tier];
-        addLog(`Получен артефакт: ${artifact.name} (${tierData.name})`, "reward");
+        const important = forHuntTrophy || ARTIFACT_TIER_ORDER.indexOf(artifact.tier) >= ARTIFACT_TIER_ORDER.indexOf("rare");
+        addLog(`Получен артефакт: ${artifact.name} (${tierData.name})`, "reward", { important });
         return true;
     },
 
@@ -127,6 +140,7 @@ Object.assign(game, {
         const current = this.equippedArtifacts[artifact.slot];
         if (current && current.id === artifactId) return false;
         this.equippedArtifacts[artifact.slot] = artifact;
+        if (this.flags.secondBreath) this.syncSecondBreath();
         addLog(`Экипирован: ${artifact.name}`, "system");
         if (artifact.effects.timeSpeed || (current && current.effects.timeSpeed)) this.refreshTimers();
         return true;
@@ -147,13 +161,13 @@ Object.assign(game, {
     // === ЗАТОЧКА (Enhancement, BDO-style) ===
 
     getEnhanceCost(artifact) {
-        if (!artifact || artifact.enhance >= ENHANCE_MAX || (artifact.transcend || 0) > 0) return null;
+        if (!artifact || artifact.secondBreath === true || artifact.enhance >= ENHANCE_MAX || (artifact.transcend || 0) > 0) return null;
         const row = ENHANCE_TABLE[artifact.enhance];
         return { essence: row.essence, dust: row.dust, chance: row.chance, croneStones: row.croneStones };
     },
 
     getEnhanceChance(artifact) {
-        if (!artifact) return 0;
+        if (!artifact || artifact.secondBreath === true) return 0;
         const row = ENHANCE_TABLE[artifact.enhance];
         if (!row) return 0;
         // Кузнец Древних: бонус к шансу заточки
@@ -161,25 +175,36 @@ Object.assign(game, {
         const enhanceBonus = perks.enhanceBonus || 0;
         const scrollBonus = (this.scrollFailstacksApplied || 0) * 0.02; // каждый свиток = +2%
         // Штраф тира: выше тир = ниже шанс
-        const tierPenalty = { common: 0, uncommon: 0.03, rare: 0.06, epic: 0.10, legendary: 0.15, divine: 0.20 };
-        const penalty = tierPenalty[artifact.tier] || 0;
+        const penalty = ENHANCE_TIER_PENALTY[artifact.tier] || 0;
         return Math.min(1.0, Math.max(0.01, row.chance - penalty + this.enhanceFailstacks * 0.02 + scrollBonus + enhanceBonus));
     },
 
-    enhanceArtifact(artifactId, useCrone) {
+    onArtifactEnhanced(artifact) {
+        if (this.sect?.id === "moon_lake" && artifact.enhance >= 5
+            && ARTIFACT_TIER_ORDER.indexOf(artifact.tier) >= ARTIFACT_TIER_ORDER.indexOf("rare")) {
+            this.flags.moonTempered = true;
+        }
+        if (this.flags.secondBreath) this.syncSecondBreath();
+    },
+
+    enhanceArtifact(artifactId, useCrone, useGuard = false) {
         if (this.gameOver || this.pendingRebirth) return { success: false, reason: "closedLife" };
         const artifact = this.artifacts.find(a => a.id === artifactId);
-        if (!artifact || artifact.enhance >= ENHANCE_MAX || (artifact.transcend || 0) > 0) return { success: false, reason: "max" };
+        if (!this.getEnhanceCost(artifact)) return { success: false, reason: "max" };
 
         const row = ENHANCE_TABLE[artifact.enhance];
         if (this.daoEssence < row.essence) return { success: false, reason: "essence" };
         if (this.artifactDust < row.dust) return { success: false, reason: "dust" };
-        if (useCrone && row.croneStones > 0 && this.stones < row.croneStones) return { success: false, reason: "stones" };
+        if (useGuard) {
+            if (!useCrone || !row.croneStones || !this.spendMoonSupply("guard")) return { success: false, reason: "guard" };
+        } else if (useCrone && this.stones < row.croneStones) {
+            return { success: false, reason: "stones" };
+        }
 
         // Оплата материалов
         this.daoEssence -= row.essence;
         this.artifactDust -= row.dust;
-        if (useCrone && row.croneStones > 0) {
+        if (useCrone && !useGuard && row.croneStones > 0) {
             this.stones -= row.croneStones;
         }
 
@@ -189,6 +214,7 @@ Object.assign(game, {
         if (roll < chance) {
             // УСПЕХ
             artifact.enhance++;
+            this.onArtifactEnhanced(artifact);
             artifact.investedEssence += row.essence;
             artifact.investedDust += row.dust;
             this.enhanceFailstacks = 0;
@@ -207,7 +233,7 @@ Object.assign(game, {
                 // Кузнец Древних: safeEnhance — нет даунгрейда до +N
                 const perks2 = this.getActiveBodyPerks();
                 if (perks2.safeEnhance && artifact.enhance <= perks2.safeEnhance) {
-                    addLog("Мастерство Кузнеца защитило артефакт от падения!", "system");
+                    addLog("Мастерство Кузнеца защитило артефакт от падения!", "system", { important: true });
                 } else {
                     let downgradeChance = getEnhanceDowngradeChance(artifact.enhance);
                     // Кузнец Древних ★1: downgradeReduction — снижение шанса даунгрейда
@@ -223,7 +249,7 @@ Object.assign(game, {
                     }
                 }
             } else if (useCrone && row.croneStones > 0) {
-                addLog("Духовные камни защитили артефакт от падения.", "system");
+                addLog(useGuard ? "Защита Лунного Озера сохранила уровень заточки." : "Духовные камни защитили артефакт от падения.", "system", { important: true });
             }
 
             saveGame();
@@ -246,56 +272,45 @@ Object.assign(game, {
     // transcend 0: оба должны быть +10. transcend 1+: заточка не важна.
     getFusionCandidates(artifactId) {
         const artifact = this.artifacts.find(a => a.id === artifactId);
-        if (!artifact) return [];
+        if (!artifact || artifact.secondBreath === true) return [];
         const t = artifact.transcend || 0;
         if (t >= TRANSCEND_MAX) return [];
         if (t === 0 && artifact.enhance < ENHANCE_MAX) return [];
         return this.artifacts.filter(a =>
-            a.id !== artifactId &&
+            a.id !== artifactId && a.secondBreath !== true &&
             (a.transcend || 0) === t &&
             (t > 0 || a.enhance >= ENHANCE_MAX)
         );
     },
 
-    canFuseArtifact(artifactId) {
-        if (this.gameOver || this.pendingRebirth) return false;
-        const artifact = this.artifacts.find(a => a.id === artifactId);
-        if (!artifact) return false;
+    getFusionCost(artifact) {
+        if (!artifact || artifact.secondBreath === true) return null;
         const t = artifact.transcend || 0;
-        if (t >= TRANSCEND_MAX) return false;
-        if (t === 0 && artifact.enhance < ENHANCE_MAX) return false;
+        if (t >= TRANSCEND_MAX || (t === 0 && artifact.enhance < ENHANCE_MAX)) return null;
         const cost = TRANSCEND_COST[t];
-        const fusePerks = this.getActiveBodyPerks();
-        const fusionDiscount = fusePerks.fusionDiscount || 0;
-        const essenceCost = fusionDiscount > 0 ? Math.ceil(cost.essence * (1 - fusionDiscount)) : cost.essence;
-        const dustCost = fusionDiscount > 0 ? Math.ceil(cost.dust * (1 - fusionDiscount)) : cost.dust;
-        if (this.daoEssence < essenceCost || this.artifactDust < dustCost) return false;
-        return this.getFusionCandidates(artifactId).length > 0;
+        const discount = this.getActiveBodyPerks().fusionDiscount || 0;
+        return { essence: Math.ceil(cost.essence * (1 - discount)), dust: Math.ceil(cost.dust * (1 - discount)), extract: 1 };
+    },
+
+    canFuseArtifact(artifactId) {
+        if (this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return false;
+        const cost = this.getFusionCost(this.artifacts.find(a => a.id === artifactId));
+        return !!cost && this.daoEssence >= cost.essence && this.artifactDust >= cost.dust
+            && this.getMoonSupply("extract") >= cost.extract && this.getFusionCandidates(artifactId).length > 0;
     },
 
     fuseArtifacts(keepId, consumeId) {
         if (this.gameOver || this.pendingRebirth) return false;
-        if (keepId === consumeId) return false;
         const keep = this.artifacts.find(a => a.id === keepId);
-        const consume = this.artifacts.find(a => a.id === consumeId);
-        if (!keep || !consume) return false;
+        const cost = this.getFusionCost(keep);
+        if (!cost || this.daoEssence < cost.essence || this.artifactDust < cost.dust) return false;
+        if (!this.getFusionCandidates(keepId).some(a => a.id === consumeId)) return false;
         const t = keep.transcend || 0;
-        if ((consume.transcend || 0) !== t) return false;
-        if (t >= TRANSCEND_MAX) return false;
-        // Для первого слияния (0→PRI) оба должны быть +10
-        if (t === 0 && (keep.enhance < ENHANCE_MAX || consume.enhance < ENHANCE_MAX)) return false;
-
-        const cost = TRANSCEND_COST[t];
-        // Кузнец Древних: скидка на слияние
-        const fusePerks = this.getActiveBodyPerks();
-        const fusionDiscount = fusePerks.fusionDiscount || 0;
-        const essenceCost = fusionDiscount > 0 ? Math.ceil(cost.essence * (1 - fusionDiscount)) : cost.essence;
-        const dustCost = fusionDiscount > 0 ? Math.ceil(cost.dust * (1 - fusionDiscount)) : cost.dust;
-        if (this.daoEssence < essenceCost || this.artifactDust < dustCost) return false;
 
         // Оплата
-        this.daoEssence -= essenceCost;
-        this.artifactDust -= dustCost;
+        if (!this.spendMoonSupply("extract")) return false;
+        this.daoEssence -= cost.essence;
+        this.artifactDust -= cost.dust;
 
         // Снять расходный с экипировки если надет
         for (const slot of ARTIFACT_SLOTS) {
@@ -313,10 +328,12 @@ Object.assign(game, {
         // keep.enhance сохраняется
         keep.investedEssence = 0;
         keep.investedDust = 0;
+        if (this.flags.secondBreath) this.syncSecondBreath();
 
         const newName = TRANSCEND_NAMES[keep.transcend];
         addLog(`\u2728 Слияние успешно! ${keep.name} → ${newName}!`, "breakthrough");
         this.refreshTimers();
+        saveGame();
         updateUI();
         return true;
     },
@@ -324,6 +341,7 @@ Object.assign(game, {
     // === РАЗБОР АРТЕФАКТА ===
 
     getDisassembleReward(artifact) {
+        if (artifact.secondBreath) return { dust: 0, essence: 0 };
         const baseDust = DISASSEMBLE_DUST[artifact.tier] || 1;
         const baseEssence = (typeof DISASSEMBLE_ESSENCE !== "undefined" ? DISASSEMBLE_ESSENCE[artifact.tier] : 0) || 0;
         const transcendBonus = (artifact.transcend || 0) * baseDust * 2;
@@ -350,6 +368,7 @@ Object.assign(game, {
     },
 
     getDisassemblePreview(artifact) {
+        if (artifact.secondBreath) return { dust: 0, essence: 0, dao: 0 };
         const dao = this.sect?.id === "moon_lake" && !this.gameOver && !this.pendingRebirth
             ? Math.min(DISASSEMBLE_DAO[artifact.tier] || 0, this.getDaoProgressRoom()) : 0;
         return { ...this.getDisassembleReward(artifact), dao };
@@ -358,7 +377,7 @@ Object.assign(game, {
     disassembleArtifact(artifactId) {
         if (this.gameOver || this.pendingRebirth) return false;
         const artifact = this.artifacts.find(a => a.id === artifactId);
-        if (!artifact) return false;
+        if (!artifact || artifact.secondBreath) return false;
 
         // Нельзя разобрать экипированный
         for (const slot of ARTIFACT_SLOTS) {
@@ -383,7 +402,7 @@ Object.assign(game, {
         const preview = Object.create(this);
         for (const art of this.artifacts) {
             if (selection && !selection.has(art.id)) continue;
-            if (art.enhance > 0 || art.transcend > 0 || equipped.has(art.id)) continue;
+            if (art.secondBreath || art.enhance > 0 || art.transcend > 0 || equipped.has(art.id)) continue;
             const tier = BULK_DISASSEMBLE_TIERS.indexOf(art.tier);
             if (tier < 0 || tier > max) continue;
             const reward = preview.getDisassemblePreview(art);
@@ -409,6 +428,7 @@ Object.assign(game, {
     _applyDisassembleReward(ids, reward) {
         // Оба действия разрешены только для снятых предметов.
         const removed = new Set(ids);
+        if (this.sect?.id === "moon_lake") this.flags.moonSalvaged = Math.min(3, (this.flags.moonSalvaged || 0) + removed.size);
         this.artifacts = this.artifacts.filter(art => !removed.has(art.id));
         this.artifactDust += reward.dust;
         this.daoEssence += reward.essence;
@@ -430,7 +450,7 @@ Object.assign(game, {
         }
         this.daoScrolls--;
         this.scrollFailstacksApplied = (this.scrollFailstacksApplied || 0) + 1;
-        addLog(`Свиток Воли Дао применён! Бонус свитков: +${this.scrollFailstacksApplied * 2}% (${this.scrollFailstacksApplied}/${maxScrolls})`, "reward");
+        addLog(`Свиток Воли Дао применён! Бонус свитков: +${this.scrollFailstacksApplied * 2}% (${this.scrollFailstacksApplied}/${maxScrolls})`, "reward", { important: true });
         return true;
     },
 
@@ -489,7 +509,7 @@ Object.assign(game, {
 
     // === ASCEND ТЕХНИК ===
 
-    getTechAscendInfo(techId) {
+    getTechAscendInfo(techId, usePill = false) {
         const tech = TECHNIQUES.find(t => t.id === techId);
         if (!tech) return null;
         const level = this.techLevels[techId] || 1;
@@ -508,7 +528,11 @@ Object.assign(game, {
         if (row.eraReq && !this.hasReachedEra(row.eraReq)) return { ...row, locked: true, eraLocked: true };
         if (this.realmIndex < row.realmReq) return { ...row, locked: true };
         const info = { ...row, essence: discountedEssence, locked: false };
-        if (tech.effects.lifespan && this.isTechEquipped(techId)) {
+        if (usePill) {
+            if (!this.getMoonSupply("ascend", techId)) return { ...info, locked: true, missingPill: true };
+            info.essence = Math.max(0, discountedEssence - MOON_ASCEND_DISCOUNT);
+        }
+        if (this.getTechniqueEffects(tech).lifespan && this.isTechEquipped(techId)) {
             const lifespan = this.getTechBonus("lifespan", { id:techId, tier:row.to, level:1 });
             info.ageBefore = this.maxAge();
             info.ageAfter = this.maxAge(lifespan + this.getArtifactBonus("lifespan") * 0.01);
@@ -517,9 +541,9 @@ Object.assign(game, {
         return info;
     },
 
-    ascendTechnique(techId) {
+    ascendTechnique(techId, usePill = false) {
         if (this.gameOver || this.pendingRebirth) return false;
-        const info = this.getTechAscendInfo(techId);
+        const info = this.getTechAscendInfo(techId, usePill);
         if (!info || info.locked) return false;
         if (this.daoEssence < info.essence) {
             addLog("Недостаточно Эссенции Дао!", "danger");
@@ -528,10 +552,14 @@ Object.assign(game, {
 
         const tech = TECHNIQUES.find(t => t.id === techId);
         if (!tech) return false;
+        if (usePill && !this.spendMoonSupply("ascend", techId)) return false;
 
         // Динамические техники тоже должны сохранять исходные данные для сброса.
         rememberTechniqueOriginal(tech);
         this.daoEssence -= info.essence;
+        // Повышение стартового качества за карму проходит отдельно.
+        (this.flags.ascendedTechniques ||= {})[techId] = true;
+        if (this.sect?.id === "moon_lake") this.flags.moonAscended = true;
         const oldName = tech.name;
         tech.tier = info.to;
         // Эволюция имени при вознесении
@@ -555,6 +583,7 @@ Object.assign(game, {
         this.techLevels[techId] = 1;
         this.finishTechniqueMemory(techId);
         this.techXP[techId] = 0;
+        if (this.flags.secondBreath) this.syncSecondBreath();
         this.refreshTimers();
 
         const tierNames = { uncommon: "Духовная", rare: "Мистическая", epic: "Небесная", legendary: "Священная", divine: "Божественная" };
@@ -564,6 +593,7 @@ Object.assign(game, {
         } else {
             addLog(`\u2728 Техника «${tech.name}» вознесена! [${tierLabel}]`, "breakthrough");
         }
+        saveGame();
         return true;
     },
 

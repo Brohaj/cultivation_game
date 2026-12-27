@@ -41,33 +41,33 @@ EVENT_CHAINS.push(
     {
         chainId: "merchant",
         step: 1,
-        text: "На перекрёстке вы встретили странного торговца в чёрном плаще. Он подмигнул вам и исчез в толпе. Странно...",
+        text: "На перекрёстке торговец в чёрном плаще спросил, как вас зовут. Пока вы отвечали, он водил пальцем по длинному списку.",
         type: "event",
         condition: (g) => g.realmIndex >= 1 && g.years >= 30 && !g.flags.merchant_step,
         minYearsBetween: 20,
         effect: (g) => {
             g.flags.merchant_step = 1;
             g.flags.merchant_year = g.years;
-            return "Что-то подсказывает — вы ещё встретитесь.";
+            return "«Нашёл. Рановато вы». Он свернул список и исчез в толпе.";
         }
     },
     {
         chainId: "merchant",
         step: 2,
-        text: "Торговец в чёрном плаще снова! На этот раз он предложил вам сделку: запечатанный свёрток за 30 камней. «Поверь, оно того стоит», — сказал он с усмешкой.",
+        text: "«А вот теперь в самый раз». Торговец в чёрном плаще протянул вам свёрток с глиняной печатью. «Тридцать камней. Печать сама отпадёт».",
         type: "event",
         condition: (g) => g.flags.merchant_step === 1 && g.years - g.flags.merchant_year >= 15 && g.stones >= 30,
         effect: (g) => {
             g.stones -= 30;
             g.flags.merchant_step = 2;
             g.flags.merchant_year = g.years;
-            return "-30 камней. Торговец вручил вам запечатанный свёрток.";
+            return "Вы отсчитали камни. Торговец вычеркнул ваше имя из списка. −30 камней.";
         }
     },
     {
         chainId: "merchant",
         step: 3,
-        text: "Вы наконец вскрыли свёрток торговца. Внутри — пять древних пилюль и записка: «Для того, кто не побоялся рискнуть». Пилюли сохранили силу за долгие годы!",
+        text: "С купленного у торговца свёртка осыпалась глиняная печать. Внутри пять древних пилюль, ещё тёплых, как из печи.",
         type: "reward",
         condition: (g) => g.flags.merchant_step === 2 && g.years - g.flags.merchant_year >= 5,
         effect: (g) => {
@@ -75,7 +75,7 @@ EVENT_CHAINS.push(
             g.pills += 5;
             g.spirit += 1;
             g.luck += 1;
-            return "+5 пилюль, +1 дух, +1 удача — невероятная сделка!";
+            return "На обёртке, рядом с вашим именем, выведено одно слово. «Вовремя». +5 пилюль, +1 дух, +1 удача.";
         }
     },
 
@@ -83,20 +83,20 @@ EVENT_CHAINS.push(
     {
         chainId: "ancient",
         step: 1,
-        text: "В старой библиотеке вы нашли странную карту с пометкой «Наследие Мастера Юнь». Часть карты стёрта...",
+        text: "Между страницами старой книги лежала половина карты. Над горной грядой тушью выведено «Наследие Мастера Юнь».",
         type: "event",
         condition: (g) => g.realmIndex >= 3 && !g.flags.ancient_step,
         minYearsBetween: 30,
         effect: (g) => {
             g.flags.ancient_step = 1;
             g.flags.ancient_year = g.years;
-            return "Вы сохранили карту. Не хватает её второй половины.";
+            return "Вы забрали карту с собой. У самого разрыва виднелись две тонкие птичьи лапки.";
         }
     },
     {
         chainId: "ancient",
         step: 2,
-        text: "Странствующий торговец продавал старые свитки. Среди них — вторая часть карты Мастера Юнь!",
+        text: "На лотке у странствующего торговца вы заметили журавля, нарисованного тушью. Лапки птицы остались на вашей половине карты.",
         type: "event",
         condition: (g) => g.flags.ancient_step === 1 && g.years - g.flags.ancient_year >= 20,
         effect: (g) => {
@@ -104,25 +104,25 @@ EVENT_CHAINS.push(
             g.flags.ancient_year = g.years;
             const price = Math.min(g.stones, 10);
             g.stones -= price;
-            return "Обе части карты у вас. Но последний знак пока не удаётся прочесть." + (price ? " " + formatCountedReward(-price, "stones") + "." : "");
+            return "Вы совместили края. Теперь видна вся тропа, только последний знак на ней выцвел." + (price ? " " + formatCountedReward(-price, "stones") + "." : "");
         }
     },
     {
         chainId: "ancient",
         step: 3,
-        text: "Во сне вам явился призрак старика. «Ты собрал мою карту. Твоя ци раскроет последний знак. Иди к Пику Облачного Журавля. Я жду.» Вы проснулись в холодном поту.",
+        text: "Во сне старик долго тёр тушечницу. «Раздобыл обе половины? Так чего ждёшь? Веди ци по тропе». Кончиком кисти он коснулся вашей ладони.",
         type: "event",
         condition: (g) => g.flags.ancient_step === 2 && g.years - g.flags.ancient_year >= 15,
         effect: (g) => {
             g.flags.ancient_step = 3;
             g.flags.ancient_year = g.years;
-            return "Путь к Пику Облачного Журавля теперь ясен.";
+            return "Проснувшись, вы провели пальцем по карте. Ци согрела бумагу, и на ней проступил последний знак. Тропа ведёт на Пик Облачного Журавля.";
         }
     },
     {
         chainId: "ancient",
         step: 4,
-        text: "Путь к наследию Мастера Юнь вновь зовёт вас на Пик Облачного Журавля.",
+        text: "У подножия Пика Облачного Журавля тропа уходит в облака. Вы сверяетесь с картой Мастера Юнь.",
         type: "danger",
         condition: (g) => g.flags.ancient_step === 3 && g.years - g.flags.ancient_year >= 10
             && !g.activeAdventures.some(a => a.id === "crane_peak"),
@@ -139,13 +139,14 @@ EVENT_CHAINS.push(
                     default: return "Вы уже знаете дорогу в пещеру. Путь открыт. +1 сила.";
                 }
             }
+            g.flags.met_crane_guard = true;
             const power = 15 + g.realmIndex * 5;
             if (g.getCombatPower() >= power) {
                 g.flags.ancient_step = 4;
                 g.flags.ancient_year = g.years;
                 g.adventureRumors = g.adventureRumors.filter(r => r.id !== "crane_peak");
                 g.strength += 1;
-                return "Голем повержен! +1 сила. Путь к вершине открыт.";
+                return "Каменный голем рухнул поперёк тропы. Вы поднялись к вершине по его спине. +1 сила.";
             } else {
                 g.flags.ancient_year = g.years;
                 const baseLoss = 0.15;
@@ -153,14 +154,14 @@ EVENT_CHAINS.push(
                 const loss = Math.floor(g.qi * baseLoss * (1 - retention));
                 g.qi = Math.max(0, g.qi - loss);
                 g.addAdventureRumor("crane_peak");
-                return `Голем отбросил вас! -${loss} ци${retention > 0 ? ` (удержание: ${Math.round(retention * 100)}%)` : ""}. Мощь: ${Math.floor(g.getCombatPower())}/${power}. Возможно, есть обходной путь...`;
+                return `Каменный голем сбил вас с тропы. −${loss} ци${retention > 0 ? ` (удержание: ${Math.round(retention * 100)}%)` : ""}. Мощь: ${Math.floor(g.getCombatPower())}/${power}. Из щели между валунами тянет сквозняком.`;
             }
         }
     },
     {
         chainId: "ancient",
         step: 5,
-        text: "В пещере на вершине Пика вас ждал призрак Мастера Юнь. На коленях он держал раскрытый свиток.",
+        text: "В пещере на вершине Пика вас ждал призрак Мастера Юнь. Он прижимал к колену край свитка кривым мизинцем.",
         type: "reward",
         condition: (g) => g.flags.ancient_step === 4 && g.years - g.flags.ancient_year >= 5 && g.realmIndex >= 6,
         effect: (g) => {
@@ -173,8 +174,8 @@ EVENT_CHAINS.push(
                 ? "«Она свободна?» Вы кивнули. Юнь разгладил край свитка. «В тот день она доверила мне эту копию. С тех пор я только и ждал вестей»."
                 : "Юнь указал на приписку у последней строки. «Я обещал сберечь эту копию. Теперь твой черёд».";
             const lesson = known
-                ? "Вы узнали «Восприятие Пустоты» и дочитали последнюю строку наизусть. Призрак улыбнулся и исчез."
-                : "Пока Юнь читал, вы учились различать пустоту между звуками. Когда открыли глаза, на камне лежал один свиток. Изучена техника «Восприятие Пустоты».";
+                ? "Вы узнали «Восприятие Пустоты» и произнесли последнюю строку наизусть. Призрак улыбнулся и исчез."
+                : "Юнь читал вслух. Между двумя слогами вы расслышали взмах крыльев далеко внизу. Когда открыли глаза, на камне лежал один свиток. Изучена техника «Восприятие Пустоты».";
             return `${teacher} ${lesson} +2 дух, +50 камней.`;
         }
     },
@@ -196,7 +197,7 @@ EVENT_CHAINS.push(
     {
         chainId: "sect_crisis",
         step: 2,
-        text: "Годы расспросов позади. Наконец у вас в руках улика.",
+        text: "После долгих лет расспросов след привёл вас к одному из старейшин.",
         type: "event",
         condition: (g) => g.isSectCrisisHome() && g.flags.sect_crisis_step === 1 && g.years - g.flags.sect_crisis_year >= 15,
         effect: (g) => {
@@ -216,6 +217,7 @@ EVENT_CHAINS.push(
         effect: (g) => {
             if (!g.isSectCrisisHome() || g.flags.sect_crisis_step !== 2 || g.flags.liu_pursuit
                 || g.activeAdventures.some(a => a.id === "elder_betrayal")) return "";
+            g.flags.met_elder_liu = true;
             const power = 20 + g.realmIndex * 4;
             const words = SECT_CRISIS_STORIES[g.sect.id].defense;
             if (g.getCombatPower() >= power) {
@@ -229,8 +231,8 @@ EVENT_CHAINS.push(
                 const loss = Math.floor(g.qi * baseLoss * (1 - retention));
                 g.qi = Math.max(0, g.qi - loss);
                 g.addAdventureRumor("elder_betrayal");
-                const trail = g.flags.liu_escaped ? "Лю вновь скрылся. Теперь он знает, что вы его ищете." : "Он сбежал в Ущелье Чёрного Тумана...";
-                return `${words} Старейшина Лю сильнее! −${loss} ци${retention > 0 ? ` (удержание: ${Math.round(retention * 100)}%)` : ""}. Мощь: ${Math.floor(g.getCombatPower())}/${power}. ${trail}`;
+                const trail = g.flags.liu_escaped ? "Лю вновь скрылся. Теперь он знает, что вы его ищете." : "Его следы ведут в Ущелье Чёрного Тумана.";
+                return `${words} Лю пробил вашу защиту. −${loss} ци${retention > 0 ? ` (удержание: ${Math.round(retention * 100)}%)` : ""}. Мощь: ${Math.floor(g.getCombatPower())}/${power}. ${trail}`;
             }
         }
     },

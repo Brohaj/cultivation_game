@@ -201,6 +201,10 @@ const {chromium} = require('playwright');
             assert.deepEqual((await view()).candidates,remaining);
             assert.equal(await page.evaluate(() => game.daoEssence),25);
             await hire();
+            await page.evaluate(() => {
+                if (!game.milestones.includes('win_combat')) game.milestones.push('win_combat');
+                renderSects();
+            });
             await clickAcrossRefresh(page.locator('#btn-leave-sect'));assert.match(await page.locator('#leave-sect-confirm').innerText(),/ученик/i);
             await clickAcrossRefresh(page.locator('#leave-sect-confirm button[onclick="confirmLeaveSect()"]'));
             assert.equal(await page.evaluate(() => game.sect),null);
@@ -252,7 +256,8 @@ const {chromium} = require('playwright');
         await check('Покупка кармического автонайма открывает переключатель, который сохраняется и нанимает на вакансию',async () => {
             await setup(1);
             assert.equal(await page.locator('.disciples-autohire-toggle').count(),0);
-            assert.match(await page.locator('.disciples-autohire').innerText(),/Открывается за карму/);
+            assert.equal(await page.locator('.disciples-autohire').innerText(),'Автонаём открывается за карму');
+            assert.equal(await page.locator('.disciples-budget,.disciple-roster').count(),0);
             await page.evaluate(() => {game.prestige.karma=1000;showRebirthModal(false);});
             const purchase=page.locator('button[onclick="buyKarmaUpgradeUI(\'autoDiscipleHire\')"]');
             assert.equal(await purchase.count(),1);
@@ -261,7 +266,9 @@ const {chromium} = require('playwright');
             await page.evaluate(() => {
                 performRebirth();document.querySelectorAll('.modal-overlay.active').forEach(el=>el.classList.remove('active'));
                 game.selectSpiritualRoot('common');game.learnTechnique('basic_breathing');game.stop();
-                game.realmIndex=7;game.subLevel=1;game.years=100;game.birthYear=100;game.strength=game.spirit=100;
+                // После рассеивания в Летописи уже есть запись о новой жизни.
+                // Возраст нужен нулевой, а год мира должен остаться текущим.
+                game.realmIndex=7;game.subLevel=1;game.birthYear=game.years;game.strength=game.spirit=100;
                 game.stones=1000;Math.random=()=>0;game.joinSect('jade_purity');
                 game.sect.contribution=getSectRanks(game.sect.id)[1].contribution;game._syncSectRank(false);
                 game._calcStoneIncome=()=>0;game.checkWorldEvent=game.tickAdventureRumors=game.checkMilestones=()=>{};
@@ -271,11 +278,14 @@ const {chromium} = require('playwright');
             const toggle=page.locator('.disciples-autohire-toggle');
             assert.equal(await toggle.getAttribute('aria-pressed'),'true');
             const candidate=(await view()).candidates[0];
-            assert.match(await candidateCard(candidate.id).locator('.disciple-meta').innerText(),/Навык: \d+% при найме → \d+% на 10 ур/);
-            assert.match(await page.locator('.disciples-autohire-status').innerText(),/Лучшее доступное предложение: Обычный.*предложение ещё/);
+            assert.match(await candidateCard(candidate.id).locator('.disciple-meta').innerText(),/Навык \d+% → \d+% на ур\. 10/);
+            const queued = await page.locator('.disciples-autohire-status').innerText();
+            assert.ok(queued.includes(candidate.name));
+            assert.ok(queued.includes(`Обычный · ${candidate.cost} камней · ещё ${candidate.expiresIn} `));
             await clickAcrossRefresh(toggle);
             assert.equal(await page.evaluate(() => game.isDiscipleAutoHireEnabled()),false);
-            assert.match(await page.locator('.disciples-autohire-status').innerText(),/Включите автонаём/);
+            assert.equal(await toggle.getAttribute('aria-pressed'),'false');
+            assert.equal(await page.locator('.disciples-autohire-status').count(),0);
             await reloadSect();
             assert.equal(await page.locator('.disciples-autohire-toggle').getAttribute('aria-pressed'),'false');
             await clickAcrossRefresh(page.locator('.disciples-autohire-toggle'));

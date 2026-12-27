@@ -111,6 +111,7 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
         });
         await check('Письмо ученика остаётся в хронике, подтверждение ухода переживает перерисовку',async()=>{
             await page.evaluate(()=>{
+                game.milestones.push('ten_breakthroughs'); // Озеро может принять героя после ухода.
                 game.daoEssence=25;
                 game.sectMissions[0]={templateId:'prove_spirit',check:{spirit:1},reward:{stones:7},cooldown:0};
                 game.years++;game.tickDisciples();renderSects();
@@ -152,6 +153,43 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
             await page.waitForFunction(()=>document.querySelector('.sect-mission-card[data-index="0"] .sect-mission-action button')?.disabled);
             assert.equal(await page.locator('.sect-mission-card[data-index="0"] .sect-mission-action button').isEnabled(),false);
         });
+        await check('Чертежи Культа показывают нужный ранг до вступления и сохраняются после выхода при нулевом Дао',async()=>{
+            const altar=page.locator('[data-sect-plan="absorptionAltar"]');
+            const circle=page.locator('[data-sect-plan="wardCircle"]');
+            const selectCircle=page.locator('[data-formation-select="wardCircle"]');
+            for(const [discount,rank] of [[0,'Старейшина'],[1,'Ядровой Ученик']]){
+                await page.evaluate(discount=>{
+                    game.reset();game.stop();game.selectSpiritualRoot('common');
+                    game.realmIndex=7;game.prestige.totalRebirths=2;game.prestige.lastBody='merchant_son';
+                    game.stones=10000;game.prestige.karmaUpgrades.formationRank=discount;
+                    switchTab('sect');updateUI();
+                },discount);
+                assert.match(await altar.innerText(),/Алтарь Поглощения — при вступлении/);
+                assert.equal(await circle.innerText(),`Круг Подавления Демонов — ранг «${rank}»`);
+                assert.ok(await page.evaluate(()=>game.joinSect('abyss_cult')));
+                assert.match(await altar.innerText(),/открыт навсегда/);
+                assert.equal(await circle.innerText(),`Круг Подавления Демонов — ранг «${rank}»`);
+                assert.equal(await selectCircle.count(),0);
+                assert.match(await page.locator('#formations-list .v2-formations-rule').textContent(),new RegExp(rank));
+                for(let step=0;step<3-discount;step++){
+                    assert.equal(await selectCircle.count(),0);
+                    assert.ok(await page.evaluate(()=>game.donateStones(game.getSectDonationToRank('stones'))));
+                }
+                assert.equal(await page.evaluate(()=>game.daoLevel),0);
+                assert.match(await circle.innerText(),/открыт навсегда/);
+                assert.equal(await selectCircle.count(),1);
+                assert.equal(await page.locator('#formations-list .v2-formations-rule').count(),0);
+                await page.evaluate(()=>switchTab('cultivation'));
+                assert.equal(await selectCircle.isVisible(),true);
+                await page.evaluate(()=>switchTab('sect'));
+                assert.ok(await page.evaluate(()=>game.leaveSect()));
+                assert.match(await circle.innerText(),/открыт навсегда/);
+                assert.equal(await page.evaluate(()=>game.joinSect('abyss_cult')),false);
+                assert.ok(await page.evaluate(()=>game.joinSect('jade_purity')));
+                await page.evaluate(()=>switchTab('cultivation'));
+                assert.equal(await selectCircle.isVisible(),true);
+            }
+        });
         await check('Подсказки Скрытой секты показывают реальную скорость Дао без прежнего штрафа',async()=>{
             await page.evaluate(()=>{
                 game.reset();game.stop();game.selectSpiritualRoot('common');
@@ -163,7 +201,7 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
             assert.doesNotMatch(await hiddenCard.innerText(),/×0[.,]5/);
             await page.evaluate(()=>{game.sect={id:'hidden_hermit',rank:0,contribution:0};updateUI();});
             const daoTip=await page.locator('#tip-dao-bar').innerText();
-            assert.match(daoTip,/\+3[.,]0 опыта пути\/год/);
+            assert.match(daoTip,/Любая тренировка: \+3 опыта\/год/);
             assert.doesNotMatch(daoTip,/×0[.,]5/);
         });
         await check('Боевой путь показывает укороченные пороги углубления царств',async()=>{
@@ -178,7 +216,7 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
             assert.match(await page.locator('.sect-active-bonuses').innerText(),/Походы до углубления −10%/);
             await page.evaluate(()=>switchTab('expeditions'));
             assert.match(await page.locator('.expedition-card[data-location="spirit_forest"]').innerText(),/4\/8 успешных походов/);
-            assert.match(await page.locator('.expedition-card[data-location="spirit_forest"]').innerText(),/Корень Мира» \(16\)/);
+            assert.doesNotMatch(await page.locator('.expedition-card[data-location="spirit_forest"]').innerText(),/Сердце Древнего Леса|Корень Мира|Восстановление Древесной Ци/);
             assert.match(await page.locator('.expedition-card[data-location="beast_cave"]').innerText(),/4\/8 успешных походов/);
             assert.match(await page.locator('.expedition-card[data-location="heavenly_auction"]').innerText(),/4\/10 успешных походов/);
             const width=await page.locator('.expedition-card[data-location="spirit_forest"]').evaluate(card=>({

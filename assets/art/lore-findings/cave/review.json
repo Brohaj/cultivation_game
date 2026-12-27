@@ -1,0 +1,70 @@
+{
+  "brief": "docs/cave_icons_prompt.md",
+  "status": "accepted",
+  "technical": {
+    "format": "PNG RGBA",
+    "dimensions": [
+      256,
+      256
+    ],
+    "files": 7,
+    "longestExtentPixels": 212,
+    "occupancyPercent": 82.8125,
+    "transparentCorners": true
+  },
+  "nativeSizeReview": {
+    "background": "#141e21",
+    "sizes": [
+      32,
+      64,
+      144
+    ],
+    "largeDetailSize": 256,
+    "preview": "preview.png",
+    "detailPreview": "_review/details-256.png"
+  },
+  "checked": [
+    {
+      "file": "cave_tally.png",
+      "observed": "Одна широкая прямая зарубка со светлой древесиной, тонкий косой надрез от противоположного края. Простая рыбка с раздвоенным хвостом."
+    },
+    {
+      "file": "cave_whistle.png",
+      "observed": "Два отверстия корпуса и короткий боковой мундштук; круглая печать с кувшином на донышке."
+    },
+    {
+      "file": "cave_map.png",
+      "observed": "Ровно три красные точки; независимо подтверждены анализом трёх раздельных областей красной туши.",
+      "evidence": "_review/map-dot-check.json"
+    },
+    {
+      "file": "cave_bracer.png",
+      "observed": "Ровно четыре глубоких прокола, пустой кожаный наруч, сплющенная серебряная рыбка."
+    },
+    {
+      "file": "cave_arrow.png",
+      "observed": "Одна стрела с оперением; тупой светлый камень вместо металлического острия, X-образная обмотка."
+    },
+    {
+      "file": "cave_lamp.png",
+      "observed": "Лампа погашена, закопчённое стекло и проволочная дужка; круглая печать с кувшином совпадает со свистулькой."
+    },
+    {
+      "file": "cave_knife.png",
+      "observed": "Узкое рабочее лезвие, асимметричная рукоять с выемкой под большой палец. Серебряная рыбка заподлицо согласована с наручем и дощечкой."
+    }
+  ],
+  "groups": {
+    "fish": [
+      "cave_tally.png",
+      "cave_bracer.png",
+      "cave_knife.png"
+    ],
+    "oilShopStamp": [
+      "cave_whistle.png",
+      "cave_lamp.png"
+    ],
+    "noOtherRepeatedSymbols": true
+  },
+  "delivery": "Только assets/art/lore-findings/cave/. Игровое подключение и изменение лорных документов не выполнялись."
+}

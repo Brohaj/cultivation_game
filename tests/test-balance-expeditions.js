@@ -178,7 +178,8 @@ test('Карточки походов показывают пороги испы
     const forest = ctx.run(`cards.find(card=>card.dataset?.location==='spirit_forest').innerHTML`);
     const secondRequirement = ctx.run(`game.getLocationAscensionRequirement('spirit_forest',2)`);
     assert.ok(secondRequirement < 20);
-    assert.ok(forest.includes(`Корень Мира» (${secondRequirement})`));
+    assert.doesNotMatch(forest, /Сердце Древнего Леса|Корень Мира|Восстановление Древесной Ци|Затем/);
+    assert.ok(!forest.includes(`(${secondRequirement})`));
     const sectRealm = ctx.run(`cards.find(card=>card.dataset?.location==='sect_secret_realm').innerHTML`);
     assert.doesNotMatch(sectRealm, /успешных походов|Вознесение завершено/);
 
@@ -189,6 +190,8 @@ test('Карточки походов показывают пороги испы
     const higherForest = ctx.run(`cards.filter(card=>card.dataset?.location==='spirit_forest').at(-1).innerHTML`);
     assert.ok(higherForest.includes(`${secondRequirement}/${secondRequirement} успешных походов`));
     assert.match(higherForest, /Высшее испытание доступно/);
+    assert.match(higherForest, /Сердце Древнего Леса/);
+    assert.doesNotMatch(higherForest, /Корень Мира|Восстановление Древесной Ци/);
 });
 
 test('Без испытания царство секты не списывает ресурсы за вознесение', () => {
@@ -197,6 +200,93 @@ test('Без испытания царство секты не списывае�
         game.stones=game.daoEssence=game.artifactDust=99999;`);
     assert.equal(ctx.run("game.ascendLocation('sect_secret_realm')"),false);
     assert.equal(ctx.run('game.stones'),99999);
+});
+
+// Испытание Леса и платный маршрут Пещеры проверяем в разных царствах.
+function availableRoutes(tier) {
+    const ctx = createContext();
+    ctx.run(`Object.assign(game,{years:100,birthYear:0,realmIndex:5,strength:100,spirit:100,
+        stones:10000,artifactDust:1000,daoEssence:1000});
+        Math.random=()=>.5; game.milestones.push('win_combat'); game.joinSect('crimson_flame');
+        game.ascendedLocations.spirit_forest=${tier - 1};
+        game.expeditionCompletions.spirit_forest=game.getLocationAscensionRequirement('spirit_forest',${tier});
+        game.syncEarnedDepths(); game.addAdventureRumor('lost_caravan');`);
+    return ctx;
+}
+
+function assertBlocked(ctx, action) {
+    const state = `[game.stones, game.daoEssence, game.artifactDust, game.bodyLegacy, game.ascendedLocations,
+        game.adventureRumors, game.activeAdventures, game.expedition, game.currentActivity]`;
+    const before = json(ctx, state);
+    assert.equal(ctx.run(action), false, action);
+    assert.deepEqual(json(ctx, state), before, action);
+}
+
+for (const [name, id, tier, finalChoice] of [
+    ['испытание Леса ★1', 'ascend_spirit_forest', 1, 0],
+    ['испытание Леса ★2', 'ascend2_spirit_forest', 2, 0],
+    ['обычное приключение', 'lost_caravan', 1, 2],
+]) {
+    const accept = `game.acceptAdventure('${id}')`;
+
+    test(`Поход и охота блокируют ${name} до возвращения, сохраняя слух и ресурсы`, () => {
+        for (const mode of ['regular', 'hunt']) {
+            const ctx = availableRoutes(tier);
+            assert.equal(ctx.run(`game.startExpedition('beast_cave','${mode}')`), true);
+            assertBlocked(ctx, accept);
+            if (id === 'ascend_spirit_forest') assertBlocked(ctx, "game.ascendLocation('spirit_forest')");
+            ctx.run('game.years+=game.getAdjustedExpeditionDuration(); game.tickExpedition();');
+            assert.equal(ctx.run(accept), true);
+        }
+    });
+
+    test(`Недоступны поход и охота при выборе и после загрузки в ожидании — ${name}`, () => {
+        const ctx = availableRoutes(tier);
+        const checkRoutes = c => {
+            if (tier === 1) assertBlocked(c, "game.ascendLocation('spirit_forest')");
+            for (const mode of ['regular', 'hunt']) {
+                assert.equal(c.run(`game.canStartExpedition('beast_cave','${mode}')`), false);
+                assertBlocked(c, `game.startExpedition('beast_cave','${mode}')`);
+            }
+        };
+        assert.equal(ctx.run("game.canAscendLocation('spirit_forest')"), tier === 1);
+        assert.equal(ctx.run(accept), true);
+        checkRoutes(ctx);
+        assert.equal(ctx.run('game.chooseAdventureOption(0,0)'), true);
+        assert.equal(ctx.run(`game.chooseAdventureOption(0,${finalChoice})`), true);
+        ctx.run('game.years++; game.tickAdventures(); saveGame();');
+        const loaded = createContext(ctx.saved());
+        loaded.run('applyLoadedState(loadGame()); Math.random=()=>.5;');
+        assert.equal(loaded.run('game.activeAdventures[0].awaitingChoice'), false);
+        checkRoutes(loaded);
+
+        assert.equal(ctx.run('game.abandonAdventure(0)'), true);
+        assert.equal(ctx.run("game.startExpedition('beast_cave','hunt')"), true);
+        loaded.run(`const pending=game.activeAdventures[0];
+            game.years=pending.stepStartYear+pending.stepDuration; game.tickAdventures();`);
+        assert.equal(loaded.run('game.activeAdventures.length'), 0);
+        if (id !== 'lost_caravan') assert.equal(loaded.run('game.ascendedLocations.spirit_forest'), tier);
+        assert.equal(loaded.run("game.startExpedition('beast_cave')"), true);
+    });
+}
+
+test('После ухода из Ордена погоня за Лю не возобновляется ни во время похода, ни после него', () => {
+    const ctx = availableRoutes(1);
+    ctx.run('game.flags.sect_crisis_step=2;');
+    assert.equal(ctx.run("game.addAdventureRumor('elder_betrayal')"), true);
+    assert.equal(ctx.run("game.acceptAdventure('elder_betrayal')"), true);
+    assert.equal(ctx.run('game.chooseAdventureOption(0,2)'), true);
+    assert.equal(ctx.run('game.leaveSect()'), true);
+    assert.equal(ctx.run("game.startExpedition('beast_cave')"), true);
+    assert.equal(ctx.run("game.joinSect('crimson_flame')"), false);
+    assert.equal(ctx.run("game.joinSect('jade_purity')"), true);
+    ctx.run('game.tickAdventures();');
+    assert.equal(ctx.run('game.activeAdventures.length'), 0);
+    ctx.run('game.years+=game.getAdjustedExpeditionDuration(); game.tickExpedition(); game.tickAdventures();');
+    assert.equal(ctx.run('game.expedition'), null);
+    assert.equal(ctx.run('game.activeAdventures.length'), 0);
+    assert.equal(ctx.run('game.flags.liu_pursuit'), undefined);
+    assert.equal(ctx.run("game.adventureRumors.some(a=>a.id==='elder_betrayal')"), false);
 });
 
 test('Воин и Алое Пламя сокращают число успешных походов до глубины царства', () => {

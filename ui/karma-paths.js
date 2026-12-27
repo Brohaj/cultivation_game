@@ -1,52 +1,30 @@
-// Обе покупки сохраняют свою цену и предел. Прошлая экипировка не предсказывает
-// скорость в следующей жизни, поэтому основной вариант выбираем по цене.
-function getQiKarmaCard() {
-    const choices = ["enlightenment", "statSpeed"].map(id => {
-        const upgrade = KARMA_UPGRADES.find(u => u.id === id);
-        return { ...upgrade, level: game.prestige.karmaUpgrades[id] || 0, cost: game.getUpgradeCost(id) };
-    });
-    const [next, other] = choices.slice().sort((a,b) => a.cost - b.cost);
-    const level = choices.reduce((sum,u) => sum + u.level, 0);
-    const maxLevel = choices.reduce((sum,u) => sum + u.maxLevel, 0);
-    const maxed = level >= maxLevel;
-    function purchase(u) {
-        const disabled = u.level >= u.maxLevel || u.cost > game.prestige.karma;
-        return `<button class="btn btn-small btn-secondary" onclick="buyKarmaUpgradeUI('${u.id}')" ${disabled ? "disabled" : ""}>${u.level >= u.maxLevel ? "МАКС" : `Купить (${u.cost} кармы)`}</button>`;
-    }
-    const label = u => `${u.name} · ${u.level}/${u.maxLevel}`;
-    return {
-        maxed,
-        html: `<div id="karma-qi" class="karma-upgrade ${maxed ? "maxed" : next.cost > game.prestige.karma ? "cant-afford" : ""}">
-            <div class="ku-name">Накопление ци</div>
-            <div class="ku-desc">${maxed ? "Обе практики освоены." : `${next.name} · +5% к ${next.id === "statSpeed" ? "бонусу медитации" : "множителю ци"}`}</div>
-            <div class="ku-level">Уровень ${level}/${maxLevel}</div>
-            ${purchase(next)}
-            <details data-rebirth-detail="qi-upgrades">
-                <summary>Обе практики</summary>
-                <p>${label(choices[0])}. Отдельный множитель ци.</p>
-                <p>${label(choices[1])}. Складывается с бонусами медитации от снаряжения и техник.</p>
-                ${other.level < other.maxLevel ? `<div>Вместо этого — ${other.name}</div>${purchase(other)}` : ""}
-            </details>
-        </div>`
-    };
-}
-
 // Настройки кармических разрешений общего интерфейса.
 function renderInheritedTechniqueChoice() {
     if (!(game.prestige.karmaUpgrades.pastLifeBook >= 1) || !game.pendingRebirth) return '';
-    const options = game.getInheritedTechniqueOptions(selectedRebirthBody).filter(t => t.id !== 'basic_breathing');
+    const breath = 'basic_breathing';
+    const options = game.getInheritedTechniqueOptions(selectedRebirthBody).filter(t => t.id !== breath);
+    options.unshift({id: breath, name: TECHNIQUES_ORIGINAL_NAMES[breath], tier: game.getBookTier(breath), required: 0});
     const selected = game.getSelectedInheritance(selectedRebirthBody);
+    const target = options.find(t => t.id === selected);
+    const start = game.getStartingRealmForBody(selectedRebirthBody);
     const familiar = game.pendingRebirth.closingBodyId === 'dao_hermit'
         && game.getRebirthInheritance(selectedRebirthBody).legacy?.familiarId === selected;
-    const level = familiar ? 'второй уровень благодаря Отшельнику' : 'первый уровень';
-    const worldRoot = !game.hasWorldRootPage() ? '' : options.some(t => t.id === 'wood_rejuvenation')
-        ? '«Корень Мира» навсегда открыл выбор Восстановления Древесной Ци.'
-        : 'Страница «Корня Мира» сохранена. Для Восстановления Древесной Ци начните жизнь с Золотого Ядра или выше.';
-    return `<div class="karma-path-tool"><b>Книга прошлых жизней</b>
-        <p class="empty-msg">Одна техника вместо Дыхания. Исходное качество, ${level}. Для практики нужно свободное место. ${worldRoot}</p>
+    const timing = target.required > start
+        ? `До ступени «${REALMS[target.required].name}» действует временное Дыхание. Затем его заменит выбранная техника.`
+        : selected === breath ? 'Вы начнёте с Дыхания.' : 'Техника заменит Дыхание с начала жизни.';
+    const training = familiar ? 'При изучении — второй уровень благодаря Отшельнику.' : 'При изучении — первый уровень.';
+    const worldRoot = game.hasWorldRootPage() ? '«Корень Мира» навсегда открыл страницу Восстановления Древесной Ци.' : '';
+    // У Дыхания тоже можно сохранить качество, выбрав его явно, даже если это единственная техника.
+    const offerBreath = options[0].tier !== TECHNIQUES_ORIGINAL_TIERS[breath] && !game.pendingRebirth.pastLifeTechniqueId;
+    return `<div class="karma-path-tool"><b><label for="inherited-technique-choice">Книга прошлых жизней</label></b>
+        <p class="empty-msg">${timing} ${training} ${worldRoot}</p>
         <select id="inherited-technique-choice" onchange="game.chooseInheritedTechnique(this.value, selectedRebirthBody); renderRebirthContent();">
-            <option value="basic_breathing">Дыхание — работает Наследие Предков</option>
-            ${options.map(t => `<option value="${t.id}" ${selected === t.id ? 'selected' : ''}>${t.name} (${ARTIFACT_TIERS[t.tier]?.name || t.tier})</option>`).join('')}
+            ${offerBreath ? '<option value="" selected disabled>Без выбора — обычное Дыхание</option>' : ''}
+            ${options.map(t => {
+                const quality = t.tier !== TECHNIQUES_ORIGINAL_TIERS[t.id] ? ' · качество +1' : '';
+                const required = t.required > start ? ' · ' + REALMS[t.required].name : '';
+                return `<option value="${t.id}" ${!offerBreath && selected === t.id ? 'selected' : ''}>${t.name} (${ARTIFACT_TIERS[t.tier]?.name || t.tier})${quality}${required}</option>`;
+            }).join('')}
         </select></div>`;
 }
 
@@ -68,7 +46,7 @@ function renderPracticePlan() {
         if (typeof deferUIRender === 'function' && deferUIRender(renderPracticePlan)) return;
         _practicePanelKey = key;
         panel.innerHTML = `<b>Расписание практики</b>
-            <p class="empty-msg">Ци до следующего прорыва → нужное Дао → выбранная характеристика. Прорыв выполняете вы; ручная смена занятия выключает расписание.</p>
+            <p class="empty-msg">Ци → Дао → выбранная характеристика.</p>
             <div class="karma-path-controls"><select id="practice-target-stat" ${closedLife ? 'disabled' : ''}>
                 ${[['strength','Сила'],['spirit','Дух'],['luck','Удача']].map(([id, name]) => `<option value="${id}" ${plan.stat === id ? 'selected' : ''}>${name}</option>`).join('')}
             </select><input id="practice-target-level" type="number" min="1" max="10000" value="${plan.target}" aria-label="Цель характеристики" ${closedLife ? 'disabled' : ''}>
@@ -101,16 +79,24 @@ function renderFormationRespec(container) {
     if (game.flags.formationRespecUsed) {
         panel.textContent = 'Пересмотр пути использован в этой жизни.';
     } else {
-        const closedLife = !!(game.pendingRebirth || game.gameOver);
+        const closedLife = !!(game.pendingRebirth || game.gameOver || game.flags.abyssDemonChoice === 'pending');
         const available = CULT_FORMATIONS.filter(f => !game.isFormationSelected(f.id) && (!f.sect || game.prestige.unlockedFormations.includes(f.id)));
+        const hint = id => {
+            if (game.prestige.karmaUpgrades.formationRespec < 2) return 'Прежние уровни и потраченные камни будут потеряны.';
+            const credit = game.getFormationRespecAllowance(id);
+            return `Прежние уровни пропадут. Половина затрат (${credit} ${_plural(credit, 'камень', 'камня', 'камней')}) пойдёт только на улучшение новой формации.`;
+        };
         panel.innerHTML = `<b>Пересмотр пути — одна замена за жизнь</b>
-            <p class="empty-msg">Уровни прежней формации теряются, камни не возвращаются. Новая начинает с обычного для вашего тела уровня.</p>
+            <p class="empty-msg" aria-live="polite">${hint(game.selectedFormations[0])}</p>
             <div class="karma-path-controls"><select id="formation-replace-old" aria-label="Заменяемая формация" ${closedLife ? 'disabled' : ''}>
                 ${game.selectedFormations.map(id => `<option value="${id}">${CULT_FORMATIONS.find(f => f.id === id)?.name} — ур. ${game.formations[id] || 0}</option>`).join('')}
             </select><span>→</span><select id="formation-replace-new" aria-label="Новая формация" ${closedLife ? 'disabled' : ''}>
                 ${available.map(f => `<option value="${f.id}">${f.name}</option>`).join('')}
             </select><button class="btn btn-small btn-secondary" id="formation-replace-confirm" ${!available.length || closedLife ? 'disabled' : ''}
                 onclick="game.replaceFormation(document.getElementById('formation-replace-old').value, document.getElementById('formation-replace-new').value); renderFormations();">Заменить с потерей уровней</button></div>`;
+        panel.addEventListener('change', event => {
+            if (event.target.id === 'formation-replace-old') panel.querySelector('.empty-msg').textContent = hint(event.target.value);
+        });
     }
     container.appendChild(panel);
 }

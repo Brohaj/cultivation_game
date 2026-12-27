@@ -6,11 +6,29 @@
 Object.assign(game, {
     // === ПРОВЕРКА ТРЕБОВАНИЙ ===
 
+    isBetrayedSect(sectId) {
+        return !!this.flags.betrayedSect && this.flags.betrayedSectId === sectId;
+    },
+
+    canLeaveSect() {
+        return !!this.sect && !this.gameOver && !this.pendingRebirth
+            && this.flags.abyssDemonChoice !== "pending" && !this.flags.betrayedSect
+            && this.hasSectAlternative();
+    },
+
+    hasSectAlternative() {
+        return SECTS.some(s => s.id !== this.sect?.id && this.meetsSectRequirements(s.id));
+    },
+
     canJoinSect(sectId) {
-        if (this.gameOver || this.pendingRebirth) return false;
+        if (this.gameOver || this.pendingRebirth || this.sect) return false;
+        return this.meetsSectRequirements(sectId);
+    },
+
+    // Условия школы можно проверить и во время членства в другой секте.
+    meetsSectRequirements(sectId) {
         const sect = SECTS.find(s => s.id === sectId);
-        if (!sect) return false;
-        if (this.sect) return false; // уже в секте
+        if (!sect || this.isBetrayedSect(sectId)) return false;
 
         const req = sect.requirement;
         // Гений Секты: доступ к сектам с реалма 0
@@ -20,6 +38,13 @@ Object.assign(game, {
         if (req.milestone && !this.milestones.includes(req.milestone)) return false;
         if (req.rebirths && this.prestige.totalRebirths < req.rebirths) return false;
         return true;
+    },
+
+    knowsSect(sectId) {
+        const history = this.prestige.permanentMilestones;
+        return this.sect?.id === sectId || this.meetsSectRequirements(sectId)
+            || history.includes("visited_sect_" + sectId) || history.includes("mastered_sect_" + sectId)
+            || (this.prestige.daoLevels?.[sectId] || 0) > 0;
     },
 
     // === ВСТУПЛЕНИЕ ===
@@ -52,24 +77,10 @@ Object.assign(game, {
                 TECHNIQUES.push(techData);
             }
             this.learnTechnique(techData.id);
-            addLog(`Изучена техника секты: ${techData.name}!`, "reward");
+            addLog(`Изучена техника секты: ${techData.name}!`, "reward", { important: true });
         }
         // Стартовый ранг тела действует и при раннем вступлении с реалма 0.
         this._syncSectRank(false);
-
-        // Разблокировать формации секты навсегда
-        if (sect.formations) {
-            if (!this.prestige.unlockedFormations) this.prestige.unlockedFormations = [];
-            for (const fId of sect.formations) {
-                if (!this.prestige.unlockedFormations.includes(fId)) {
-                    this.prestige.unlockedFormations.push(fId);
-                    const formation = CULT_FORMATIONS.find(f => f.id === fId);
-                    if (formation) {
-                        addLog(`Формация разблокирована: "${formation.name}"!`, "reward");
-                    }
-                }
-            }
-        }
 
         this.flags.joinedSect = true;
         this.syncEarnedDepths();
@@ -80,18 +91,18 @@ Object.assign(game, {
             this.prestige.permanentMilestones.push(visitedKey);
         }
         if (this.getCurrentEra().id === "desolation") {
-            addLog(sect.desolation, "event");
+            addLog(sect.desolation, "event", { important: true });
         }
-        addLog(`Вас приняли в школу «${sect.name}».`, "breakthrough");
+        this.logPersonal("sect", `Вас приняли в школу «${sect.name}».`, "breakthrough");
         // Кулдаун заданий: 5 лет если недавно покидали секту
-        const leftYear = this.flags.leftSectYear || 0;
+        const leftYear = this.flags.leftSectYear;
         const rejoinCooldown = 5;
         const yearsSinceLeft = this.years - leftYear;
-        if (leftYear > 0 && yearsSinceLeft < rejoinCooldown) {
+        if (Number.isFinite(leftYear) && yearsSinceLeft < rejoinCooldown) {
             const wait = rejoinCooldown - yearsSinceLeft;
             this.sectMissions = [];
             this.sectMissionTimer = wait;
-            addLog(`Новый ученик находится на испытательном сроке. Задания через ${wait} ${_plural(wait, "год", "года", "лет")}.`, "system");
+            addLog(`В новой школе у вас испытательный срок. Первые поручения доверят через ${wait} ${_plural(wait, "год", "года", "лет")}.`, "system", { important: true });
         } else {
             this.generateSectMissions();
             this.sectMissionTimer = this.getSectMissionCooldown();
@@ -100,6 +111,7 @@ Object.assign(game, {
         if (typeof this._getDiscipleState === "function") this._getDiscipleState().sectId = this.sect.id;
         if (typeof this.getDiscipleCandidates === "function") this.getDiscipleCandidates();
         this.syncExpeditionPractice();
+        if (this.flags.betrayedSect) saveGame();
         updateUI();
         return true;
     },
@@ -112,15 +124,16 @@ Object.assign(game, {
     getMaxAgeAfterLeavingSect() {
         const excludeIds = this.getSectTechniques().map(t => t.id);
         const lifespan = this.getTechBonus("lifespan", { excludeIds });
-        return this.maxAge(lifespan + this.getArtifactBonus("lifespan") * 0.01);
+        const after = Object.create(this);
+        after.sect = null;
+        return after.maxAge(lifespan + this.getArtifactBonus("lifespan") * 0.01);
     },
 
     leaveSect() {
-        if (this.flags.abyssDemonChoice === "pending") return false;
-        if (!this.sect || this.gameOver || this.pendingRebirth) return false;
+        if (!this.canLeaveSect()) return false;
         this.rememberMoonLeadership(this.getSectRankIndex());
         this.syncEarnedDepths();
-        this.pauseSectCrisis();
+        this.endSectCrisisOnBetrayal();
         if (typeof this._clearDiscipleRoster === "function") this._clearDiscipleRoster();
         const sect = SECTS.find(s => s.id === this.sect.id);
         // Сохранить уровень Дао перед уходом
@@ -129,16 +142,17 @@ Object.assign(game, {
             this.prestige.daoLevels[sect.id] = Math.max(this.prestige.daoLevels[sect.id] || 0, this.daoLevel);
         }
         const daoLabel = sect ? (sect.daoDisplayName || "Дао") : "Дао";
-        addLog(`Вы покинули "${sect ? sect.name : 'секту'}". ${daoLabel} (ур. ${this.daoLevel}) сохранён в памяти, но при вступлении в новую секту постижение начнётся с нуля — это другой Путь.`, "system");
-        // Секта и общий каталог ссылаются на один объект. При повторном
-        // вступлении качество и уровень должны быть исходными даже без загрузки.
+        this.logPersonal("sect", `Вы предали школу «${sect.name}». Следующая школа станет последней в этой жизни. ${daoLabel} · ур. ${this.daoLevel} → 0. Рекорд сохранён.`, "system");
+        // Секта и общий каталог ссылаются на один объект. Убираем улучшения
+        // этой жизни, чтобы они не попали в следующий старт.
         for (const tech of this.getSectTechniques()) {
             const id = tech.id;
-            if (this.unequipTechnique(id)) addLog(`Техника "${tech.name}" снята — вы покинули секту.`, "system");
+            if (this.unequipTechnique(id)) addLog(`При уходе из школы утрачена техника «${tech.name}».`, "system", { important: true });
             if (this.hasTechnique(id)) this.finishTechniqueMemory(id);
             this.techniques = this.techniques.filter(t => t !== id);
             delete this.techLevels[id];
             delete this.techXP[id];
+            if (this.flags.ascendedTechniques) delete this.flags.ascendedTechniques[id];
             if (this._pendingInsightXP) delete this._pendingInsightXP[id];
             tech.tier = TECHNIQUES_ORIGINAL_TIERS[id];
             tech.name = TECHNIQUES_ORIGINAL_NAMES[id];
@@ -146,14 +160,30 @@ Object.assign(game, {
             const index = TECHNIQUES.findIndex(t => t.id === id);
             if (index >= 0) TECHNIQUES.splice(index, 1);
         }
+        delete this.flags.hiddenRecovery;
+        this.flags.betrayedSect = true;
+        this.flags.betrayedSectId = this.sect.id;
         this.sect = null;
+        delete this.flags.moonReserve;
+        delete this.flags.moonSealed;
+        delete this.flags.moonSalvaged;
+        delete this.flags.moonRuins;
+        delete this.flags.moonAbyss;
+        delete this.flags.moonAscended;
+        delete this.flags.moonTempered;
+        delete this.flags.moonSoul;
         this.sectMissions = [];
         this.sectMissionTimer = 0;
         this.daoProgress = 0;
         this.daoLevel = 0;
         this.jadeMeditationTicks = 0;
+        delete this.flags.jadeSeal;
+        delete this.flags.mirrorJadeTicks;
+        delete this.flags.flameHunts;
+        delete this.flags.flameVictory;
         this.flags.leftSectYear = this.years;
         this.syncExpeditionPractice();
+        saveGame();
         updateUI();
         return true;
     },
@@ -278,9 +308,9 @@ Object.assign(game, {
         }
         if (gained) parts.push(`Свитки Воли Дао ×${this.addDaoScroll(gained)}`);
         const names = { pills: _plural(amount, "пилюля", "пилюли", "пилюль"), stones: _plural(amount, "камень", "камня", "камней"), essence: "эссенции", dust: "пыли" };
-        addLog(`Пожертвовано ${amount} ${names[resource]} секте. ${parts.join(", ")}.`, "reward");
+        addLog(`Пожертвовано ${amount} ${names[resource]} секте. ${parts.join(", ")}.`, "reward", { important: gained > 0 });
 
-        this._applySectRankPromotion(oldRank, this.getSectRankIndex());
+        this._syncSectRank();
         const completed = resource === "pills" && this._completePillDonationMissions();
         this.checkMilestones();
         updateUI();
@@ -300,7 +330,8 @@ Object.assign(game, {
         if (!tech || this.hasTechnique(tech.id)) return false;
         if (!TECHNIQUES.find(t => t.id === tech.id)) TECHNIQUES.push(tech);
         this.learnTechnique(tech.id);
-        addLog(`Изучена продвинутая техника секты: ${tech.name}!`, "reward");
+        this.recordMirrorLesson(sect.id);
+        addLog(`Изучена продвинутая техника секты: ${tech.name}!`, "reward", { important: true });
         return true;
     },
 
@@ -310,14 +341,23 @@ Object.assign(game, {
         }
     },
 
-    _applySectRankPromotion(oldRankIdx, newRankIdx) {
-        if (newRankIdx <= oldRankIdx) return false;
-        const ranks = getSectRanks(this.sect.id);
-        this.sect.rank = newRankIdx;
-        this.rememberMoonLeadership(newRankIdx);
-        addLog(`Повышение! Новый ранг: ${ranks[newRankIdx].name}`, "breakthrough");
-        this._ensureSectAdvancedTechnique(newRankIdx);
-        return true;
+    getSectFormationRank() {
+        return this.prestige.karmaUpgrades.formationRank >= 1 ? 2 : 3;
+    },
+
+    _ensureSectFormations(rankIdx) {
+        const sect = SECTS.find(s => s.id === this.sect.id);
+        const unlocked = this.prestige.unlockedFormations ??= [];
+        let changed = false;
+        for (const [index, id] of sect.formations.entries()) {
+            if (index > 0 && rankIdx < this.getSectFormationRank()) break;
+            if (unlocked.includes(id)) continue;
+            unlocked.push(id);
+            const formation = CULT_FORMATIONS.find(f => f.id === id);
+            addLog(`Получен чертёж формации «${formation.name}».`, "reward", { important: true });
+            changed = true;
+        }
+        return changed;
     },
 
     _syncSectRank(announce = true) {
@@ -333,6 +373,7 @@ Object.assign(game, {
         }
         // Ранг может открыться после прорыва реалма или перескочить Ядрового ученика.
         if (this._ensureSectAdvancedTechnique(rankIdx)) changed = true;
+        if (this._ensureSectFormations(rankIdx)) changed = true;
         return changed;
     },
 
@@ -386,14 +427,12 @@ Object.assign(game, {
         return min + (max - min) * (daoLevel / 5);
     },
 
-    // Необходимый прогресс Дао для текущего уровня (линейный рост)
+    // Опыт от указанного уровня Дао до следующего, в том числе для прогноза наград.
     daoNeeded(atLevel = this.daoLevel) {
-        const lvl = atLevel;
-        if (lvl <= 8) return 80 + lvl * 20; // 80-240, линейно
-        // После 8: экспоненциальный рост, округление до 50
-        const base = 80 + lvl * 20;
-        const scaleMult = 1 + (lvl - 8) * 0.25;
-        return Math.round(base * scaleMult / 50) * 50;
+        const base = 80 + atLevel * 20;
+        const cost = atLevel <= 8 ? base : Math.round(base * (1 + (atLevel - 8) * 0.25) / 50) * 50;
+        // Уровень до повышения. С 4 → 5 по 27 → 28 множитель применяется после округления.
+        return atLevel >= 4 && atLevel <= 27 ? Math.round(cost * 3.5) : cost;
     },
 
     getDaoLevelCap() {
@@ -456,23 +495,37 @@ Object.assign(game, {
             // Предупреждение о давлении Дао
             if ([9, 17, 25].includes(this.daoLevel)) {
                 const threshold = Math.round(this.getDemonThreshold() * 100);
-                addLog(`Давление Дао растёт. При провале возможна встреча с внутренним демоном, если шанс прорыва без пилюли ниже ${threshold}%.`, "danger");
+                addLog(`Давление Дао растёт. При провале возможна встреча с внутренним демоном, если шанс прорыва без пилюли, подготовки Нефрита и бонуса за победу над демоном ниже ${threshold}%.`, "danger");
             }
             // События Давления Дао (лорные)
             if (typeof DAO_PRESSURE_EVENTS !== "undefined" && daoPath && DAO_PRESSURE_EVENTS[daoPath]) {
                 const pressureText = getDaoPressureText(this, daoPath, this.daoLevel);
-                if (pressureText) addLog(pressureText, "event");
+                if (pressureText) addLog(pressureText, "event", { important: true });
             }
         }
     },
 
-    getSectBonus(effectKey) {
-        if (!this.sect) return 0;
-        const sect = SECTS.find(s => s.id === this.sect.id);
-        if (!sect || !sect.dao || !sect.dao[effectKey]) return 0;
+    getMasteredSectTechniques() {
+        // Зеркало занимает одно место независимо от выбранного отражения.
+        return this.getSectTechniques().filter(t => this.isTechEquipped(t.id) && this.isMasteredTechnique(t));
+    },
 
+    getGeniusMasteryBonus() {
+        if (!this.sect || this.prestige.lastBody !== "sect_genius") return 0;
+        const perTechnique = this.getActiveBodyPerks().masteryBonus;
+        if (!perTechnique) return 0;
+        return perTechnique * Math.min(2, this.getMasteredSectTechniques().length);
+    },
+
+    getSectBonus(effectKey) {
+        const path = this.getSectPathBonus(effectKey);
+        return effectKey === "breakthroughBonus" ? path + this.getGeniusMasteryBonus() : path;
+    },
+
+    getSectPathBonus(effectKey) {
+        if (!this.sect) return 0;
         const daoValue = this.getDaoBonus(this.sect.id, effectKey);
-        return daoValue;
+        return this.sect.id === "hidden_hermit" ? daoValue + this.getHiddenSectBonus(effectKey) : daoValue;
     },
 
     // === ЗАДАНИЯ ===
@@ -642,9 +695,6 @@ Object.assign(game, {
             if (m.cost.essence) this.daoEssence -= m.cost.essence;
         }
 
-        // Запомнить старый ранг до добавления вклада
-        const oldRankIdx = this.getSectRankIndex();
-
         // Вклад масштабируется с рангом и телом; предметные награды не умножаются.
         const rewardParts = [];
         if (reward.contribution) {
@@ -660,8 +710,10 @@ Object.assign(game, {
             this.pills += reward.pills;
             rewardParts.push(formatCountedReward(reward.pills, "pills"));
         }
+        let important = false;
         if (reward.daoScroll) {
             const added = this.addDaoScroll(reward.daoScroll);
+            important = added > 0;
             if (added > 0) rewardParts.push(formatCountedReward(added, "scrolls") + " Воли Дао");
         }
         const artifactReward = this.getSectMissionArtifactReward(m);
@@ -669,19 +721,17 @@ Object.assign(game, {
             const art = this.generateArtifact(artifactReward.tier);
             if (art && this.addArtifact(art)) {
                 this.flags[artifactReward.flag] = true;
+                important ||= artifactReward.firstReward;
                 rewardParts.push(`артефакт: ${art.name}`);
             }
         }
         // Старые сохранения содержат в m.text просьбу. Исход определяем по заданию и его реальной проверке.
         const outcome = m.check?.combatExpeditions
-            ? "Вы вернулись с победой. Старейшины Ордена отметили на карте безопасный путь через опасное царство."
+            ? "Вы вернулись с победой и вырезали вторую зарубку. Старший дозора нанизал дощечку на шнур рядом с остальными."
             : SECT_COUNCIL_STORIES[this.sect?.id]?.[m.templateId]?.outcome
                 || SECT_MISSION_TEMPLATES[m.templateId]?.outcome || "Поручение выполнено.";
-        addLog(rewardParts.length ? `${outcome} ${rewardParts.join(", ")}.` : outcome, "reward");
-
-        // Проверка повышения ранга (после добавления вклада)
-        const newRankIdx = this.getSectRankIndex();
-        this._applySectRankPromotion(oldRankIdx, newRankIdx);
+        addLog(rewardParts.length ? `${outcome} ${rewardParts.join(", ")}.` : outcome, "reward", { important });
+        if (reward.contribution && this.getSectRankIndex() > this.sect.rank) this._syncSectRank();
 
         // Дао прогресс от задания секты (+3-8%)
         if (this.realmIndex >= 3) {
@@ -709,7 +759,7 @@ Object.assign(game, {
             if (this.sectMissionTimer <= 0) {
                 this.generateSectMissions();
                 this.sectMissionTimer = this.getSectMissionCooldown();
-                addLog("Испытательный срок окончен. Задания секты доступны!", "event");
+                addLog("Испытательный срок окончен. Задания секты доступны!", "event", { important: true });
                 updateUI();
             }
             return;

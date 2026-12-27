@@ -45,7 +45,7 @@ test('Бонусы скорости техник и Дао одинаково у
     }
 });
 
-test('Смена Пути по-прежнему обнуляет Дао, затем Скрытая растёт обычным темпом', () => {
+test('Смена Пути обнуляет Дао, затем Скрытая втрое быстрее доходит до рекорда прежней школы', () => {
     const ctx = createContext();
     ctx.run(`game.realmIndex=7;game.subLevel=1;game.prestige.totalRebirths=3;
         game.sect={id:'jade_purity',rank:0,contribution:0};
@@ -55,19 +55,24 @@ test('Смена Пути по-прежнему обнуляет Дао, зат�
     assert.equal(ctx.run('game.prestige.daoLevels.jade_purity'), 16);
     assert.equal(ctx.run("game.joinSect('hidden_hermit')"), true);
     assert.equal(ctx.run('game.daoLevel'), 0);
+    assert.equal(ctx.run('game.getHiddenDaoLimit()'), 16);
+    near(practiceYear(ctx, 'fate'), 9);
+    ctx.run('game.daoLevel=15');
+    near(practiceYear(ctx, 'fate'), 9);
+    ctx.run('game.daoLevel=16');
     near(practiceYear(ctx, 'fate'), 3);
 });
 
-test('Круг Подавления Демонов останавливается на достаточных 80 процентных пунктах', () => {
+test('Круг Подавления Демонов снижает предельный риск с 80% до 55%', () => {
     const ctx = createContext();
     ctx.run(`game.realmIndex=14;game.daoLevel=20;game.stones=100000;
         game.selectedFormations=['wardCircle'];game.formations.wardCircle=15;
         game.getBreakthroughChance=()=>0.01;`);
     assert.equal(ctx.run("game.buyFormation('wardCircle')"), true);
     assert.equal(ctx.run('game.formations.wardCircle'), 16);
-    near(ctx.run("game.getFormationBonus('demonReduction')"), 0.80);
+    near(ctx.run("game.getFormationBonus('demonReduction')"), 0.25);
     near(ctx.run('game.getDemonChance()'), 0.80);
-    near(ctx.run('game.getEffectiveDemonChance()'), 0);
+    near(ctx.run('game.getEffectiveDemonChance()'), 0.55);
     const stones = ctx.run('game.stones');
     assert.equal(ctx.run("game.buyFormation('wardCircle')"), false);
     assert.equal(ctx.run('game.formations.wardCircle'), 16);

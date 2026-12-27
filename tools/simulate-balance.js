@@ -33,37 +33,31 @@ function simulate(seed = 12345, { quiet = false } = {}) {
         }
 
         function manageAdventures() {
+            if (game.expedition) return;
             for (const rumor of [...game.adventureRumors]) {
-                if (game.activeAdventures.length < 1) game.acceptAdventure(rumor.id);
+                if (game.activeAdventures.length || game.acceptAdventure(rumor.id)) break;
             }
-            for (const adventure of [...game.activeAdventures]) {
-                if (!adventure.awaitingChoice) continue;
-                const definition = ADVENTURES.find(a => a.id === adventure.id);
-                const choices = definition?.steps[adventure.currentStep]?.choices || [];
-                const index = choices.findIndex(c => {
-                    const cost = typeof c.cost === 'function' ? c.cost(adventure.flags) : c.cost;
-                    return !cost || (
-                        (!cost.stones || game.stones >= cost.stones) &&
-                        (!cost.essence || game.daoEssence >= cost.essence) &&
-                        (!cost.pills || game.pills >= cost.pills) &&
-                        (!cost.dust || game.artifactDust >= cost.dust)
-                    );
-                });
-                const activeIndex = game.activeAdventures.indexOf(adventure);
-                if (index >= 0 && activeIndex >= 0) game.chooseAdventureOption(activeIndex, index);
+            const adventure = game.activeAdventures[0];
+            if (!adventure?.awaitingChoice) return;
+            const definition = ADVENTURES.find(a => a.id === adventure.id);
+            // За один визит пройти доступные мгновенные шаги. Платные и закрытые
+            // варианты проверяет сама игра до списания ресурсов.
+            for (let i=0; i<definition.steps.length && game.activeAdventures[0] === adventure && adventure.awaitingChoice; i++) {
+                const choices = definition.steps[adventure.currentStep].choices;
+                if (!choices.some((_, index) => game.chooseAdventureOption(0, index))) break;
             }
         }
 
+        let setbacks;
         function act() {
             if (!game.sect && game.canJoinSect('jade_purity')) game.joinSect('jade_purity');
             const requiredDao = game.getRequiredDaoLevel();
             if (game.canBreakthrough() && (game.realmIndex < 3 || !game.sect || game.daoLevel >= requiredDao)) {
-                game.breakthrough();
+                if (game.breakthrough().result === 'demon') setbacks++;
             }
-            const daoActivity = SECTS.find(s => s.id === game.sect?.id)?.daoActivity || 'dao';
-            const training = Array.isArray(daoActivity) ? daoActivity[0] : daoActivity;
-            game.setActivity(game.qi < game.qiNeeded() ? 'meditation' :
-                game.daoLevel < requiredDao ? training : game.strength < game.spirit ? 'body' : 'dao');
+            // Бот вручную тренируется в пути, даже если потратил ци на прорыв.
+            game.setActivity(!game.expedition && game.qi < game.qiNeeded() ? 'meditation' :
+                game.daoLevel < requiredDao ? game.getSectPracticeActivity() : game.strength < game.spirit ? 'body' : 'dao');
             for (let i=0; i<game.sectMissions.length; i++) game.completeSectMission(i);
             if (game.characterAge() % 5 === 0) {
                 manageArtifacts();
@@ -77,7 +71,7 @@ function simulate(seed = 12345, { quiet = false } = {}) {
                 if (game.pills > 0 && game.qi < game.qiNeeded() * .7) game.usePill();
             }
             // После похода игрок оставляет время на медитацию: в царстве ци не растёт.
-            if (!game.expedition && game.realmIndex >= 2 && game.qi >= game.qiNeeded()) {
+            if (!game.isTravelBusy() && game.realmIndex >= 2 && game.qi >= game.qiNeeded()) {
                 const locations = LOCATIONS.filter(loc => game.canStartExpedition(loc.id) &&
                     game.getCombatPower() >= game.getEffectiveDangerLevel(loc));
                 locations.sort((a,b) => b.minRealm-a.minRealm || b.rewards.essence?.max/b.duration-a.rewards.essence?.max/a.duration);
@@ -90,6 +84,7 @@ function simulate(seed = 12345, { quiet = false } = {}) {
     const rows = [];
     for (let life=1; life<=4; life++) {
         ctx.run(`
+            setbacks = 0;
             for (let year=0; year<1000 && !game.gameOver; year++) {
                 act();
                 for (let tick=0; tick<25; tick++) game.tick();
@@ -98,6 +93,7 @@ function simulate(seed = 12345, { quiet = false } = {}) {
             }
         `);
         const row = ctx.run(`({age:game.characterAge(), realm:game.realmIndex, sub:game.subLevel,
+            peakRealm:game.getLifePeakRealm(), setbacks,
             stones:Math.floor(game.stones), essence:Math.floor(game.daoEssence), dust:Math.floor(game.artifactDust),
             pills:game.pills, scrolls:game.daoScrolls, karma:game.calculateKarma(game.gameOver),
             totalKarma:game.prestige.karma+game._getTotalKarmaSpent(), body:game.prestige.lastBody,
@@ -110,7 +106,8 @@ function simulate(seed = 12345, { quiet = false } = {}) {
             game.beginRebirth(game.gameOver);
             const nextBody = ['alchemist_heir','merchant_son','peasant'].find(id => game.isBodyUnlocked(id));
             // Покупки оплачены только заработанной кармой, начисление один раз.
-            for (const id of ['wealth','pathMemory','memory','statSpeed','enlightenment']) game.buyKarmaUpgrade(id);
+            // Сохраняем две попытки вложиться в ци после объединения покупок.
+            for (const id of ['wealth','pathMemory','memory','enlightenment','enlightenment']) game.buyKarmaUpgrade(id);
             game.rebirth(nextBody, game.gameOver);
             const root = [...game.getAvailableRoots()].sort((a,b) => b.qiMultiplier-a.qiMultiplier)[0];
             game.selectSpiritualRoot(root.id);

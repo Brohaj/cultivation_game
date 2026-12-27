@@ -19,7 +19,7 @@ function _v2ArtifactEffectLabel(effect) {
     const labels = {
         strength: "Сила", spirit: "Дух", combatPower: "Боевая мощь", qi: "Скорость накопления ци",
         qiRetention: "Сохранение ци при провале", lifespan: "Продолжительность жизни",
-        techXpSpeed: "Скорость обучения", statXpSpeed: "Усиление медитации", luck: "Удача",
+        techXpSpeed: "Скорость обучения", luck: "Удача",
         breakthroughBonus: "Шанс прорыва", stoneIncome: "Доход камней", expeditionSpeed: "Скорость походов",
         pillEffect: "Эффект пилюль", demonReduction: "Снижение риска внутреннего демона", dangerReward: "Награды за опасные походы",
         timeSpeed: "Скорость времени", daoSpeed: "Скорость изучения Дао", karmaBonus: "Карма за жизнь"
@@ -35,7 +35,7 @@ function _v2FusionGradeName(level) {
 function _v2ArtifactShortEffects(effects, limit = 2) {
     const names = {
         strength: "Сила", spirit: "Дух", combatPower: "Бой", qi: "Ци", lifespan: "Жизнь",
-        luck: "Удача", techXpSpeed: "Обучение", statXpSpeed: "Медитация", daoSpeed: "Путь",
+        luck: "Удача", techXpSpeed: "Обучение", daoSpeed: "Путь",
         breakthroughBonus: "Прорыв", qiRetention: "Сохранение ци", pillEffect: "Пилюли",
         dangerReward: "Добыча", karmaBonus: "Карма", expeditionSpeed: "Походы",
         timeSpeed: "Время", demonReduction: "Защита", stoneIncome: "Камни"
@@ -81,8 +81,8 @@ function renderArtifacts() {
     currSection.hidden = !(game.enhanceFailstacks > 0 || scrollCount > 0 || scrollsUsed > 0);
     currSection.innerHTML = `<div class="currency-row">
         <span id="v2-artifact-fail-bonus-wrap" class="currency-item" ${game.enhanceFailstacks > 0 ? "" : "hidden"} title="Растёт при неудаче, сбрасывается при успехе.">Бонус к заточке <b id="v2-artifact-fail-bonus">+${game.enhanceFailstacks * 2}%</b></span>
-        ${scrollCount > 0 ? `<button class="btn btn-small btn-scroll v2-resource-scrolls" onclick="useDaoScrollUI()" ${!closedLife && scrollsUsed < 10 ? "" : "disabled"} title="Расходует один свиток: +2 процентных пункта к шансу заточки до следующего успеха. Применено ${scrollsUsed}/10."><span class="currency-icon" aria-hidden="true">✧</span> Свиток +2%</button>` : ""}
-        <span id="v2-artifact-scroll-bonus" class="v2-artifact-scroll-count v2-resource-scrolls" ${scrollsUsed > 0 ? "" : "hidden"} title="Применено ${scrollsUsed}/10 свитков. Бонус сохраняется при провале и сбрасывается при успехе.">✧ Свитки +${scrollsUsed * 2}%</span>
+        ${scrollCount > 0 ? `<button class="btn btn-small btn-scroll v2-resource-scrolls" onclick="useDaoScrollUI()" ${!closedLife && scrollsUsed < 10 ? "" : "disabled"} title="До первой удачной заточки. Применено ${scrollsUsed}/10."><span class="currency-icon" aria-hidden="true">✧</span> Свиток +2%</button>` : ""}
+        <span id="v2-artifact-scroll-bonus" class="v2-artifact-scroll-count v2-resource-scrolls" ${scrollsUsed > 0 ? "" : "hidden"} title="Применено ${scrollsUsed}/10 свитков. До первой удачной заточки.">✧ Свитки +${scrollsUsed * 2}%</span>
     </div>`;
     container.appendChild(currSection);
 
@@ -95,7 +95,7 @@ function renderArtifacts() {
         const slotName = ARTIFACT_SLOT_NAMES[slot];
         if (art) {
             slotEl.type = "button";
-            slotEl.title = `${slotName}: ${art.name}. Выбрать предмет.`;
+            slotEl.title = `${slotName}: ${art.name}. ${art.secondBreath ? secondBreathDescription() : "Выбрать предмет."}`;
             slotEl.addEventListener("click", () => selectArtifactForForge(art.id));
             slotEl.innerHTML = `<span class="artifact-slot-label">${_v2ArtifactTypeIcon(slot)} ${slotName}</span><span class="artifact-name">${art.name} ${_getGradeBadgeHtml(art)}</span>`;
         } else {
@@ -126,8 +126,8 @@ function renderArtifacts() {
         const isEquipped = game.equippedArtifacts[art.slot]?.id === art.id;
         const isSelected = art.id === _selectedArtifactId;
         const effects = game.getArtifactEffectNames(art);
-        const effectsText = effects.map(_v2ArtifactEffectLabel).join(", ");
-        const shortEffectsText = _v2ArtifactShortEffects(effects);
+        const effectsText = art.secondBreath ? secondBreathDescription() : effects.map(_v2ArtifactEffectLabel).join(", ");
+        const shortEffectsText = art.secondBreath ? "Защита при смертельном откате" : _v2ArtifactShortEffects(effects);
         const tierData = ARTIFACT_TIERS[art.tier];
         const row = document.createElement("div");
         row.className = `artifact-row art-tier-${art.tier}${isSelected ? " artifact-row-selected" : ""}${isEquipped ? " artifact-row-equipped" : ""}`;
@@ -156,6 +156,7 @@ function renderArtifacts() {
     const selected = sorted.find(art => art.id === _selectedArtifactId);
     if (selected) forge.classList.add(`art-tier-${selected.tier}`);
     forge.innerHTML = _buildForgePanel();
+    _updateEnhanceAvailability(forge);
     forge.querySelectorAll("details[data-artifact-detail]").forEach(detail => {
         detail.open = _v2ArtifactDetails.get(detail.dataset.artifactDetail) || false;
     });
@@ -173,6 +174,48 @@ function renderArtifacts() {
         nextFocus?.focus({preventScroll: true});
     }
 }
+
+// Подсказку и доступность считаем вместе, в том числе при поступлении ресурсов.
+// Нативная отключённая кнопка не получает фокус, поэтому подсказку открывает и обёртка.
+function _updateEnhanceAvailability(panel) {
+    if (!panel || _v2EnhancePending) return;
+    const buttons = panel.querySelector(".enhance-buttons");
+    if (!buttons) return;
+    const art = game.artifacts.find(item => item.id === _selectedArtifactId);
+    const cost = game.getEnhanceCost(art);
+    const closed = !!(game.gameOver || game.pendingRebirth || !cost);
+    const missing = [];
+    if (!closed) {
+        if (game.daoEssence < cost.essence) missing.push(countedResource(cost.essence - game.daoEssence, "essence"));
+        if (game.artifactDust < cost.dust) missing.push(countedResource(cost.dust - game.artifactDust, "dust"));
+    }
+    for (const button of buttons.querySelectorAll("button")) {
+        const protectedAttempt = button.classList.contains("btn-crone");
+        const useGuard = button.classList.contains("btn-moon-guard");
+        const needed = missing.slice();
+        if (!closed && useGuard && !game.getMoonSupply("guard")) needed.push("эликсира защиты заточки");
+        if (!closed && protectedAttempt && !useGuard && game.stones < cost.croneStones) {
+            const stones = cost.croneStones - game.stones;
+            needed.push(`${stones} ${_plural(stones, "камня", "камней", "камней")}`);
+        }
+        const disabled = closed || needed.length > 0;
+        const last = needed.pop();
+        const text = last ? `Не хватает ${needed.length ? needed.join(", ") + " и " : ""}${last}.` : "";
+        const anchor = button.parentElement;
+        const tip = anchor.querySelector(".stat-tip");
+        if (tip.textContent !== text) tip.textContent = text;
+        if (button.disabled !== disabled) button.disabled = disabled;
+        const tabIndex = text ? 0 : -1;
+        if (anchor.tabIndex !== tabIndex) anchor.tabIndex = tabIndex;
+        if (protectedAttempt) {
+            const title = disabled ? "" : useGuard
+                ? "Одна доза заменит камни при любом исходе. Шанс успеха не меняется."
+                : "Камни защищают уровень. Шанс успеха не меняется.";
+            if (button.title !== title) button.title = title;
+        }
+    }
+}
+
 // Панель заточки — всегда видна, меняется только содержимое
 function _buildForgePanel() {
     if (!_selectedArtifactId) return '<p class="empty-msg">Выберите артефакт</p>';
@@ -181,7 +224,8 @@ function _buildForgePanel() {
 
     const tierData = ARTIFACT_TIERS[art.tier];
     const effects = game.getArtifactEffectNames(art);
-    const effectsText = effects.map(e => `<span class="forge-effect">${_v2ArtifactEffectLabel(e)}</span>`).join(" ");
+    const effectsText = art.secondBreath ? secondBreathDescription()
+        : effects.map(e => `<span class="forge-effect">${_v2ArtifactEffectLabel(e)}</span>`).join(" ");
     const gradeBadge = _getGradeBadgeHtml(art);
     const isEquipped = game.equippedArtifacts[art.slot]?.id === art.id;
     const replacing = !isEquipped && game.equippedArtifacts[art.slot];
@@ -205,7 +249,7 @@ function _buildForgePanel() {
                 ? `<button class="btn btn-small btn-unequip" onclick="unequipArtifactUI('${art.slot}')" ${disabled}>Снять</button>`
                 : `<button class="btn btn-small btn-equip" onclick="equipArtifactUI('${art.id}')" ${disabled}>${replacing ? "Заменить" : "Надеть"}</button>`
             }
-            ${!isEquipped
+            ${!isEquipped && art.secondBreath !== true
                 ? `<button class="btn btn-small btn-disassemble" onclick="disassembleArtifactUI('${art.id}')" ${disabled} title="${_disassembleTitle(disReward)}">Разобрать…</button>`
                 : ""
             }
@@ -213,31 +257,45 @@ function _buildForgePanel() {
     </div>`;
 
     if (closedLife) html += '<p class="empty-msg">Жизнь завершена. Снаряжение больше нельзя менять.</p>';
+    if (art.secondBreath === true) return html;
 
     // Заточка
     if (enhanceCost) {
-        const canEnhance = !closedLife && game.daoEssence >= enhanceCost.essence && game.artifactDust >= enhanceCost.dust;
-        const canCrone = enhanceCost.croneStones > 0 && game.stones >= enhanceCost.croneStones;
+        const guards = game.getMoonSupply("guard");
         const perks = game.getActiveBodyPerks();
         const downgradeChance = perks.safeEnhance && art.enhance <= perks.safeEnhance ? 0 : getEnhanceDowngradeChance(art.enhance) * (1 - (perks.downgradeReduction || 0));
-        const downgradeHint = downgradeChance > 0 ? `При провале: ${(downgradeChance * 100).toFixed(1)}% риск потери уровня` : "При провале уровень сохраняется";
+        const downgradeHint = downgradeChance > 0 ? `При провале: ${formatUiPercent(downgradeChance * 100)} риск потери уровня` : "При провале уровень сохраняется";
         const nextMultiplier = game.getEnhanceMult(art.enhance + 1) * game.getTranscendMult(t);
         const nextEffects = effects.map(effect => ({ ...effect, value: Math.round(art.effects[effect.key] * nextMultiplier * 10) / 10 }));
         html += `
             <div class="enhance-section">
                 <div class="enhance-info">
-                    <span class="enhance-chance ${enhanceChance >= 0.5 ? 'chance-good' : enhanceChance >= 0.25 ? 'chance-mid' : 'chance-low'}">Успех: ${(enhanceChance * 100).toFixed(1)}%</span>
+                    <span tabindex="0" class="enhance-chance stat-with-tip ${enhanceChance >= 0.5 ? 'chance-good' : enhanceChance >= 0.25 ? 'chance-mid' : 'chance-low'}">Успех: ${formatUiPercent(enhanceChance * 100)}<span id="tip-enhance" class="stat-tip"></span></span>
                     <span class="enhance-cost">Цена: <span class="v2-resource-essence">✦ ${enhanceCost.essence} эссенции</span> + <span class="v2-resource-dust">◆ ${enhanceCost.dust} пыли</span></span>
-                    <span class="enhance-downgrade-hint">${downgradeHint}. Материалы расходуются всегда.</span>
+                    <span class="enhance-downgrade-hint">${downgradeHint}. Материалы расходуются при любом исходе.</span>
                 </div>
-                <div class="enhance-buttons">
-                    <button class="btn btn-small btn-enhance" onclick="enhanceArtifactUI('${art.id}', false)" ${canEnhance ? "" : "disabled"}>
-                        Заточить \u2192 +${art.enhance + 1}
-                    </button>
-                    ${enhanceCost.croneStones > 0 ? `
-                        <button class="btn btn-small btn-crone" onclick="enhanceArtifactUI('${art.id}', true)" ${canEnhance && canCrone ? "" : "disabled"} title="Уровень не упадёт при провале. Шанс успеха не меняется. Камни, эссенция и пыль расходуются при любом результате.">
-                            Без потери уровня · <span class="v2-resource-stones">◇ ${enhanceCost.croneStones} камней</span>
+                <div class="enhance-buttons" data-tooltip-group>
+                    <div class="stat-with-tip" id="v2-enhance-action" role="group" aria-labelledby="v2-enhance-button">
+                        <button class="btn btn-small btn-enhance" id="v2-enhance-button" onclick="enhanceArtifactUI('${art.id}', false)" disabled>
+                            Заточить \u2192 +${art.enhance + 1}
                         </button>
+                        <span class="stat-tip"></span>
+                    </div>
+                    ${enhanceCost.croneStones > 0 ? `
+                        <div class="stat-with-tip" id="v2-crone-action" role="group" aria-labelledby="v2-crone-button">
+                            <button class="btn btn-small btn-crone" id="v2-crone-button" onclick="enhanceArtifactUI('${art.id}', true)" disabled>
+                                Без потери уровня · <span class="v2-resource-stones">◇ ${enhanceCost.croneStones} камней</span>
+                            </button>
+                            <span class="stat-tip"></span>
+                        </div>
+                    ` : ""}
+                    ${guards && downgradeChance > 0 ? `
+                        <div class="stat-with-tip" id="v2-guard-action" role="group" aria-labelledby="v2-guard-button">
+                            <button class="btn btn-small btn-crone btn-moon-guard" id="v2-guard-button" onclick="enhanceArtifactUI('${art.id}', true, true)" disabled>
+                                Без потери уровня · ${MOON_BATCHES.guard.name} (1 из ${guards})
+                            </button>
+                            <span class="stat-tip"></span>
+                        </div>
                     ` : ""}
                 </div>
                 <p class="v2-artifact-preview">После заточки: ${_v2ArtifactShortEffects(nextEffects, nextEffects.length)}</p>
@@ -254,16 +312,16 @@ function _buildForgePanel() {
     // Слияние
     if (t < TRANSCEND_MAX && (t > 0 || !enhanceCost)) {
         const candidates = game.getFusionCandidates(art.id);
-        const baseCost = TRANSCEND_COST[t];
-        const discount = game.getActiveBodyPerks().fusionDiscount || 0;
-        const cost = { essence: Math.ceil(baseCost.essence * (1 - discount)), dust: Math.ceil(baseCost.dust * (1 - discount)) };
-        const canAfford = !closedLife && game.daoEssence >= cost.essence && game.artifactDust >= cost.dust;
+        const cost = game.getFusionCost(art);
+        const extracts = game.getMoonSupply("extract");
+        const canAfford = game.canFuseArtifact(art.id);
         const nextName = _v2FusionGradeName(t + 1);
         const needEnhance = t === 0;
         html += `
             <div class="fusion-section">
                 <div class="fusion-header">Слияние \u2192 ${nextName}</div>
-                <div class="fusion-cost">Цена: <span class="v2-resource-essence">✦ ${cost.essence} эссенции</span> + <span class="v2-resource-dust">◆ ${cost.dust} пыли</span></div>
+                <div class="fusion-cost">Цена: <span class="v2-resource-essence">✦ ${cost.essence} эссенции</span> + <span class="v2-resource-dust">◆ ${cost.dust} пыли</span> + ${MOON_BATCHES.extract.name} ×${cost.extract} (в запасе ${extracts})</div>
+                ${extracts || closedLife ? "" : '<p class="v2-action-warning">Для каждого слияния нужен один экстракт. В Лунном Озере можно распечатать партию сразу или передать её в следующую жизнь.</p>'}
         `;
         if (candidates.length > 0) {
             const candidate = candidates.find(item => item.id === _v2FusionChoices.get(art.id)) || candidates[0];
@@ -272,7 +330,7 @@ function _buildForgePanel() {
             html += `<label class="v2-fusion-choice" for="v2-artifact-fusion-choice">Второй предмет<select id="v2-artifact-fusion-choice" ${disabled} onchange="_setV2FusionChoice('${art.id}', this.value)">${candidates.map(item => `<option value="${item.id}" ${item.id === candidate.id ? "selected" : ""}>${item.name} · ${ARTIFACT_TIERS[item.tier].name} ${_getArtifactGradeText(item)}${game.equippedArtifacts[item.slot]?.id === item.id ? " · надет" : ""}</option>`).join("")}</select></label>
                 <p class="v2-action-warning fusion-victim">«${candidate.name}» исчезнет навсегда${equippedVictim ? "; сейчас надет" : ""}. Заточка основного предмета сохранится.</p>
                 <button class="btn btn-small btn-fuse" onclick="fuseArtifactUI('${art.id}','${candidate.id}')" ${canAfford ? "" : "disabled"}>Слить, уничтожив второй предмет</button>
-                ${canAfford ? "" : '<span class="fusion-no-candidates">Недостаточно материалов</span>'}`;
+                ${canAfford || closedLife || !extracts ? "" : '<span class="fusion-no-candidates">Недостаточно материалов</span>'}`;
         } else if (candidates.length === 0) {
             const needText = needEnhance
                 ? `нужен ещё один +10 артефакт`
@@ -372,13 +430,13 @@ function unequipArtifactUI(slot) {
     updateUI();
 }
 
-function enhanceArtifactUI(artifactId, useCrone) {
+function enhanceArtifactUI(artifactId, useCrone, useGuard = false) {
     if (game.gameOver || game.pendingRebirth) return;
     if (_v2EnhancePending) return;
     const panel = document.querySelector(".artifact-forge-panel");
-    const result = game.enhanceArtifact(artifactId, useCrone);
+    const result = game.enhanceArtifact(artifactId, useCrone, useGuard);
     if (result.reason) {
-        const msgs = { essence: "Недостаточно эссенции!", dust: "Недостаточно пыли!", stones: "Недостаточно камней для защиты!", max: "Максимальная заточка!" };
+        const msgs = { essence: "Недостаточно эссенции!", dust: "Недостаточно пыли!", stones: "Недостаточно камней для защиты!", guard: "Нет эликсира защиты заточки.", max: "Заточка недоступна." };
         addLog(msgs[result.reason] || "Не удалось заточить.", "danger");
         renderArtifacts();
         updateUI();
@@ -525,13 +583,15 @@ function _disassembleRewards(reward, compact = false) {
 
 // Тренировка меняет уровень и свободное место между годовыми перерисовками.
 // Меняем только текст наград, не заменяя кнопку под курсором.
-function updateDisassemblePreviews() {
+function updateArtifactPreviews() {
     const popup = document.getElementById("bulk-disassemble-popup");
     if (popup) {
         if (game.gameOver || game.pendingRebirth || popup._profile !== game.prestige) closeBulkDisassembleMenu();
         else _updateBulkDisassembleRows(popup);
     }
-    if (game.sect?.id !== "moon_lake" || !document.getElementById("tab-artifacts")?.classList.contains("active")) return;
+    if (!document.getElementById("tab-artifacts")?.classList.contains("active")) return;
+    _updateEnhanceAvailability(document.querySelector(".artifact-forge-panel"));
+    if (game.sect?.id !== "moon_lake") return;
     const button = document.querySelector(".forge-actions .btn-disassemble");
     if (!button || button.disabled) return;
     const art = game.artifacts.find(a => a.id === _selectedArtifactId);
@@ -555,7 +615,7 @@ function cancelDisassembleUI() {
 function disassembleArtifactUI(artifactId, confirmed) {
     if (game.gameOver || game.pendingRebirth) { cancelDisassembleUI(); return; }
     const art = game.artifacts.find(a => a.id === artifactId);
-    if (!art) return;
+    if (!art || art.secondBreath === true) return;
 
     if (!confirmed) {
         const panel = document.querySelector(".artifact-forge-panel");
@@ -619,7 +679,6 @@ function openBulkDisassembleMenu() {
         <div class="bulk-popup">
             <div class="bulk-popup-header">Разбор артефактов</div>
             <div class="bulk-popup-hint">Надетые, заточённые, прошедшие слияние и божественные предметы сохранятся. Остальные выбранные предметы исчезнут навсегда.</div>
-            ${game.sect?.id === "moon_lake" ? '<div class="bulk-popup-hint">Разбор идёт по порядку в инвентаре. Новый уровень Дао усиливает добычу со следующего предмета.</div>' : ""}
             <div class="bulk-rows">${rows}</div>
             <button class="btn btn-small btn-secondary bulk-popup-close" onclick="closeBulkDisassembleMenu()">Закрыть (Esc)</button>
         </div>

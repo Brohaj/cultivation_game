@@ -46,19 +46,58 @@ const {chromium} = require('playwright');
             await fresh();
             await page.evaluate(() => {game.pills=110; game.refinedPills=0; updateUI();});
             await page.locator('#v2-pill-amount').selectOption('10');
+            assert.equal(await row().locator('.pill-count').innerText(),'110 шт.');
             const before=await page.evaluate(() => ({gain:game.getPillQi(1),dust:game.artifactDust,
                 count:game.getRefineCount(),cost:game.getRefineCost(1)}));
             await clickAcrossRefresh(row().getByRole('button',{name:'Принять',exact:true}),'updateTickUI');
             assert.deepEqual(await page.evaluate(() => ({pills:game.pills,qi:game.qi})),{pills:100,qi:10*before.gain});
+            assert.equal(await row().locator('.pill-count').innerText(),'100 шт.');
             await clickAcrossRefresh(row().getByRole('button',{name:'Очистить',exact:true}));
             assert.deepEqual(await page.evaluate(() => ({pills:game.pills,refined:game.refinedPills,dust:game.artifactDust})),
                 {pills:100-10*before.count,refined:10,dust:before.dust-10*before.cost});
+            assert.deepEqual(await page.locator('#pill-table .pill-count').allInnerTexts(),
+                [`${100-10*before.count} шт.`, '10 шт.']);
             assert.equal(await page.locator('#v2-pill-amount').inputValue(),'10');
             await page.evaluate(() => {game.qi=game.qiNeeded()-1; updateUI();});
             const remaining=await page.evaluate(() => game.pills);
             await clickAcrossRefresh(row().getByRole('button',{name:'Принять',exact:true}),'updateTickUI');
             assert.equal(await page.evaluate(() => game.pills),remaining-1,'Пакет останавливается после заполнения ци');
             assert.equal(await row().getByRole('button',{name:'Принять',exact:true}).isDisabled(),true);
+        });
+
+        await check('Запас пилюль виден рядом с действиями на ПК и телефоне, в том числе после последней пилюли',async () => {
+            await fresh();
+            await page.evaluate(() => { game.pills=1; window.v2PillAmount=1; updateUI(); });
+            const stock=page.getByRole('group',{name:'Пилюля ци'}).locator('.pill-count');
+            await clickAcrossRefresh(row().getByRole('button',{name:'Принять',exact:true}));
+            assert.equal(await stock.isVisible(),true);
+            assert.equal(await stock.innerText(),'0 шт.');
+            assert.equal(await row().locator('button:enabled').count(),0);
+            await page.evaluate(() => {
+                game.pills=123456; game.refinedPills=12; game.spiritualPills=4; game.heavenlyPills=1;
+                game.prestige.lastBody='alchemist_heir'; game.prestige.bodyAscensions.alchemist_heir=3;
+                game._autoRefineEnabled=false; window.v2PillAmount=100;
+                updateTickUI();
+            });
+            assert.deepEqual(await page.locator('#pill-table .pill-count').allInnerTexts(),
+                ['123456 шт.', '12 шт.', '4 шт.', '1 шт.']);
+            assert.equal(await row().getByRole('button',{name:'Принять',exact:true}).isEnabled(),true);
+            const viewport=page.viewportSize();
+            for (const width of [1150,390]) {
+                await page.setViewportSize({width,height:720});
+                assert.equal(await stock.isVisible(),true);
+                assert.ok(await page.locator('#v2-supplies').evaluate(panel => {
+                    const title=panel.querySelector('h3').getBoundingClientRect();
+                    const batch=panel.querySelector('label').getBoundingClientRect();
+                    return panel.scrollWidth<=panel.clientWidth && (batch.top>=title.bottom || batch.left>=title.right)
+                        && [...panel.querySelectorAll('.pill-count')].every(el=>el.clientWidth>=el.scrollWidth);
+                }),`Запас и выбор количества помещаются при ширине ${width}`);
+            }
+            const autoRefine=page.getByRole('button',{name:/Автоочистка/});
+            assert.equal(await autoRefine.getAttribute('aria-pressed'),'false');
+            await clickAcrossRefresh(autoRefine,'updateTickUI');
+            assert.equal(await autoRefine.getAttribute('aria-pressed'),'true');
+            await page.setViewportSize(viewport);
         });
 
         await check('Выбор формации бесплатен; улучшение оплачивается один раз и меняет её уровень',async () => {
@@ -128,6 +167,31 @@ const {chromium} = require('playwright');
             assert.match(await page.locator('.expedition-last-items').innerText(),/ци/);
         });
 
+        await check('Поход и приключение занимают героя по очереди. Слухи видны всё время', async () => {
+            await fresh();
+            await page.evaluate(() => {
+                game.realmIndex=5;
+                game.addAdventureRumor('lost_caravan');
+                game.expeditionCompletions.spirit_forest=10;
+                game.syncEarnedDepths();
+                game.startExpedition('spirit_forest');
+                switchTab('adventures'); updateUI();
+            });
+            assert.equal(await page.locator('.adventure-rumor').count(),2);
+            assert.match(await page.locator('#adventures-list .adventure-busy').innerText(),/после возвращения/);
+            assert.equal(await page.locator('button[onclick^="acceptAdventureUI"]').count(),0);
+            await page.evaluate(() => {
+                game.years+=game.getAdjustedExpeditionDuration(); game.tickExpedition(); updateUI();
+            });
+            await clickAcrossRefresh(action("acceptAdventureUI('lost_caravan')"));
+            await page.evaluate(() => switchTab('expeditions'));
+            assert.match(await page.locator('#expeditions-list').innerText(),/завершите приключение/i);
+            assert.equal(await page.locator('button[onclick^="startExpeditionUI"]').count(),0);
+            assert.equal(await page.locator('#expedition-badge').isVisible(),false);
+            await page.evaluate(() => {game.abandonAdventure(0); updateUI();});
+            assert.ok(await action("startExpeditionUI('spirit_forest')").isEnabled());
+        });
+
         await check('Финал вознесения показывает 20 лет и сохраняет отложенную награду до срока',async () => {
             await fresh();
             await page.evaluate(() => {
@@ -155,6 +219,53 @@ const {chromium} = require('playwright');
             assert.ok(result.paid.pills>pending.pills); assert.equal(result.paid.artifacts,1); assert.deepEqual(result.again,result.paid);
         });
 
+        await check('Заточка показывает недостающие материалы при наведении, фокусе и касании',async () => {
+            await fresh();
+            function setupForge() {
+                game.stop();
+                document.querySelectorAll('.modal-overlay.active').forEach(el => el.classList.remove('active'));
+                const art=game.generateArtifact('common','weapon');
+                art.enhance=2; game.artifacts=[art];
+                const cost=game.getEnhanceCost(art);
+                game.daoEssence=cost.essence-5; game.artifactDust=cost.dust-3; game.stones=cost.croneStones-21;
+                switchTab('artifacts'); updateUI();
+            }
+            await page.evaluate(setupForge);
+            const forge=page.locator('.enhance-buttons'), normal=forge.locator('.btn-enhance');
+            const protectedButton=forge.locator('.btn-crone'), tip=page.getByRole('tooltip');
+            assert.ok(await normal.isDisabled());
+            await normal.hover();
+            assert.equal(await tip.innerText(),'Не хватает 5 эссенции и 3 пыли.');
+            const box=await forge.boundingBox(), popup=await tip.boundingBox();
+            assert.ok(popup.y>=box.y+box.height || popup.y+popup.height<=box.y,'Подсказка не закрывает кнопки');
+            await protectedButton.hover();
+            const allMissing='Не хватает 5 эссенции, 3 пыли и 21 камня.';
+            assert.equal(await tip.innerText(),allMissing);
+            await page.evaluate(()=>{ game.daoEssence+=5; game.artifactDust+=3; updateTickUI(); });
+            assert.equal(await tip.innerText(),'Не хватает 21 камня.');
+            assert.ok(await normal.isEnabled());
+            assert.ok(await protectedButton.isDisabled());
+            await page.mouse.move(1,1);
+            await normal.focus();
+            await page.keyboard.press('Tab');
+            assert.equal(await tip.innerText(),'Не хватает 21 камня.');
+            await page.keyboard.press('Escape');
+            assert.equal(await tip.count(),0);
+            await page.evaluate(()=>{ game.stones+=21; updateTickUI(); });
+            assert.ok(await protectedButton.isEnabled());
+            await normal.hover();
+            assert.equal(await tip.count(),0);
+
+            const mobile=await browser.newPage({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+            mobile.on('pageerror', error => errors.push(error.message));
+            await mobile.goto(page.url());
+            await mobile.evaluate(setupForge);
+            await mobile.locator('#v2-crone-action').tap();
+            assert.equal(await mobile.getByRole('tooltip').innerText(),allMissing);
+            assert.equal(await mobile.evaluate(()=>game.artifacts[0].enhance),2);
+            await mobile.close();
+        });
+
         await check('Заточка через настоящую кнопку платит материалы один раз и сразу показывает результат',async () => {
             await fresh();
             const cost=await page.evaluate(() => {
@@ -167,6 +278,27 @@ const {chromium} = require('playwright');
                 {level:1,essence:10000-cost.essence,dust:10000-cost.dust});
             assert.match(await page.locator('.artifact-forge-panel').innerText(),/\+1/);
             await page.waitForTimeout(1500);
+        });
+
+        await check('Защита эликсиром доступна без камней, при провале списывает ровно одну дозу',async () => {
+            await fresh();
+            await page.evaluate(() => {
+                const item = game.generateArtifact('rare','accessory');
+                item.id='moon_guard'; item.enhance=9; game.artifacts=[item];
+                game.receiveMoonBatches([{id:'guard',count:2}]);
+                game.stones=0; game.daoEssence=game.artifactDust=350;
+                Math.random=()=>.9999;
+                switchTab('artifacts'); updateUI();
+            });
+            await clickAcrossRefresh(page.locator('#art-card-moon_guard'));
+            assert.ok(await page.locator('#v2-crone-button').isDisabled());
+            const guard = page.locator('#v2-guard-button');
+            assert.ok(await guard.isEnabled());
+            await clickAcrossRefresh(guard);
+            assert.deepEqual(await page.evaluate(() => [game.getMoonSupply('guard'),game.stones,game.artifactDust,
+                game.daoEssence,game.artifacts[0].enhance,game.enhanceFailstacks]),[1,0,0,0,9,1]);
+            await page.waitForTimeout(500);
+            assert.ok(await guard.isDisabled());
         });
 
         await check('Слияние показывает и списывает скидку кузнеца, уничтожая только выбранную жертву',async () => {
@@ -183,13 +315,44 @@ const {chromium} = require('playwright');
             });
             assert.equal(costs.discount,.4);
             await clickAcrossRefresh(page.locator('#art-card-current_keep'));
+            assert.ok(await page.locator('.artifact-forge-panel .btn-fuse').isDisabled());
+            assert.match(await page.locator('.fusion-cost').innerText(),/Экстракт Слияния/);
+            await page.evaluate(() => {game.receiveMoonBatches([{id:'extract',count:1}]); renderArtifacts();});
             const price=await page.locator('.fusion-cost').innerText();
             assert.ok(price.includes(`${costs.essence} эссенции`)); assert.ok(price.includes(`${costs.dust} пыли`));
             assert.match(await page.locator('.fusion-victim').innerText(),/сейчас надет/);
             await clickAcrossRefresh(page.locator('.artifact-forge-panel .btn-fuse'));
+            assert.equal(await page.evaluate(() => game.getMoonSupply('extract')),0);
             assert.deepEqual(await page.evaluate(() => ({ids:game.artifacts.map(a=>a.id),level:game.artifacts[0].transcend,
                 enhance:game.artifacts[0].enhance,essence:game.daoEssence,dust:game.artifactDust,equipped:game.equippedArtifacts.weapon})),
                 {ids:['current_keep'],level:1,enhance:10,essence:0,dust:0,equipped:null});
+        });
+
+        await check('Пилюлю можно приберечь на следующее вознесение этой же техники',async () => {
+            await fresh();
+            await page.evaluate(() => {
+                const id='basic_breathing';
+                game.receiveMoonBatches([{id:'ascend',techId:id,count:1}]);
+                game.techLevels[id]=TECHNIQUES.find(t=>t.id===id).maxLevel;
+                game.daoEssence=80;
+                switchTab('techniques'); renderTechniques(); updateUI();
+            });
+            const card=page.locator('#tech-card-basic_breathing');
+            const without=card.locator('.btn-ascend:not(.btn-ascend-pill)');
+            const withPill=card.locator('.btn-ascend-pill');
+            assert.match(await withPill.innerText(),/0 эссенции/);
+            await clickAcrossRefresh(without);
+            assert.deepEqual(await page.evaluate(() => [game.getMoonSupply('ascend'),game.daoEssence]),[1,30]);
+            await page.waitForTimeout(2100);
+            await page.evaluate(() => {
+                game.techLevels.basic_breathing=TECHNIQUES.find(t=>t.id==='basic_breathing').maxLevel;
+                renderTechniques(); updateUI();
+            });
+            assert.ok(await without.isDisabled());
+            assert.match(await withPill.innerText(),/30 эссенции/);
+            await clickAcrossRefresh(withPill);
+            assert.deepEqual(await page.evaluate(() => [game.getMoonSupply('ascend'),game.daoEssence,
+                TECHNIQUES.find(t=>t.id==='basic_breathing').tier]),[0,0,'rare']);
         });
 
         await check('Обучение выдаёт XP сразу; активация и повышение качества закрываются после жизни',async () => {

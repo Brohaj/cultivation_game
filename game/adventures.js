@@ -20,6 +20,13 @@ Object.assign(game, {
 
     // === СЛУХИ ===
 
+    // Карта и улика появляются до стычки. При поражении номер этапа не меняется.
+    getAdventureRumorInfo(adv) {
+        const early = adv.beforeEncounter;
+        if (!early || this.flags[early.flag]) return adv;
+        return { name: early.name || adv.name, description: early.description };
+    },
+
     _getAvailableAdventureRumors() {
         return ADVENTURES.filter(adv =>
             adv.rumorSource !== "story"
@@ -86,7 +93,7 @@ Object.assign(game, {
         if (Math.random() >= chance) return false;
         const adv = available[Math.floor(Math.random() * available.length)];
         if (!this.discoverAdventureRumor(adv.id)) return false;
-        addLog(`До вас дошёл слух: "${adv.rumor}"`, "event");
+        addLog(`До вас дошёл слух: "${adv.rumor}"`, "event", { important: true });
         return true;
     },
 
@@ -127,7 +134,7 @@ Object.assign(game, {
             this.flags[key] = Math.max(1, this.flags[key] || 0);
         }
         if (!(this.flags[key] > tier) || !this.addAdventureRumor(nextId)) return false;
-        if (announce) addLog(`Походы открыли испытание «${adv.name}».`, "breakthrough");
+        if (announce) addLog(`Походы открыли испытание «${adv.name}».`, "breakthrough", { important: true });
         return true;
     },
 
@@ -158,8 +165,7 @@ Object.assign(game, {
     // === ПРИНЯТЬ ПРИКЛЮЧЕНИЕ ===
 
     acceptAdventure(adventureId) {
-        if (this.gameOver || this.pendingRebirth) return false;
-        if (this.activeAdventures.length >= 1) return false;
+        if (this.gameOver || this.pendingRebirth || this.isTravelBusy()) return false;
         const rumorIdx = this.adventureRumors.findIndex(r => r.id === adventureId);
         if (rumorIdx === -1) return false;
 
@@ -198,7 +204,7 @@ Object.assign(game, {
             completedSteps: []
         });
 
-        addLog(`Приключение начато: "${adv.name}"!`, "breakthrough");
+        addLog(`Приключение начато: "${adv.name}"!`, "breakthrough", { important: false });
         updateUI();
         return true;
     },
@@ -214,7 +220,7 @@ Object.assign(game, {
     },
 
     chooseAdventureOption(adventureIdx, choiceIdx) {
-        if (this.gameOver || this.pendingRebirth) return false;
+        if (this.gameOver || this.pendingRebirth || this.expedition) return false;
         const adventure = this.activeAdventures[adventureIdx];
         if (!adventure || !adventure.awaitingChoice) return false;
 
@@ -276,7 +282,7 @@ Object.assign(game, {
         } else if (outcome.effect) {
             const stepResults = [];
             outcome.effect(this, adventure.flags, stepResults);
-            if (stepResults.length > 0) addLog(`Награды: ${stepResults.join(", ")}`, "reward");
+            if (stepResults.length > 0) addLog(`Награды: ${stepResults.join(", ")}`, "reward", { important: true });
         }
 
         // Установить флаг
@@ -294,9 +300,9 @@ Object.assign(game, {
         });
 
         // Лог
-        addLog(`${adv.name}: ${choice.text}`, "event");
+        addLog(`${adv.name}: ${choice.text}`, "event", { important: true });
         if (!passed && outcome.failText) {
-            addLog(outcome.failText, "danger");
+            addLog(outcome.failText, "danger", { important: true });
         }
 
         // Определить следующее состояние
@@ -318,6 +324,11 @@ Object.assign(game, {
             if (dur === 0) this._advanceAdventureStep(adventureIdx, false);
         }
 
+        if (adv.id === "demon_lair" && passed && outcome.flag === "purified" && this.isSoulTainted()) {
+            this.prestige.soulTainted = false;
+            addLog("На Алтаре Кровавой Луны погасла последняя руна. Скверна покинула вашу душу.", "reward", { important: true });
+            saveGame();
+        }
         updateUI();
         return true;
     },
@@ -326,6 +337,12 @@ Object.assign(game, {
 
     tickAdventures() {
         if (this.flags.liu_pursuit) this.resumeSectCrisis();
+        // Приглашение зависит от поступка в храме, а не от случайного пула слухов.
+        if (this.flags.lotus_invitation_year <= this.years && !this.activeAdventures.length
+            && !this.flags.lotus_invited && this.addAdventureRumor("ninth_lantern")) {
+            this.flags.lotus_invited = true;
+            addLog(ADVENTURES.find(a => a.id === "ninth_lantern").rumor, "event", { important: true });
+        }
         if (this.flags.liu_sword_pending && this.hasArtifactSpace()) {
             this.grantLiuSword(this.flags.liu_sword_pending === "purified");
         }
@@ -335,12 +352,14 @@ Object.assign(game, {
             if (!adv || (!adv.condition(this) && !this.canKeepAscensionRumor(r.id))
                 || this.completedAdventures.includes(r.id)) return false;
             if (this.years - r.appearedYear >= 100 && !r.id.startsWith("ascend")) {
-                if (adv) addLog(`Слух о "${adv.name}" развеялся...`, "system");
+                addLog(`Слух о "${this.getAdventureRumorInfo(adv).name}" развеялся...`, "system");
                 return false;
             }
             return true;
         });
 
+        // Слухи продолжают жить, даже пока герой в походе.
+        if (this.expedition) return;
         // Тик активных приключений
         for (let i = this.activeAdventures.length - 1; i >= 0; i--) {
             const adventure = this.activeAdventures[i];
@@ -378,12 +397,12 @@ Object.assign(game, {
 
         if (rewards) {
             const results = this._grantAdventureRewards(rewards, adventure, outcome);
-            if (results.length > 0) addLog(`Награды: ${results.join(", ")}`, "reward");
+            if (results.length > 0) addLog(`Награды: ${results.join(", ")}`, "reward", { important: true });
             this.checkMilestones();
         }
         adventure.awaitingChoice = true;
         if (adv && announce) {
-            addLog(`${adv.name}: новый этап приключения!`, "event");
+            addLog(`${adv.name}: новый этап приключения!`, "event", { important: false });
         }
         updateUI();
     },
@@ -394,14 +413,16 @@ Object.assign(game, {
         return !!this.sect && (!this.flags.sect_crisis_sect || this.flags.sect_crisis_sect === this.sect.id);
     },
 
-    // Погоня принадлежит школе, где началось расследование. Не переносим
-    // вклад в другую школу и не блокируем остальные приключения при уходе.
-    pauseSectCrisis() {
-        if (!this.isSectCrisisHome() || !this.flags.sect_crisis_step) return;
+    // Возврата в прежнюю школу не будет. Уже заслуженный меч доставят
+    // независимо от смены школы, а незавершённое дело останется в ней.
+    endSectCrisisOnBetrayal() {
+        if (!this.isSectCrisisHome()) return;
+        const pursuit = this._parkLiuPursuit();
+        if (!this.flags.sect_crisis_step && !pursuit && this.flags.liu_trail_age === undefined) return;
         this.flags.sect_crisis_sect = this.sect.id;
-        if (this._parkLiuPursuit()) {
-            addLog("Погоня за Лю приостановлена. Она продолжится после возвращения в эту секту.", "system");
-        }
+        delete this.flags.liu_pursuit;
+        delete this.flags.liu_trail_age;
+        if (pursuit) addLog("Погоню за Лю продолжат ученики прежней школы.", "system", { important: true });
     },
 
     _parkLiuPursuit() {
@@ -438,7 +459,7 @@ Object.assign(game, {
             if (this.hasClaimedLiuSword()) this.flags.liu_defeated = true;
             else this.flags.sect_crisis_step = 2;
         }
-        if (this.flags.liu_pursuit && !this.activeAdventures.length) {
+        if (this.flags.liu_pursuit && !this.isTravelBusy()) {
             this.activeAdventures.push(this.flags.liu_pursuit);
             delete this.flags.liu_pursuit;
         }
@@ -460,7 +481,7 @@ Object.assign(game, {
         if (this.hasClaimedLiuSword()) return null;
         if (!this.hasArtifactSpace()) {
             this.flags.liu_sword_pending = purified ? "purified" : "ordinary";
-            addLog("Для меча Лю нет места. Освободите ячейку, и в следующем году вам доставят трофей.", "system");
+            addLog("Для меча Лю нет места. Освободите ячейку, и в следующем году вам доставят трофей.", "system", { important: true });
             return null;
         }
         return this.grantLiuSword(purified, results);
@@ -596,6 +617,7 @@ Object.assign(game, {
         // Вклад секты
         if (rewards.contribution && this.sect) {
             this.sect.contribution += rewards.contribution;
+            this._syncSectRank();
             results.push(`+${rewards.contribution} вклад секты`);
         }
 
@@ -642,7 +664,10 @@ Object.assign(game, {
         const ending = typeof outcome?.ending === "function"
             ? outcome.ending(adventure.flags, this)
             : outcome?.ending;
-        if (ending) addLog(ending, "event");
+        if (ending) addLog(ending, "event", { important: true });
+        const lastChoice = adventure.completedSteps?.at(-1);
+        const decision = [lastChoice?.choiceText, ending || lastChoice?.failText].filter(Boolean);
+        if (decision.length) this.recordPersonalEvent("adventure", [adv.name, ...decision].join("\n"));
         const results = this._grantAdventureRewards(rewards, adventure, outcome);
 
         if (adv.id.startsWith("ascend_")) this.rememberEarnedDepth(adv.id.slice("ascend_".length));
@@ -656,9 +681,9 @@ Object.assign(game, {
             if (gained > 0 || !results.includes(result)) results.push(result);
         }
 
-        addLog(`Приключение "${adv.name}" завершено!`, "breakthrough");
+        addLog(`Приключение "${adv.name}" завершено!`, "breakthrough", { important: true });
         if (results.length > 0) {
-            addLog(`Награды: ${results.join(", ")}`, "reward");
+            addLog(`Награды: ${results.join(", ")}`, "reward", { important: true });
         }
 
         this.lastAdventureReward = {
@@ -683,11 +708,14 @@ Object.assign(game, {
         if (!this.prestige.permanentMilestones.includes(advKey)) {
             this.prestige.permanentMilestones.push(advKey);
             if (adv.id === "ascend2_spirit_forest") {
-                addLog("В «Книге прошлых жизней» навсегда открыта страница Восстановления Древесной Ци. Её можно выбрать при старте с Золотого Ядра.", "reward");
+                addLog("В «Книге прошлых жизней» навсегда открыта страница Восстановления Древесной Ци. Её можно выбрать при старте с Золотого Ядра.", "reward", { important: true });
             }
         }
         // Счётчик общих завершений (с повторами, за все жизни)
         this.prestige.totalAdventures = (this.prestige.totalAdventures || 0) + 1;
+        // Повторное прохождение в новой жизни может открыть другую развязку.
+        this.recordSpringTrial(adventure);
+        this.recordAdventureLore(adventure);
 
         this.checkMilestones();
         updateUI();
@@ -701,7 +729,7 @@ Object.assign(game, {
         if (!adventure) return false;
 
         const adv = ADVENTURES.find(a => a.id === adventure.id);
-        addLog(`Приключение "${adv ? adv.name : "???"}" прервано.`, "system");
+        addLog(`Приключение "${adv ? adv.name : "???"}" прервано.`, "system", { important: true });
         this.activeAdventures.splice(idx, 1);
         if (adv?.ascendCost && this.canKeepAscensionRumor(adv.id)) {
             this.adventureRumors.push({ id: adv.id, appearedYear: this.years });

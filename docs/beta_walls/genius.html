@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Гений Секты · путь до бессмертия</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5f0;color:#1f3330;font:15px/1.45 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
+main{width:1080px;margin:34px auto;padding:0 12px 40px}
+h1{font:normal 39px/1.19 Georgia,serif;letter-spacing:-.7px;margin:7px 0}
+.eyebrow{font-size:12px;letter-spacing:1.55px;color:#186252;font-weight:bold}
+p{color:#536762;margin:6px 0 16px}
+nav,footer,.row{display:flex;align-items:center;justify-content:space-between}
+nav{margin:24px 0 14px}nav div{display:flex;gap:4px;padding:4px;background:#e6e9e2;border-radius:10px}
+button,select{font:inherit;cursor:pointer;background:transparent;color:inherit;border:0;border-radius:7px;padding:7px 17px}
+button[aria-pressed=true]{background:#175449;color:white}
+select{border:1px solid #bec9c1;padding:7px 12px;background:#fff;margin-left:10px}
+.panel{background:white;border:1px solid #dfe3dd;border-radius:14px;overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:11px 13px;border-bottom:1px solid #e8ebe6}
+th{font-size:13px;font-weight:600;background:#eff1ec;color:#4b5a56}
+th:first-child,td:first-child{text-align:left;padding-left:22px}
+#overview td:first-child{width:28%;font-weight:600}
+tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#faf9f2}td:last-child,th:last-child{padding-right:22px}
+#overview tbody tr:nth-child(3),#overview tbody tr:nth-child(5),#overview tbody tr:nth-child(8){border-top:2px solid #d4dfd8}
+#overview tbody tr:nth-child(8),#overview tbody tr:nth-child(9){background:#f9faf7}
+td em{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:12px}
+.good{color:#076452;font-weight:600}.faint{color:#677873}.late{color:#9e4c2b}
+.track{background:#e8eeea;border-radius:4px;display:inline-block;width:68px;height:7px;vertical-align:middle;margin-left:12px}
+.track i{display:block;height:100%;background:#428c79;border-radius:4px}
+#caption{font-size:14px;margin:10px 4px 20px}
+summary{cursor:pointer;font-weight:600}
+details{padding:14px 5px;border-top:1px solid #d5dad3}
+.row{margin:12px 0}.row p{margin:0}
+#detail td{padding-top:7px;padding-bottom:7px}
+footer{padding:16px 5px;font-size:14px;border-top:1px solid #d5dad3}
+a{color:#115749;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<div class="eyebrow">ПЕРВОЕ БЕССМЕРТИЕ &nbsp; / &nbsp; 10.1</div>
+<h1>Гений Секты</h1>
+<p>Те же 20 сидов в каждой группе. Время с нуля, включая открытие тела. Один игровой год занимает 5 секунд.</p>
+<nav>
+<div aria-label="Показатели">
+<button id="finish" aria-pressed="true">Прохождение</button>
+<button id="stars" aria-pressed="false">Звёзды тела</button>
+</div>
+<label>Удобства<select id="auto"><option value="">Оба режима</option><option value="0">Без покупок удобств</option><option value="1">Автонайм и расписание</option></select></label>
+</nav>
+<div class="panel"><table id="overview" aria-label="Сравнение сект"></table></div>
+<p id="caption" aria-live="polite"></p>
+<details id="pairs">
+<summary>Сравнить по сидам</summary>
+<div class="row"><label>Пара<select id="compare">
+<option>Культ с Кругом и без</option><option>Скрытая и прежний баланс</option><option>Копить и покупать как обычно</option><option>Ранний возврат и накопление</option>
+</select></label><p id="cross"></p></div>
+<div class="panel"><table id="detail" aria-label="Попарные результаты"></table></div>
+<p>В каждой ячейке указаны время до 10.1 и число звёзд на финише. При остановке без победы указаны достигнутые звёзды.</p>
+</details>
+<details>
+<summary>Что меняется между группами</summary>
+<p>После общей подготовки Гений во всех попытках сразу вступает в выбранную школу. После ранней смерти иногда нужна жизнь в другом теле. На один старт отвели до 30 000 лет или 20 жизней. Для сравнения за 23 часа этого срока хватило всем.</p>
+<p>Прежде звёзды Гения стоили 80, 160 и 300 кармы. В эксперименте цены составляют 40, 80 и 160. После первой зачётной жизни Гением можно купить I при завершении жизни с 5.1. С II каждая активная освоенная техника своей школы даёт +4 п. п. к прорыву до потолка эпохи, суммарно до +8.</p>
+<p>В Культе обе группы используют Нефритовый Столб Ци и Алтарь Прорыва. Без Круга бот оставляет место свободным и экономит камни. Сделки с демоном доступны в обеих группах.</p>
+<p>В двух нижних строках после первой попытки Гением бот копит карму до III. Сохраняет приоритет удобств в соответствующем режиме и резерв на очищение. В последней строке при восстановлении в другом теле бот может рассеяться на 5.1, если уже накопил на I. Во всех сериях бот покупает до одной звезды при каждом перерождении.</p>
+</details>
+<footer><a href="genius.md">Выводы и методика</a><span><a href="genius-runs.csv">Все старты</a> &nbsp; · &nbsp; <a href="genius-lives.csv">Жизни после подготовки</a> &nbsp; · &nbsp; <a href="genius-pairs.csv">Пары</a></span></footer>
+</main>
+<script>
+'use strict';
+const data=[["legacy-hidden",1,0,0,0,30000,7,12,63,1,0,null],["normal-hidden",1,0,0,0,30000,9,10,79,2,0,null],["normal-circle",1,0,1,1,10743,0,5,0,0,0,null],["normal-cult",1,0,0,0,30000,6,6,7,2,0,null],["normal-flame",1,0,1,1,9061,0,5,0,0,0,null],["normal-lake",1,0,1,1,9105,0,5,0,0,0,null],["normal-jade",1,0,1,1,10303,0,5,0,0,0,null],["save-hidden",1,0,0,1,24170,4,6,32,3,0,19513],["fast-hidden",1,0,0,1,24170,4,6,32,3,0,19513],["legacy-hidden",1,1,1,1,13795,1,6,3,0,0,null],["normal-hidden",1,1,1,1,13795,1,6,3,0,0,null],["normal-circle",1,1,0,1,20096,2,7,2,1,0,null],["normal-cult",1,1,0,1,24254,4,6,5,2,0,null],["normal-flame",1,1,0,1,20017,4,6,5,2,0,null],["normal-lake",1,1,1,1,16056,2,6,2,1,0,null],["normal-jade",1,1,0,0,30000,7,6,9,2,0,null],["save-hidden",1,1,0,1,21920,3,7,10,3,1,14047],["fast-hidden",1,1,0,0,30000,8,8,86,3,1,12473],["legacy-hidden",2,0,0,1,22981,6,9,23,1,0,null],["normal-hidden",2,0,0,1,19312,4,5,22,2,0,null],["normal-circle",2,0,1,1,13958,2,4,2,1,0,null],["normal-cult",2,0,1,1,9519,1,4,1,0,0,null],["normal-flame",2,0,1,1,11688,2,4,2,1,0,null],["normal-lake",2,0,0,1,25315,5,5,7,2,0,null],["normal-jade",2,0,0,1,16654,3,4,3,2,0,null],["save-hidden",2,0,0,1,18329,5,6,15,3,1,13217],["fast-hidden",2,0,0,1,18329,5,6,15,3,1,13217],["legacy-hidden",2,1,0,1,18304,3,7,13,1,0,null],["normal-hidden",2,1,1,1,15752,3,7,13,1,0,null],["normal-circle",2,1,1,1,8639,0,5,0,0,0,null],["normal-cult",2,1,0,1,24289,4,8,6,1,0,null],["normal-flame",2,1,1,1,12521,1,6,1,1,0,null],["normal-lake",2,1,0,1,16826,1,6,1,1,0,null],["normal-jade",2,1,0,1,24295,3,6,4,2,0,null],["save-hidden",2,1,0,1,17810,3,7,7,3,1,11855],["fast-hidden",2,1,0,1,25398,6,8,42,3,1,12085],["legacy-hidden",3,0,1,1,16146,2,7,3,1,0,null],["normal-hidden",3,0,0,0,30000,8,10,64,2,0,null],["normal-circle",3,0,0,1,17169,1,6,1,1,0,null],["normal-cult",3,0,0,1,21570,2,6,2,1,0,null],["normal-flame",3,0,1,1,14846,2,6,2,2,0,null],["normal-lake",3,0,1,1,11180,0,5,0,0,0,null],["normal-jade",3,0,0,1,27258,4,5,4,2,0,null],["save-hidden",3,0,0,1,18654,3,7,5,3,1,12805],["fast-hidden",3,0,0,1,23201,4,6,22,3,1,10521],["legacy-hidden",3,1,0,0,27043,8,12,97,1,0,null],["normal-hidden",3,1,1,1,15178,1,6,34,1,0,null],["normal-circle",3,1,0,1,17665,1,6,1,0,0,null],["normal-cult",3,1,1,1,11706,0,5,0,0,0,null],["normal-flame",3,1,0,1,16830,2,7,2,1,0,null],["normal-lake",3,1,0,1,21328,3,6,4,2,0,null],["normal-jade",3,1,1,1,11322,0,5,0,0,0,null],["save-hidden",3,1,0,1,25032,4,5,69,3,0,18363],["fast-hidden",3,1,0,1,25032,4,5,69,3,0,18363],["legacy-hidden",4,0,1,1,10395,0,5,10,0,0,null],["normal-hidden",4,0,1,1,10395,0,5,10,0,0,null],["normal-circle",4,0,1,1,9966,0,5,0,0,0,null],["normal-cult",4,0,1,1,14627,1,6,1,1,0,null],["normal-flame",4,0,1,1,10600,1,6,1,1,0,null],["normal-lake",4,0,1,1,14941,1,5,1,1,0,null],["normal-jade",4,0,0,1,20989,2,5,2,2,0,null],["save-hidden",4,0,1,1,10395,0,5,10,0,0,null],["fast-hidden",4,0,1,1,10395,0,5,10,0,0,null],["legacy-hidden",4,1,0,0,30000,7,11,43,1,0,null],["normal-hidden",4,1,0,1,19335,2,6,12,1,0,null],["normal-circle",4,1,1,1,13712,1,6,1,1,0,null],["normal-cult",4,1,0,1,20276,3,6,3,1,0,null],["normal-flame",4,1,1,1,13544,1,6,1,1,0,null],["normal-lake",4,1,1,1,14745,2,6,2,1,0,null],["normal-jade",4,1,1,1,11768,0,5,0,0,0,null],["save-hidden",4,1,0,1,17935,3,7,17,3,1,11808],["fast-hidden",4,1,0,1,19644,4,9,17,3,1,9804],["legacy-hidden",5,0,0,0,30000,6,10,69,0,0,null],["normal-hidden",5,0,0,1,24217,5,7,45,2,0,null],["normal-circle",5,0,1,1,9828,0,5,1,0,0,null],["normal-cult",5,0,0,0,30000,5,6,5,1,0,null],["normal-flame",5,0,0,1,19005,4,5,4,2,0,null],["normal-lake",5,0,1,1,15438,2,7,2,1,0,null],["normal-jade",5,0,1,1,10963,0,5,0,0,0,null],["save-hidden",5,0,1,1,15056,1,5,30,1,0,null],["fast-hidden",5,0,1,1,15056,1,5,30,1,0,null],["legacy-hidden",5,1,0,0,30000,7,11,54,1,0,null],["normal-hidden",5,1,0,0,27851,10,10,70,2,0,null],["normal-circle",5,1,1,1,14970,1,6,1,0,0,null],["normal-cult",5,1,1,1,9220,0,5,0,0,0,null],["normal-flame",5,1,1,1,8615,0,5,0,0,0,null],["normal-lake",5,1,0,1,16624,1,6,1,1,0,null],["normal-jade",5,1,0,0,30000,6,6,6,2,0,null],["save-hidden",5,1,0,1,19014,3,7,22,3,1,13085],["fast-hidden",5,1,1,1,13608,2,7,27,2,0,null],["legacy-hidden",6,0,0,1,20835,3,8,40,1,0,null],["normal-hidden",6,0,1,1,15826,2,5,19,1,0,null],["normal-circle",6,0,1,1,14614,1,5,2,1,0,null],["normal-cult",6,0,0,1,21416,3,7,3,1,0,null],["normal-flame",6,0,1,1,14232,2,5,2,2,0,null],["normal-lake",6,0,0,1,19820,2,7,3,1,0,null],["normal-jade",6,0,0,1,23856,4,7,5,2,0,null],["save-hidden",6,0,0,1,18295,4,7,26,3,1,12776],["fast-hidden",6,0,0,1,18295,4,7,26,3,1,12776],["legacy-hidden",6,1,0,1,17004,2,6,16,0,0,null],["normal-hidden",6,1,0,0,22414,9,11,34,1,0,null],["normal-circle",6,1,1,1,10679,0,5,0,0,0,null],["normal-cult",6,1,0,0,30000,6,8,8,1,0,null],["normal-flame",6,1,1,1,9475,0,5,0,0,0,null],["normal-lake",6,1,1,1,11459,0,5,0,0,0,null],["normal-jade",6,1,0,1,22478,3,7,3,2,0,null],["save-hidden",6,1,0,1,18386,3,7,6,3,1,12584],["fast-hidden",6,1,1,1,12003,1,6,1,1,0,null],["legacy-hidden",7,0,0,0,30000,6,10,64,1,0,null],["normal-hidden",7,0,0,0,30000,8,9,62,2,0,null],["normal-circle",7,0,0,1,17217,1,6,1,1,0,null],["normal-cult",7,0,0,0,30000,8,7,8,2,0,null],["normal-flame",7,0,0,1,18598,4,6,4,2,0,null],["normal-lake",7,0,0,1,20119,3,5,4,2,0,null],["normal-jade",7,0,0,1,18583,2,5,2,2,0,null],["save-hidden",7,0,0,1,23493,5,6,42,3,1,14227],["fast-hidden",7,0,0,1,23493,5,6,42,3,1,14227],["legacy-hidden",7,1,0,0,29680,8,12,69,1,0,null],["normal-hidden",7,1,0,1,24104,5,7,57,2,0,null],["normal-circle",7,1,1,1,10323,0,5,0,0,0,null],["normal-cult",7,1,1,1,10773,0,5,0,0,0,null],["normal-flame",7,1,0,1,18041,3,7,5,2,0,null],["normal-lake",7,1,1,1,8722,0,5,0,0,0,null],["normal-jade",7,1,0,1,18241,1,5,1,1,0,null],["save-hidden",7,1,1,1,16138,4,8,15,3,1,10940],["fast-hidden",7,1,1,1,16138,4,8,15,3,1,10940],["legacy-hidden",8,0,0,1,27201,6,11,51,1,0,null],["normal-hidden",8,0,1,1,13121,1,6,2,1,0,null],["normal-circle",8,0,1,1,16307,1,6,1,1,0,null],["normal-cult",8,0,1,1,12766,1,5,1,1,0,null],["normal-flame",8,0,1,1,14372,2,6,3,2,0,null],["normal-lake",8,0,1,1,9747,0,5,0,0,0,null],["normal-jade",8,0,0,1,29971,5,6,6,2,0,null],["save-hidden",8,0,1,1,15604,2,6,7,2,0,null],["fast-hidden",8,0,1,1,15604,2,6,7,2,0,null],["legacy-hidden",8,1,0,0,29308,8,12,62,1,0,null],["normal-hidden",8,1,0,1,17111,5,9,10,1,0,null],["normal-circle",8,1,1,1,9735,0,5,0,0,0,null],["normal-cult",8,1,0,1,27982,3,8,4,1,0,null],["normal-flame",8,1,1,1,9331,0,5,0,0,0,null],["normal-lake",8,1,1,1,16026,1,6,2,1,0,null],["normal-jade",8,1,0,1,23594,3,6,4,2,0,null],["save-hidden",8,1,0,1,20672,4,6,39,3,1,15057],["fast-hidden",8,1,1,1,12666,2,7,3,2,0,null],["legacy-hidden",9,0,0,1,20579,3,8,34,0,0,null],["normal-hidden",9,0,1,1,11942,1,6,15,1,0,null],["normal-circle",9,0,1,1,8751,0,5,0,0,0,null],["normal-cult",9,0,1,1,14286,1,6,1,1,0,null],["normal-flame",9,0,1,1,8577,0,5,0,0,0,null],["normal-lake",9,0,1,1,8568,0,5,0,0,0,null],["normal-jade",9,0,0,1,26946,6,7,6,2,0,null],["save-hidden",9,0,0,1,19229,4,6,27,3,1,15405],["fast-hidden",9,0,0,0,30000,7,9,65,3,1,12152],["legacy-hidden",9,1,0,0,30000,6,10,68,1,0,null],["normal-hidden",9,1,0,1,25830,5,7,61,2,0,null],["normal-circle",9,1,1,1,10909,0,5,0,0,0,null],["normal-cult",9,1,0,0,30000,7,6,9,1,0,null],["normal-flame",9,1,1,1,8573,0,5,0,0,0,null],["normal-lake",9,1,1,1,13801,1,6,1,1,0,null],["normal-jade",9,1,0,0,30000,5,6,5,2,0,null],["save-hidden",9,1,0,1,20476,4,7,21,3,1,13104],["fast-hidden",9,1,0,1,20476,4,7,21,3,1,13104],["legacy-hidden",10,0,0,0,27040,9,11,50,1,0,null],["normal-hidden",10,0,0,1,28571,8,9,69,2,0,null],["normal-circle",10,0,1,1,10326,0,5,0,0,0,null],["normal-cult",10,0,0,1,22254,3,6,3,1,0,null],["normal-flame",10,0,0,1,19278,4,6,5,2,0,null],["normal-lake",10,0,1,1,15162,1,6,1,1,0,null],["normal-jade",10,0,0,0,30000,5,5,5,2,0,null],["save-hidden",10,0,1,1,16395,1,6,27,1,0,null],["fast-hidden",10,0,1,1,12822,1,6,6,1,0,null],["legacy-hidden",10,1,0,0,30000,6,9,75,1,0,null],["normal-hidden",10,1,0,0,30000,8,8,90,2,0,null],["normal-circle",10,1,1,1,10494,0,5,0,0,0,null],["normal-cult",10,1,0,0,30000,6,7,6,1,0,null],["normal-flame",10,1,1,1,10543,0,5,0,0,0,null],["normal-lake",10,1,0,1,28585,6,6,8,2,0,null],["normal-jade",10,1,1,1,11534,0,5,0,0,0,null],["save-hidden",10,1,0,1,22059,3,7,26,3,0,16889],["fast-hidden",10,1,0,1,22059,3,7,26,3,0,16889],["legacy-hidden",11,0,0,1,27796,6,11,44,1,0,null],["normal-hidden",11,0,0,0,30000,8,8,95,2,0,null],["normal-circle",11,0,0,1,20626,2,6,3,1,0,null],["normal-cult",11,0,1,1,14980,1,6,1,1,0,null],["normal-flame",11,0,1,1,12760,1,5,2,1,0,null],["normal-lake",11,0,1,1,11058,0,5,0,0,0,null],["normal-jade",11,0,0,0,30000,5,5,5,2,0,null],["save-hidden",11,0,0,0,30000,5,7,45,3,1,16170],["fast-hidden",11,0,0,0,30000,5,7,45,3,1,16170],["legacy-hidden",11,1,1,1,10572,0,5,2,0,0,null],["normal-hidden",11,1,1,1,10572,0,5,2,0,0,null],["normal-circle",11,1,0,1,22803,3,7,3,1,0,null],["normal-cult",11,1,0,0,30000,7,8,10,1,0,null],["normal-flame",11,1,1,1,14540,1,6,1,1,0,null],["normal-lake",11,1,1,1,10867,0,5,1,0,0,null],["normal-jade",11,1,0,0,30000,7,8,7,2,0,null],["save-hidden",11,1,1,1,10572,0,5,2,0,0,null],["fast-hidden",11,1,1,1,10572,0,5,2,0,0,null],["legacy-hidden",12,0,0,0,30000,9,10,46,1,0,null],["normal-hidden",12,0,0,1,16967,3,4,11,1,0,null],["normal-circle",12,0,1,1,11365,1,4,1,0,0,null],["normal-cult",12,0,0,0,30000,6,4,6,1,0,null],["normal-flame",12,0,0,1,23607,6,4,9,2,0,null],["normal-lake",12,0,1,1,16361,2,4,3,1,0,null],["normal-jade",12,0,0,1,21646,4,4,4,2,0,null],["save-hidden",12,0,1,1,15742,3,5,8,2,0,null],["fast-hidden",12,0,1,1,15742,3,5,8,2,0,null],["legacy-hidden",12,1,0,1,19387,3,6,7,0,0,null],["normal-hidden",12,1,1,1,15131,2,5,2,1,0,null],["normal-circle",12,1,1,1,15772,2,5,2,0,0,null],["normal-cult",12,1,1,1,10835,1,4,1,0,0,null],["normal-flame",12,1,0,1,18571,5,5,6,2,0,null],["normal-lake",12,1,0,1,17367,3,5,3,2,0,null],["normal-jade",12,1,0,1,22820,4,5,4,2,0,null],["save-hidden",12,1,0,1,21977,5,6,14,3,1,14806],["fast-hidden",12,1,0,1,21977,5,6,14,3,1,14806],["legacy-hidden",13,0,0,0,30000,7,12,27,1,0,null],["normal-hidden",13,0,0,1,24085,5,9,38,2,0,null],["normal-circle",13,0,1,1,10539,0,5,0,0,0,null],["normal-cult",13,0,0,1,20816,3,6,3,2,0,null],["normal-flame",13,0,1,1,8931,0,5,0,0,0,null],["normal-lake",13,0,0,1,23784,4,7,4,2,0,null],["normal-jade",13,0,0,1,23374,3,5,4,2,0,null],["save-hidden",13,0,0,1,19500,3,7,15,3,1,12444],["fast-hidden",13,0,0,1,24744,4,8,38,3,1,15697],["legacy-hidden",13,1,1,1,15036,1,6,10,0,0,null],["normal-hidden",13,1,1,1,15036,1,6,10,0,0,null],["normal-circle",13,1,0,1,19846,2,7,2,1,0,null],["normal-cult",13,1,0,1,17556,2,6,5,1,0,null],["normal-flame",13,1,0,1,19931,4,7,4,2,0,null],["normal-lake",13,1,1,1,9774,0,5,0,0,0,null],["normal-jade",13,1,0,0,30000,5,6,6,2,0,null],["save-hidden",13,1,1,1,14299,1,6,3,1,0,null],["fast-hidden",13,1,1,1,14287,3,7,12,2,0,null],["legacy-hidden",14,0,0,0,30000,4,7,119,0,0,null],["normal-hidden",14,0,0,1,20085,4,7,12,1,0,null],["normal-circle",14,0,1,1,11150,1,5,1,0,0,null],["normal-cult",14,0,1,1,11150,1,5,1,0,0,null],["normal-flame",14,0,1,1,10393,1,5,1,0,0,null],["normal-lake",14,0,0,1,23089,5,7,6,2,0,null],["normal-jade",14,0,0,1,19172,2,5,2,1,0,null],["save-hidden",14,0,0,1,19854,3,5,9,2,0,null],["fast-hidden",14,0,0,1,19854,3,5,9,2,0,null],["legacy-hidden",14,1,0,0,30000,8,10,67,1,0,null],["normal-hidden",14,1,0,0,22825,8,12,45,1,0,null],["normal-circle",14,1,0,1,18895,2,6,3,1,0,null],["normal-cult",14,1,0,0,30000,6,6,6,1,0,null],["normal-flame",14,1,1,1,9461,0,5,0,0,0,null],["normal-lake",14,1,1,1,11396,0,5,0,0,0,null],["normal-jade",14,1,0,1,20019,2,6,3,2,0,null],["save-hidden",14,1,0,1,18662,4,7,23,3,1,13453],["fast-hidden",14,1,0,1,18662,4,7,23,3,1,13453],["legacy-hidden",15,0,0,1,28785,4,9,45,0,0,null],["normal-hidden",15,0,0,1,29824,8,7,115,2,0,null],["normal-circle",15,0,1,1,10184,0,5,0,0,0,null],["normal-cult",15,0,1,1,10184,0,5,0,0,0,null],["normal-flame",15,0,1,1,9892,0,5,1,0,0,null],["normal-lake",15,0,0,0,30000,7,8,9,2,0,null],["normal-jade",15,0,1,1,12072,0,5,0,0,0,null],["save-hidden",15,0,0,1,19165,3,6,42,2,0,null],["fast-hidden",15,0,0,1,19165,3,6,42,2,0,null],["legacy-hidden",15,1,0,1,19260,3,6,13,0,0,null],["normal-hidden",15,1,0,1,19243,5,6,22,1,0,null],["normal-circle",15,1,1,1,9468,1,4,1,0,0,null],["normal-cult",15,1,0,0,30000,7,7,9,1,0,null],["normal-flame",15,1,1,1,9721,1,4,1,0,0,null],["normal-lake",15,1,1,1,15286,3,5,3,1,0,null],["normal-jade",15,1,0,1,17876,3,5,3,2,0,null],["save-hidden",15,1,0,1,24207,5,7,22,3,1,12693],["fast-hidden",15,1,0,1,20738,4,6,16,3,1,14616],["legacy-hidden",16,0,1,1,15654,1,6,32,0,0,null],["normal-hidden",16,0,0,0,30000,9,10,110,2,0,null],["normal-circle",16,0,1,1,11153,0,5,0,0,0,null],["normal-cult",16,0,1,1,11783,0,5,0,0,0,null],["normal-flame",16,0,1,1,9891,0,5,0,0,0,null],["normal-lake",16,0,0,1,22083,3,6,4,2,0,null],["normal-jade",16,0,1,1,11668,0,5,0,0,0,null],["save-hidden",16,0,1,1,16149,3,8,6,3,1,10712],["fast-hidden",16,0,0,1,19307,4,8,16,3,1,13003],["legacy-hidden",16,1,0,1,24768,4,8,42,1,0,null],["normal-hidden",16,1,0,1,17472,2,6,30,1,0,null],["normal-circle",16,1,1,1,11134,0,5,0,0,0,null],["normal-cult",16,1,1,1,11370,0,5,0,0,0,null],["normal-flame",16,1,1,1,9245,0,5,0,0,0,null],["normal-lake",16,1,1,1,10516,0,5,0,0,0,null],["normal-jade",16,1,0,0,30000,4,6,4,2,0,null],["save-hidden",16,1,1,1,15559,3,8,12,3,1,10821],["fast-hidden",16,1,1,1,13582,2,7,4,2,0,null],["legacy-hidden",17,0,0,1,29980,5,10,106,1,0,null],["normal-hidden",17,0,0,1,23122,7,10,79,2,0,null],["normal-circle",17,0,1,1,10129,0,5,0,0,0,null],["normal-cult",17,0,0,1,19252,2,6,2,1,0,null],["normal-flame",17,0,1,1,9625,0,5,0,0,0,null],["normal-lake",17,0,1,1,14754,1,5,1,1,0,null],["normal-jade",17,0,0,1,24105,3,5,3,2,0,null],["save-hidden",17,0,1,1,14851,2,6,33,2,0,null],["fast-hidden",17,0,1,1,14851,2,6,33,2,0,null],["legacy-hidden",17,1,0,0,28900,8,12,47,1,0,null],["normal-hidden",17,1,0,0,30000,7,8,68,2,0,null],["normal-circle",17,1,1,1,10913,0,5,0,0,0,null],["normal-cult",17,1,0,0,30000,6,8,8,1,0,null],["normal-flame",17,1,1,1,8891,0,5,0,0,0,null],["normal-lake",17,1,1,1,10268,0,5,0,0,0,null],["normal-jade",17,1,0,1,20155,2,6,2,2,0,null],["save-hidden",17,1,0,1,20960,4,5,22,3,1,15287],["fast-hidden",17,1,0,1,20960,4,5,22,3,1,15287],["legacy-hidden",18,0,0,1,29181,7,10,62,1,0,null],["normal-hidden",18,0,1,1,13903,2,5,3,1,0,null],["normal-circle",18,0,1,1,10497,1,4,1,0,0,null],["normal-cult",18,0,1,1,10898,1,4,1,0,0,null],["normal-flame",18,0,1,1,15200,4,5,4,2,0,null],["normal-lake",18,0,0,1,20288,3,4,3,2,0,null],["normal-jade",18,0,0,0,30000,7,4,7,2,0,null],["save-hidden",18,0,0,1,23431,5,7,20,3,1,10516],["fast-hidden",18,0,0,1,21232,6,8,28,3,1,12470],["legacy-hidden",18,1,0,1,23510,5,7,31,1,0,null],["normal-hidden",18,1,0,0,20204,9,11,34,2,0,null],["normal-circle",18,1,1,1,10642,1,4,1,0,0,null],["normal-cult",18,1,0,0,30000,7,7,7,2,0,null],["normal-flame",18,1,1,1,14021,2,5,4,1,0,null],["normal-lake",18,1,1,1,10898,1,4,2,0,0,null],["normal-jade",18,1,0,0,30000,7,4,8,2,0,null],["save-hidden",18,1,0,1,19758,4,5,24,2,0,null],["fast-hidden",18,1,0,1,19758,4,5,24,2,0,null],["legacy-hidden",19,0,0,1,27842,6,11,51,1,0,null],["normal-hidden",19,0,1,1,14865,2,7,4,1,0,null],["normal-circle",19,0,1,1,10119,0,5,0,0,0,null],["normal-cult",19,0,0,0,30000,5,6,5,1,0,null],["normal-flame",19,0,1,1,9585,0,5,1,0,0,null],["normal-lake",19,0,0,1,29766,5,6,7,2,0,null],["normal-jade",19,0,0,1,19248,2,5,2,2,0,null],["save-hidden",19,0,0,1,21079,4,7,50,3,1,15855],["fast-hidden",19,0,0,1,18554,4,7,15,3,1,12613],["legacy-hidden",19,1,1,1,13632,1,6,19,0,0,null],["normal-hidden",19,1,1,1,13632,1,6,19,0,0,null],["normal-circle",19,1,0,1,17334,1,6,2,0,0,null],["normal-cult",19,1,0,1,17150,2,6,3,1,0,null],["normal-flame",19,1,1,1,8085,0,5,0,0,0,null],["normal-lake",19,1,1,1,15334,1,6,1,1,0,null],["normal-jade",19,1,0,1,19858,2,6,2,2,0,null],["save-hidden",19,1,1,1,15045,3,8,5,3,1,9752],["fast-hidden",19,1,0,1,18613,4,8,10,3,1,13645],["legacy-hidden",20,0,1,1,14153,1,6,7,1,0,null],["normal-hidden",20,0,0,1,22769,4,8,52,2,0,null],["normal-circle",20,0,0,1,17114,1,6,1,1,0,null],["normal-cult",20,0,1,1,16424,2,5,2,1,0,null],["normal-flame",20,0,1,1,9992,0,5,0,0,0,null],["normal-lake",20,0,0,1,26445,4,5,6,2,0,null],["normal-jade",20,0,0,1,24942,5,6,6,2,0,null],["save-hidden",20,0,0,1,21786,5,9,23,3,1,12863],["fast-hidden",20,0,0,1,19359,4,7,23,3,1,14275],["legacy-hidden",20,1,0,0,30000,9,9,41,1,0,null],["normal-hidden",20,1,0,0,30000,8,8,53,2,0,null],["normal-circle",20,1,1,1,10635,1,4,1,0,0,null],["normal-cult",20,1,1,1,10635,1,4,1,0,0,null],["normal-flame",20,1,0,1,18255,4,5,4,2,0,null],["normal-lake",20,1,0,1,21638,3,5,3,2,0,null],["normal-jade",20,1,0,1,16701,3,5,3,2,0,null],["save-hidden",20,1,0,1,17477,3,4,36,2,0,null],["fast-hidden",20,1,0,1,17477,3,4,36,2,0,null]].map(row=>Object.fromEntries(["key","seed","auto","within23","reached","years","deaths","retires","falls","peakStars","thirdBy23","star3Year"].map((k,i)=>[k,row[i]])));
+const cohorts=[
+['normal-hidden','Скрытая · новый баланс','#736ca2'],['legacy-hidden','Скрытая · прежний баланс','#aaa4bf'],
+['normal-circle','Культ с Кругом','#9c455d'],['normal-cult','Культ без Круга','#c0808a'],
+['normal-jade','Нефритовая Чистота','#33816b'],['normal-flame','Алое Пламя','#c87847'],['normal-lake','Лунное Озеро','#5486ae'],
+['save-hidden','Скрытая · копить на III','#736ca2'],['fast-hidden','Скрытая · копить + возврат с 5.1','#736ca2']
+];
+const byId=id=>document.getElementById(id);
+const select=byId('auto'),compare=byId('compare');
+let showStars=false;
+const fmt=n=>n===null?'—':String(n).replace('.',',');
+function clock(y){
+    if(y===null)return '—';
+    const m=Math.round(y/12);
+    return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+}
+function median(rows,k){
+    const a=rows.map(r=>r[k]).filter(Number.isFinite).sort((a,b)=>a-b);
+    return a.length?(a[a.length>>1]+a[(a.length-1)>>1])/2:null;
+}
+function table(id,labels,rows){
+    const t=byId(id);
+    t.innerHTML='<thead><tr>'+labels.map(a=>'<th scope="col">'+a+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+function redraw(){
+    const rows=data.filter(x=>select.value===''||x.auto===+select.value);
+    const group=i=>rows.filter(r=>r.key===cohorts[i][0]);
+    const n=group(0).length;
+    const columns=showStars?['Группа','I и выше','II и выше','III всего','III за 23 ч','Время до III','10.1 с III за 23 ч']:
+        ['Группа','10.1 за 23 ч','10.1 всего','Время до 10.1','Смерти','Рассеивания','Откаты'];
+    const values=cohorts.map(([key,title,color],i)=>{
+        const rs=group(i),win=rs.filter(r=>r.reached);
+        const count=f=>rs.filter(f).length;
+        const label='<em style="background:'+color+'"></em>'+title;
+        const k=count(r=>r.within23);
+        if(showStars)return [label,count(r=>r.peakStars>=1),count(r=>r.peakStars>=2),'<b class="good">'+count(r=>r.peakStars===3)+'</b>',count(r=>r.thirdBy23),clock(median(rs,'star3Year')),count(r=>r.peakStars===3&&r.within23)];
+        return [label,'<span class="good">'+k+'/'+n+'</span><span class="track"><i style="width:'+(100*k/n)+'%"></i></span>',
+            win.length+'/'+n,clock(median(win,'years')),...['deaths','retires','falls'].map(k=>fmt(median(rs,k)))];
+    });
+    table('overview',columns,values);
+    byId('caption').textContent=showStars?'По '+n+' стартов в строке. Звезда засчитывается при покупке. Время до III — медиана среди купивших. Последняя колонка учитывает только победы с третьей звездой до 23 часов.':
+        'Время в часах и минутах — медиана среди дошедших до 10.1. Смерти, рассеивания и откаты — медианы по всем стартам до победы или остановки. Две нижние строки проверяют накопление кармы.';
+    const [a,b]=[[2,3],[0,1],[7,0],[8,7]][compare.selectedIndex];
+    const left=group(a),right=group(b);
+    const side=r=> (r.reached?'<span class="'+(r.within23?'good':'late')+'">'+clock(r.years)+'</span>':'<span class="faint">Лимит</span>')+' · '+r.peakStars+' ★';
+    let gain=0,loss=0;
+    const detail=left.map(r=>{
+        const other=right.find(s=>r.auto===s.auto&&r.seed===s.seed);
+        if(r.within23>other.within23)gain++;
+        if(r.within23<other.within23)loss++;
+        return [r.seed,r.auto?'Да':'Нет',side(r),side(other)];
+    });
+    byId('cross').textContent='За 23 ч успели только слева — '+gain+', только справа — '+loss;
+    table('detail',['Сид','Удобства',cohorts[a][1],cohorts[b][1]],detail);
+}
+for(const id of ['finish','stars'])byId(id).onclick=()=>{
+    showStars=id==='stars';
+    for(const key of ['finish','stars'])byId(key).setAttribute('aria-pressed',String(key===id));
+    redraw();
+};
+select.onchange=compare.onchange=redraw;
+redraw();
+</script>
+</body>
+</html>

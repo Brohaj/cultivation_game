@@ -1,0 +1,29 @@
+{
+  "file": "cave_map.png",
+  "method": "Connected components of saturated red ink, visually cross-checked",
+  "expected": 3,
+  "found": 3,
+  "components": [
+    {
+      "area": 31,
+      "center": [
+        82.5,
+        90.7
+      ]
+    },
+    {
+      "area": 34,
+      "center": [
+        125.2,
+        130.6
+      ]
+    },
+    {
+      "area": 34,
+      "center": [
+        168.6,
+        165.2
+      ]
+    }
+  ]
+}

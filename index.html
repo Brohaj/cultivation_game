@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Путь Культиватора · 0.7</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui/theme.css"><link rel="stylesheet" href="ui/sect.css"><link rel="stylesheet" href="ui/expeditions.css"><link rel="stylesheet" href="ui/artifacts.css"><link rel="stylesheet" href="ui/pills.css"><link rel="stylesheet" href="ui/formations.css"><link rel="stylesheet" href="ui/scenery-base.css"><link rel="stylesheet" href="ui/scenery.css"><link rel="stylesheet" href="ui/disciples.css"></head>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Путь Культиватора · 0.8</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui/theme.css"><link rel="stylesheet" href="ui/sect.css"><link rel="stylesheet" href="ui/expeditions.css"><link rel="stylesheet" href="ui/artifacts.css"><link rel="stylesheet" href="ui/pills.css"><link rel="stylesheet" href="ui/formations.css"><link rel="stylesheet" href="ui/scenery-base.css"><link rel="stylesheet" href="ui/scenery.css"><link rel="stylesheet" href="ui/disciples.css"><link rel="stylesheet" href="ui/lore.css">
+<link rel="stylesheet" href="ui/layouts.css"><link rel="stylesheet" href="ui/layout-sect.css"></head>
 <body class="ui-v2">
     <dialog id="abyss-choice" class="modal" aria-labelledby="abyss-title" aria-describedby="abyss-context" oncancel="event.preventDefault()">
-        <span class="v2-eyebrow">Культ Бездны · выбор на одну жизнь</span>
+        <span id="abyss-school" class="v2-eyebrow">Культ Бездны · один выбор за жизнь</span>
         <h2 id="abyss-title" tabindex="-1" autofocus>Внутренний демон</h2>
-        <p id="abyss-context">Прорыв сорвался. Потери за провал уже учтены. Игра остановлена до вашего решения.</p>
+        <p id="abyss-context">Вы задержали дыхание. В груди по-прежнему кто-то дышит. Прорыв сорвался, потери уже учтены. До вашего ответа время стоит.</p>
         <section>
             <h3>Подавить демона</h3>
             <p id="abyss-setback"></p>
@@ -13,9 +14,15 @@
         </section>
         <section>
             <h3>Принять демона</h3>
-            <p>Вы сохраните ступень, Дао и характеристики. До конца жизни риск встречи при провале снизится вдвое. Демону достанется 40% итоговой кармы, даже если вы покинете Культ.</p>
+            <p>Вы избежите отката. До конца жизни риск встречи после всех защит снизится на 40%, а постижение Дао замедлится на 15%. Демону достанется 40% итоговой кармы. Уход из Культа не отменит сделку.</p>
             <p id="abyss-risk"></p>
+            <p id="abyss-soul-warning" class="abyss-fatal">Если за эту жизнь вы ни разу не достигнете бессмертия, при смерти или рассеивании демон осквернит душу. До очищения во всех следующих жизнях накопление ци −30%, предел жизни −20%, на одно место для техник меньше. Круг защищает вполсилы. Новых сделок не будет.</p>
             <button type="button" class="btn btn-danger-btn" onclick="game.resolveAbyssChoice('accepted')">Принять · −40% кармы</button>
+        </section>
+        <section>
+            <h3>Поглотить демона</h3>
+            <p id="abyss-devour"></p>
+            <button type="button" class="btn btn-danger-btn" onclick="game.resolveAbyssChoice('devoured')">Поглотить · −25% предела жизни</button>
         </section>
     </dialog>
 
@@ -25,15 +32,6 @@
             <div id="rebirth-content"></div>
         </div>
     </div>
-
-    <!-- Модалка вступления -->
-    <div id="intro-modal" class="modal-overlay"><div class="modal modal-intro">
-    <span class="v2-eyebrow">Ваш первый шаг</span><h2>От смертного к бессмертию</h2>
-    <p class="v2-intro-lead">Выберите занятие — герой будет выполнять его сам. Начните с медитации.</p>
-    <ol class="v2-intro-steps"><li><strong>Накопите ци</strong><span>Медитация наполняет шкалу энергии для роста.</span></li><li><strong>Совершите прорыв</strong><span>Полная шкала открывает следующий уровень и продлевает жизнь.</span></li><li><strong>Откройте новые возможности</strong><span>С ростом появятся секты, походы и новые техники.</span></li></ol>
-    <p class="v2-muted">В начале 5 секунд — один игровой год. Возраст растёт вместе с вами. После смерти можно начать новую жизнь; позже она принесёт постоянные улучшения.</p>
-    <div class="modal-actions"><button class="btn btn-breakthrough" onclick="closeIntroModal()">Начать путь</button></div>
-</div></div>
 
     <!-- Модалка духовного корня -->
     <div id="root-modal" class="modal-overlay">
@@ -46,23 +44,26 @@
             <div id="root-result" class="root-result"></div>
             <div id="element-choice-section" style="display:none"></div>
             <div class="modal-actions">
+                <label class="music-choice" hidden><input type="checkbox" id="root-music" checked> Музыка</label>
                 <button id="btn-accept-root" class="btn btn-breakthrough" style="display:none">Принять судьбу</button>
+                <a class="pavilion-link" target="_blank" rel="noopener" href="wiki.html#roots">Павильон знаний ↗</a>
             </div>
         </div>
     </div>
 
 
 <div id="app">
-<header class="v2-header"><div class="v2-brand"><span class="v2-brand-mark" aria-hidden="true">道</span><div><h1>Путь Культиватора</h1><span class="v2-version">Уединение — путь к бессмертию</span></div></div><div class="v2-header-actions"><button class="tab-btn" data-tab="guide">Помощь</button><button class="tab-btn" data-tab="milestones">Достижения <span id="mile-count" class="badge">0</span></button><button class="tab-btn" data-tab="options">Настройки</button><button id="btn-pause" class="btn btn-small btn-pause" onclick="togglePause()">⏸ Пауза</button></div></header>
+<header class="v2-header"><div class="v2-brand"><span class="v2-brand-mark" aria-hidden="true">道</span><div><h1>Путь Культиватора</h1><span class="v2-version">Уединение — путь к бессмертию</span></div></div><div class="v2-header-actions"><a class="pavilion-link" id="pavilion" target="_blank" rel="noopener" href="wiki.html">Павильон знаний ↗</a><button class="tab-btn" data-tab="milestones">Достижения <span id="mile-count" class="badge">0</span></button><button class="tab-btn" data-tab="options">Настройки</button><button id="btn-pause" class="btn btn-small btn-pause" onclick="togglePause()">⏸ Пауза</button></div></header>
 <div class="v2-world"><span class="header-era header-with-tip">Эпоха: <span id="current-era">—</span><span id="tip-era" class="header-tip"></span></span><span class="header-we header-with-tip">Мир: <span id="world-event">—</span><span id="tip-world-event" class="header-tip"></span></span></div>
 <div class="main-layout">
 <aside class="panel stats-panel"><span class="v2-eyebrow">Ваш герой</span><h2 id="cultivator-name">Культиватор</h2>
 <div class="v2-realm stat-with-tip"><strong id="realm">Смертный</strong><span id="sub-realm">Начальный</span><span id="tip-realm" class="stat-tip"></span></div>
 <div class="v2-age stat-with-tip"><span>Возраст</span><span><strong id="years">16</strong> / <span id="max-age">70</span> лет</span><span id="tip-lifespan" class="stat-tip"></span></div>
 <div id="death-timer-row" class="stat" style="display:none"><span class="stat-label">До конца жизни</span><span id="death-timer" class="stat-value"></span></div>
+<div id="second-breath-timer" class="stat" hidden></div>
 <div class="v2-stat-grid"><div class="stat stat-with-tip"><span class="stat-label">Сила</span><span id="strength" class="stat-value">—</span><span id="tip-strength" class="stat-tip"></span></div><div class="stat stat-with-tip"><span class="stat-label">Дух</span><span id="spirit" class="stat-value">—</span><span id="tip-spirit" class="stat-tip"></span></div><div id="luck-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Удача</span><span id="luck" class="stat-value">—</span><span id="tip-luck" class="stat-tip"></span></div></div>
 <div id="combat-power-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Боевая мощь</span><span id="combat-power" class="stat-value">—</span><span id="tip-combat" class="stat-tip"></span></div>
-<div class="v2-stones"><div class="stat stat-with-tip"><span class="stat-label">Камни</span><span id="stones" class="stat-value">—</span><span id="tip-stones" class="stat-tip"></span></div><span id="stones-qi-bonus" class="stat-bonus-text"></span></div>
+<div class="v2-stones"><div class="stat stat-with-tip"><span class="stat-label"><span class="v2-formation-stone-icon" aria-hidden="true">◇</span> Камни</span><span id="stones" class="stat-value">—</span><span id="tip-stones" class="stat-tip"></span></div><span id="stones-qi-bonus" class="stat-bonus-text"></span></div>
 <section class="v2-resources" aria-label="Запасы"><div id="pills-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Пилюли</span><span id="pills" class="stat-value">—</span><span id="pills-higher" class="stat-value-sub" hidden></span><span id="tip-pills-all" class="stat-tip"></span></div>
 <div id="essence-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Эссенция</span><span id="dao-essence" class="stat-value">—</span><span id="v2-tip-essence" class="stat-tip"></span></div>
 <div id="dust-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Пыль артефактов</span><span id="artifact-dust" class="stat-value">—</span><span id="v2-tip-dust" class="stat-tip"></span></div>
@@ -82,9 +83,10 @@
 <div id="karma-display" class="stat-group" style="display:none"><h3>Прошлые жизни</h3><div class="stat stat-with-tip"><span class="stat-label">Карма</span><span id="karma-value" class="stat-value">—</span><span id="tip-karma" class="stat-tip"></span></div><div class="stat"><span class="stat-label">Перерождений</span><span id="rebirths-value" class="stat-value">—</span></div></div></div></details>
 <div id="sect-info" class="v2-status stat-group" style="display:none"><span class="v2-eyebrow">Секта</span><strong id="sect-name">—</strong><span id="sect-rank">—</span></div>
 <div id="expedition-info" class="v2-status stat-group" style="display:none"><span class="v2-eyebrow">В походе</span><strong id="expedition-name">—</strong><span id="expedition-time">—</span></div>
-<div class="stat-group save-group"><button id="btn-rebirth" class="btn btn-small btn-rebirth-btn" onclick="voluntaryRebirth()" style="display:none">Рассеять культивацию</button></div>
+<div class="stat-group save-group"><button id="btn-rebirth" data-tip-source="tip-rebirth" class="btn btn-small btn-rebirth-btn" onclick="voluntaryRebirth()" style="display:none">Рассеять культивацию</button><span class="stat-tip" id="tip-rebirth"></span></div>
 <div id="rebirth-confirm-panel" class="inline-confirm-panel" style="display:none">
                         <p class="inline-confirm-warning">Рассеять культивацию и начать новый путь?</p>
+                        <p id="soul-rebirth-warning" class="inline-confirm-warning" hidden></p>
                         <ul class="inline-confirm-losses">
                             <li>Ступень, ци — сброс до начала</li>
                             <li>Техники и их уровни — потеряны</li>
@@ -101,7 +103,7 @@
                         </div>
                     </div>
 </aside>
-<main class="panel center-panel"><nav class="tabs" aria-label="Игровые занятия"><button class="tab-btn active" data-tab="cultivation" id="tab-btn-cultivation">Культивация <span id="breakthrough-badge" class="tab-badge" style="display:none">Готово</span></button>
+<main class="panel center-panel"><nav class="tabs" aria-label="Игровые занятия"><button class="tab-btn active" data-tab="cultivation" id="tab-btn-cultivation" aria-current="page">Культивация <span id="breakthrough-badge" class="tab-badge" style="display:none">Готово</span></button>
 <button class="tab-btn" data-tab="sect" id="tab-btn-sect" style="display:none">Секта <span id="sect-mission-badge" class="tab-badge" style="display:none"></span></button>
 <button class="tab-btn" data-tab="expeditions" id="tab-btn-expeditions" style="display:none">Походы <span id="expedition-badge" class="tab-badge" style="display:none"></span></button>
 <button class="tab-btn" data-tab="adventures" id="tab-btn-adventures" style="display:none">Приключения <span id="adv-badge" class="badge" style="display:none">0</span></button>
@@ -115,40 +117,78 @@
                             <div id="qi-bar" class="qi-bar"></div>
                             <span id="qi-text" class="qi-text">0 / 100</span>
                         </div>
-                        <div id="dao-bar-section" class="dao-bar-section stat-with-tip" style="display:none">
-                            <span id="tip-dao-bar" class="stat-tip dao-bar-tip"></span>
-                            <div class="dao-bar-container">
-                                <div id="dao-bar" class="dao-bar"></div>
-                                <span id="dao-text" class="dao-text">Постижение Дао: 0/100 (Ур. 0)</span>
-                            </div>
-                            <div id="dao-desc" class="dao-desc"></div>
-                        </div>
                         <div id="main-progress-info" class="main-progress-info">
                             <div id="main-progress-meditation">
-                                <div class="qi-per-sec stat-with-tip">+<span id="qi-rate">0</span> ци/сек<div id="tip-qi-rate" class="stat-tip"></div></div>
+                                <div class="qi-per-sec stat-with-tip" tabindex="0">+<span id="qi-rate">0</span> ци/сек<div id="tip-qi-rate" class="stat-tip"></div></div>
                             </div>
                             <div id="main-progress-stat" style="display:none">
                                 <div class="stat-progress-speed" id="stat-progress-speed"></div>
                                 <div class="stat-progress-breakdown" id="stat-progress-breakdown"></div>
                             </div>
                         </div>
+                        <div id="dao-bar-section" class="dao-bar-section stat-with-tip" style="display:none" tabindex="0" role="group" aria-labelledby="dao-level dao-requirement">
+                            <span id="tip-dao-bar" class="stat-tip dao-bar-tip"></span>
+                            <h3 class="dao-heading"><span id="dao-level"></span><span id="dao-requirement"></span></h3>
+                            <div class="dao-bar-container">
+                                <div id="dao-bar" class="dao-bar"></div>
+                                <span id="dao-text" class="dao-text"></span>
+                            </div>
+                            <div id="dao-desc" class="dao-desc"></div>
+                        </div>
 
                         <div id="breakthrough-guide" class="breakthrough-guide" style="display:none"></div>
                     </div>
 
                     <div class="actions">
-                        <span class="stat-with-tip btn-tip-wrap"><button id="btn-breakthrough" class="btn btn-breakthrough" disabled>Совершить прорыв</button><span id="tip-breakthrough" class="stat-tip"></span></span>
-                    <div class="breakthrough-info"><span id="breakthrough-chance" class="stat-with-tip"><span id="bt-chance-text"></span><span id="tip-bt-chance" class="stat-tip"></span></span> <span id="demon-chance" class="stat-with-tip" style="display:none" tabindex="0"><span id="demon-chance-text"></span><span id="tip-demon" class="stat-tip"></span></span></div></div>
+                        <span class="stat-with-tip btn-tip-wrap" role="group" aria-labelledby="btn-breakthrough"><button id="btn-breakthrough" class="btn btn-breakthrough" disabled>Совершить прорыв</button><span id="tip-breakthrough" class="stat-tip"></span></span>
+                    <div class="breakthrough-info"><span id="breakthrough-chance" class="stat-with-tip" tabindex="0"><span id="bt-chance-text"></span><span id="tip-bt-chance" class="stat-tip"></span></span> <span id="demon-chance" class="stat-with-tip" style="display:none" tabindex="0"><span id="demon-chance-text"></span><span id="tip-demon" class="stat-tip"></span></span></div></div>
 
-<p id="v2-breakthrough-risk" class="v2-action-warning" style="display:none"></p>
+<div id="sect-defense" hidden>
+    <span id="sect-defense-text"></span>
+    <button id="bind-jade-seal" class="btn btn-secondary" hidden onclick="game.bindJadeSeal()">Создать печать</button>
+</div>
+<p id="soul-pact" hidden>Сделка с демоном · Если за эту жизнь вы ни разу не достигнете бессмертия, при смерти или рассеивании душа покроется скверной.</p>
+<button id="soul-options" type="button" class="btn btn-small" aria-haspopup="dialog" aria-controls="soul-cleansing" onclick="document.getElementById('soul-cleansing').showModal()" hidden>Душа осквернена · Способы очищения</button>
+<dialog id="soul-cleansing" class="modal" aria-labelledby="soul-title">
+    <div class="soul-heading">
+        <h2 id="soul-title">Очищение души</h2>
+        <button type="button" class="btn btn-small btn-secondary" onclick="this.closest('dialog').close()" autofocus>Закрыть</button>
+    </div>
+    <p>Перерождение не снимет скверну. Накопление ци −30%, предел жизни −20%, на одно место для техник меньше. Круг защищает вполсилы. Демон не предложит сделку до очищения. Достаточно одного обряда.</p>
+    <div class="soul-route">
+        <div><strong>Карма</strong><p id="soul-karma-status"></p></div>
+        <button type="button" class="btn btn-small btn-primary-outline" id="soul-cleanse-karma" aria-describedby="soul-karma-status" onclick="game.cleanseSoul('karma')" disabled></button>
+    </div>
+    <div class="soul-route">
+        <div><strong>Испытание боем</strong><p id="soul-fight-status"></p></div>
+        <button type="button" class="btn btn-small btn-primary-outline" id="soul-cleanse-fight" aria-describedby="soul-fight-status" onclick="game.cleanseSoul('fight')" disabled>Отдать всю ци</button>
+    </div>
+    <div class="soul-route">
+        <div><strong>Лунное Озеро · Ядровый Ученик</strong><p id="soul-moon-status"></p></div>
+        <button type="button" class="btn btn-small btn-primary-outline" id="soul-cleanse-moon" aria-describedby="soul-moon-status" onclick="game.cleanseSoul('moon')" disabled>Провести обряд</button>
+    </div>
+    <div class="soul-route">
+        <div><strong>Алтарь Кровавой Луны</strong><p id="soul-altar-status"></p></div>
+    </div>
+</dialog>
+<p id="v2-breakthrough-risk" class="v2-action-warning stat-with-tip" tabindex="0" data-tip-source="tip-failure" style="display:none"></p>
+<span class="stat-tip" id="tip-failure"></span>
 <div id="v2-qi-overview" class="v2-qi-overview" hidden><span id="v2-qi-overview-text"></span><span class="v2-qi-track"><span id="v2-qi-overview-bar"></span></span></div>
 </section>
-<section class="activities-section"><div class="v2-section-heading"><h3>Чем заняться</h3><span id="v2-current-activity" class="v2-muted"></span></div><div id="activities-list" class="activities-list"><button type="button" class="activity-row active" data-activity="meditation" onclick="game.setActivity('meditation')" title="Накопите ци для прорыва. Во время похода медитация приостановлена." aria-pressed="true"><span class="activity-header"><span class="activity-name">Медитация</span><span class="activity-info" id="activity-info-meditation">Накопление ци</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-meditation"></span></span></button>
+<section class="activities-section"><div class="v2-section-heading"><h3>Чем заняться</h3><span id="v2-current-activity" class="v2-muted"></span></div><div id="activities-list" class="activities-list"><button type="button" class="activity-row active" data-activity="meditation" onclick="game.setActivity('meditation')" title="Накапливает ци." aria-pressed="true"><span class="activity-header"><span class="activity-name">Медитация</span><span class="activity-info" id="activity-info-meditation">Накопление ци</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-meditation"></span></span></button>
 <button type="button" class="activity-row" data-activity="body" onclick="game.setActivity('body')" title="Сила повышает боевую мощь и ускоряет медитацию." aria-pressed="false"><span class="activity-header"><span class="activity-name">Тренировка силы</span><span class="activity-info" id="activity-info-body">Сила</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-body"></span></span></button>
-<button type="button" class="activity-row" data-activity="dao" onclick="game.setActivity('dao')" title="Дух ускоряет медитацию и обучение техник. Это характеристика, а путь секты (Дао) — отдельный прогресс." aria-pressed="false"><span class="activity-header"><span class="activity-name">Развитие духа</span><span class="activity-info" id="activity-info-dao">Дух</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-dao"></span></span></button>
+<button type="button" class="activity-row" data-activity="dao" onclick="game.setActivity('dao')" title="Ускоряет медитацию и обучение техник." aria-pressed="false"><span class="activity-header"><span class="activity-name">Развитие духа</span><span class="activity-info" id="activity-info-dao">Дух</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-dao"></span></span></button>
 <button type="button" class="activity-row" data-activity="fate" id="activity-fate" style="display:none" onclick="game.setActivity('fate')" title="Удача повышает шанс прорыва и улучшает добычу." aria-pressed="false"><span class="activity-header"><span class="activity-name">Испытание судьбы</span><span class="activity-info" id="activity-info-fate">Удача</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-fate"></span></span></button>
-</div><p id="v2-activity-help" class="v2-inline-help">Выбранное занятие работает автоматически.</p></section>
-<section id="v2-supplies" class="v2-supplies" hidden><div class="v2-section-heading"><h3>Пилюли</h3><span class="v2-muted">Быстрый запас ци</span></div><div class="pill-table" id="pill-table"></div></section>
+</div><p id="v2-activity-help" class="v2-inline-help" hidden></p></section>
+<section id="v2-supplies" class="v2-supplies" hidden>
+  <div class="v2-section-heading"><h3>Пилюли</h3><span class="v2-muted">Быстрый запас ци</span></div>
+  <div class="pill-table" id="pill-table"></div>
+  <details id="moon-workshop" class="moon-recipes" hidden>
+    <summary></summary>
+    <div id="moon-orders"></div>
+    <div id="moon-batches"></div>
+  </details>
+</section>
 <section id="formations-section" class="formations-section" style="display:none"><h3>Формации <span id="v2-formation-summary" class="v2-muted"></span></h3><div id="formations-list" class="formations-list"></div></section>
 </div>
 <div id="tab-sect" class="tab-content">
@@ -165,6 +205,14 @@
                     <div id="milestones-list" class="milestones-list"></div>
                 </div>
 <div id="tab-options" class="tab-content">
+                    <div class="options-section layout-settings">
+                        <h3><label for="layout-setting">Интерфейс на ПК</label></h3>
+                        <select id="layout-setting">
+                            <option value="classic">Классический · вкладки сверху</option>
+                            <option value="jade">Нефрит · меню и герой слева</option>
+                            <option value="moon">Луна · широкое игровое поле</option>
+                        </select>
+                    </div>
                     <div class="options-section">
                         <h3>Сохранение игры</h3>
                         <div class="options-list">
@@ -173,7 +221,7 @@
                             <button class="btn btn-small btn-secondary" onclick="exportDetailedSave()">Скопировать отчёт</button>
                             <button class="btn btn-small btn-secondary" onclick="importSave()">Вставить сохранение</button>
                         </div>
-                        <p class="options-hint">В этом браузере хранится одно сохранение. Во время игры оно обновляется каждые 30 секунд. Для переноса прогресса скопируйте текст сохранения и вставьте его в другом браузере. Импорт заменит текущую игру.</p>
+                        <p class="options-hint">Автосохранение каждые 30 секунд. Импорт заменит текущую игру.</p>
                     </div>
                     <div class="options-section">
                         <h3>Скорость</h3>
@@ -186,6 +234,18 @@
                             <button class="btn btn-small btn-secondary debug-speed-btn" onclick="setDebugSpeed(100)">x100</button>
                         </div>
                         <p class="options-hint">Ускоряет течение времени. x10+ для тестирования.</p>
+                    </div>
+                    <div class="options-section">
+                        <h3>Музыка</h3>
+                        <div id="music-controls" hidden>
+                            <label class="music-choice"><input type="checkbox" id="music-enabled" checked> Фоновая музыка</label>
+                            <label class="music-level" for="music-volume">Громкость
+                                <input id="music-volume" type="range" min="0" max="100" value="35">
+                                <output id="music-percent" for="music-volume">35%</output>
+                            </label>
+                        </div>
+                        <p id="music-status" class="options-hint" role="status">Плеер недоступен.</p>
+                        <button type="button" class="btn btn-small btn-secondary" id="music-retry" hidden>Повторить загрузку</button>
                     </div>
                     <div class="options-section">
                         <h3>Интерфейс</h3>
@@ -227,19 +287,9 @@
                     </div>
 
 </div>
-<div id="tab-guide" class="tab-content"><span class="v2-eyebrow">Можно читать по мере игры</span><h2>Понятный путеводитель</h2><p class="v2-inline-help">Цель — расти, продлевать жизнь и открывать новые возможности. Текущая задача всегда указана на экране культивации.</p><div class="v2-faq"><h3>Как играть</h3>
-<details class="v2-details"><summary>Что делать в начале?</summary><p>Выберите медитацию и дождитесь полной шкалы ци. Нажмите «Совершить прорыв» — герой перейдёт на следующий уровень. Если нужна боевая мощь, тренируйте силу; для более быстрой медитации и обучения — дух.</p></details>
-<details class="v2-details"><summary>Тренировки и путь секты — это одно и то же?</summary><p>Тренировки повышают силу, дух и удачу. Выбранная характеристика растёт на полной скорости, остальные — на 15%. Во время медитации все характеристики растут на 15%.</p><p>Путь секты (Дао) появляется с Золотого Ядра. Для него нужна определённая тренировка: она указана рядом со шкалой. Каждый следующий прорыв требует ещё одного уровня пути.</p></details>
-<details class="v2-details"><summary>Почему остановилось накопление ци?</summary><p>Медитация даёт ци до заполнения шкалы. В походе она приостановлена. Можно вручную выбрать тренировку и после возвращения снова включить медитацию.</p><p>За 50 успешных походов суммарно по всем жизням вы получите достижение «Опытный странник». С этого момента при отправлении с медитации герой сам выбирает тренировку своей секты, а без секты закаляет тело. По возвращении он продолжит медитацию. Ручной выбор занятия и «Расписание практики» имеют приоритет.</p></details>
-<details class="v2-details"><summary>Что происходит при провале прорыва?</summary><p>Вы теряете ци и накопленный опыт до следующего уровня пути секты. Бонус сохранения ци уменьшает потери. На высоких ступенях возможна потеря характеристик или внутренний демон: он может отбросить на несколько ступеней. Риск и последствия указаны рядом с прорывом; первый демон в каждой жизни автоматически отражается.</p></details>
-<details class="v2-details"><summary>Зачем вступать в секту?</summary><p>Секта открывает свой путь, техники, задания и формации. Задания дают вклад — очки для повышения ранга. С Золотого Ядра путь секты нужен для дальнейших прорывов.</p></details>
-<details class="v2-details"><summary>Что сохранится после рассеивания культивации?</summary><p>Карма, постоянные улучшения, достижения и открытые формации сохранятся. Ступень, характеристики, членство в секте, уровни пути и формаций начинают расти заново. Перенос ресурсов и артефактов зависит от тела и постоянных улучшений; точные потери указаны перед перерождением.</p><p>Рассеивание культивации доступно с Золотого Ядра от 150 лет; «Ранняя Мудрость» снижает этот возраст. Естественная смерть от старости даёт на 50% больше кармы.</p></details>
-<details class="v2-details"><summary>Что такое формации?</summary><p>Постройки с бонусами на эту жизнь. Покупаются за камни. Их максимальный уровень ограничен текущим уровнем пути секты. Кармический «Пересмотр пути» позволяет заменить одну формацию за жизнь. Уровень прежней формации и потраченные камни не возвращаются.</p></details>
-<details class="v2-details"><summary>Заточка и слияние артефактов</summary><p>Заточка усиливает эффекты на ×1.2 за каждый уровень, до +10. Попытка расходует эссенцию и пыль. При провале с текущего уровня +4 и выше предмет теряет один уровень, если вы не защитили его камнями или бонусом тела.</p><p>Свитки заточки добавляют по 2 процентных пункта к шансу, до 10 свитков (+20 п.п.). Их бонус сохраняется при провале и сбрасывается при успехе. Слияние требует материалов и второго подходящего артефакта; второй предмет расходуется.</p></details>
-</div><h3>Словарь</h3><div id="v2-glossary" class="v2-glossary"></div></div>
 </main>
 <aside class="panel v2-event-panel v2-chronicles" aria-label="События мира">
-<div class="v2-event-heading"><h2>Хроники</h2><button id="btn-log-time-toggle" class="log-time-toggle" title="Показывать мировой год или возраст героя">Мир</button></div>
+<div class="v2-event-heading"><h2>Хроники</h2><button type="button" id="btn-findings" hidden aria-haspopup="dialog" aria-controls="lore-book">Находки</button><button id="btn-log-time-toggle" class="log-time-toggle" title="Показывать мировой год или возраст героя">Мир</button></div>
 <section id="first-ascension" class="v2-breakthrough-scene" data-kind="ascension" hidden>
     <button id="ascension-toggle" type="button" aria-controls="ascension-story" aria-expanded="false">Первое вознесение</button>
     <div id="ascension-story" hidden>
@@ -257,8 +307,32 @@
 </aside>
 </div>
 
-<footer class="v2-footer"><span>Путь Культиватора · v0.7</span></footer>
+<footer class="v2-footer"><span>Путь Культиватора · v0.8</span></footer>
 </div>
+<dialog id="lore-book" aria-labelledby="lore-title">
+    <nav aria-label="Разделы Летописи">
+        <h2 id="lore-title">Летопись мира</h2>
+        <button type="button" data-region="forest">Лес</button>
+        <button type="button" data-region="cave">Пещера</button>
+        <button type="button" data-region="ruins">Руины</button>
+        <button type="button" data-region="abyss">Бездна</button>
+        <button type="button" data-region="palace">Дворец</button>
+        <button type="button" data-region="personal">Мои жизни</button>
+        <button type="button" id="lore-close" aria-label="Закрыть Летопись" title="Закрыть (Esc)">×</button>
+    </nav>
+    <header id="lore-banner"><div class="lore-kicker" id="lore-location"></div><h3 id="lore-story"></h3></header>
+    <div class="lore-row">
+        <button type="button" data-mode="findings">Находки</button>
+        <button type="button" data-mode="observations">Наблюдения</button>
+        <span id="lore-count"></span>
+    </div>
+    <section id="lore-reading">
+        <div id="lore-cards" role="group" aria-label="Выбор находки"></div>
+        <article id="lore-article" tabindex="0" aria-label="Записи о находке"></article>
+    </section>
+    <section id="lore-notes" aria-label="Наблюдения" tabindex="0" hidden></section>
+    <section id="lore-personal" aria-label="Мои жизни" tabindex="0" hidden></section>
+</dialog>
     <!-- Data -->
     <script src="data/core.js"></script>
     <script src="data/world.js"></script>
@@ -288,6 +362,13 @@
     <script src="data/sects/techniques.js"></script>
     <script src="data/sects/missions.js"></script>
     <script src="data/locations.js"></script>
+    <script src="data/lore/forest.js"></script>
+    <script src="data/lore/cave.js"></script>
+    <script src="data/lore/ruins.js"></script>
+    <script src="data/lore/abyss.js"></script>
+    <script src="data/lore/palace.js"></script>
+    <script src="data/lore/life.js"></script>
+    <script src="data/lore/catalog.js"></script>
     <script src="data/adventures/_base.js"></script>
     <script src="data/adventures/early.js"></script>
     <script src="data/adventures/mid.js"></script>
@@ -300,6 +381,7 @@
 
     <!-- Game logic -->
     <script src="game/state.js"></script>
+    <script src="game/chronicle.js"></script>
     <script src="game/narrative.js"></script>
     <script src="game/formulas.js"></script>
     <script src="game/techniques.js"></script>
@@ -316,10 +398,15 @@
     <script src="game/formations.js"></script>
     <script src="game/karma-paths.js"></script>
     <script src="game/legacy.js"></script>
+    <script src="game/lore.js"></script>
+    <script src="game/spring.js"></script>
+    <script src="game/mirror.js"></script>
+    <script src="game/moon.js"></script>
     <script src="game/lifecycle.js"></script>
 
     <!-- Current interface -->
     <script src="ui/scenery.js"></script>
+    <script src="ui/moon.js"></script>
     <script src="ui/update.js"></script>
     <script src="ui/tabs.js"></script>
     <script src="ui/karma-paths.js"></script>
@@ -332,11 +419,18 @@
     <script src="ui/legacy.js"></script>
     <script src="ui/modals.js"></script>
     <script src="ui/abyss.js"></script>
+    <script src="ui/lore.js"></script>
+    <script src="music/game-music.js"></script>
+    <script src="ui/music.js"></script>
     <script src="ui/init.js"></script>
     <script src="ui/interface.js"></script>
     <script src="ui/sections.js"></script>
+    <script src="ui/modifier-tips.js"></script>
+    <script src="ui/practice-tips.js"></script>
+    <script src="ui/breakthrough-tips.js"></script>
     <script src="ui/tooltips.js"></script>
     <script src="ui/breakthrough-lore.js"></script>
     <script src="ui/start-view.js"></script>
+    <script src="ui/layouts.js"></script>
 </body>
 </html>

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Сад Вечной Весны · Пример экрана дерева</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#344941;--gold:#e4c589;--jade:#a6d9ba;--muted:#aec4bc}
+body{display:flow-root;margin:0;min-height:100vh;background:radial-gradient(ellipse at 38% 30%,#152725,#0a1215 76%);color:#e2ebe2;font:15px/1.5 "Segoe UI",sans-serif}
+main{width:min(1090px,96%);margin:clamp(12px,4vh,60px) auto}
+h1,h2,p{margin:0}
+button,.file{cursor:pointer;color:inherit;font:inherit;background:#182928;border:1px solid #405850;border-radius:7px;padding:7px 13px}
+button:enabled:hover,.file:hover,button[aria-pressed=true]{color:var(--gold);background:#302f23;border-color:#967e50}
+button:focus-visible,input:focus-visible,.file:focus-within{outline:2px solid #f3d9a3;outline-offset:3px}
+.top,.bar,.tools,.steps{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.top,.tools{color:var(--muted);font-size:13px;padding:10px 0}
+.top label{margin-left:auto;cursor:pointer;display:flex;align-items:center;gap:6px}
+input{accent-color:var(--jade)}
+.menu{border:1px solid #486057;border-radius:12px;box-shadow:0 20px 70px #0006;overflow:hidden;background:#131f22}
+.bar{padding:14px 22px;gap:12px;background:#142124;border-bottom:1px solid var(--line)}
+.bar h1{font-size:18px;font-weight:600}
+.bar span{margin-left:auto;color:var(--gold);font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(326px,1fr)}
+.frame{background:#0e1b1b;display:grid;align-content:center}
+.scene{position:relative;aspect-ratio:3/2;isolation:isolate;overflow:hidden}
+.scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#shade{position:absolute;inset:0;background:center/contain no-repeat;transform-origin:50% 79.59%;
+    transform:matrix(.9,.02,-.52,-.23,0,0);filter:brightness(.12) sepia(.7) blur(7px);opacity:.32;mix-blend-mode:multiply}
+#sprout,#wilted{mask-image:linear-gradient(#000 79.65%,#0009 79.9%,transparent 80.3%)}
+#young{mask-image:linear-gradient(#000 79.65%,#0009 80.15%,transparent 80.95%)}
+#growing{mask-image:linear-gradient(#000 79.6%,#0009 80.5%,transparent 81.6%)}
+.soil{position:absolute;left:50.8%;top:79.8%;width:5.5%;height:2%;transform:translate(-50%,-50%);mix-blend-mode:multiply;
+    background:radial-gradient(ellipse at 42% 48%,#261409e0 4%,#392312aa 24%,#44291244 47%,transparent 69%)}
+.soil::after{content:"";position:absolute;inset:-16% -86% -96% 14%;transform:rotate(8deg);
+    background:radial-gradient(ellipse at center,#44250e60,transparent 71%)}
+.scene:has(#young:not([hidden])) .soil{left:50.3%;top:80%;width:14%;height:5%}
+.scene:has(#growing:not([hidden])) .soil{left:51%;top:80.2%;width:27%;height:8%}
+.scene:has(:is(#young,#growing):not([hidden])) .soil::after{inset:-22% -142% -157% 16%}
+.panel{border-left:1px solid var(--line);display:flex;flex-direction:column;padding:clamp(18px,2.4vw,30px);gap:14px;background:linear-gradient(145deg,#20322c70,transparent)}
+.eyebrow{font-size:12px;color:var(--gold);text-transform:uppercase;letter-spacing:.13em;font-weight:600}
+h2{font:normal 32px/1.1 Georgia,serif;color:#faf0da;margin-top:8px}
+#status{font:18px/1.5 Georgia,serif;color:#dce7d9}
+#space{min-height:85px;flex:1;display:grid;place-items:center}
+#space span{display:none}
+.reserve #space{background:#263c3360;border:1px dashed #7e9f8b;border-radius:8px;color:#c6dacb;text-align:center;padding:7px;font-size:14px}
+.reserve #space span{display:block}
+.task{border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+#hint{color:var(--muted);font-size:14px}
+#action{background:#294439;border-color:#689779;color:#dcf4df;font-weight:600;min-height:42px}
+#action:hover{background:#375947}
+#action:disabled{color:#c4d6c6;background:#20302d;border-color:#32483e;cursor:default}
+.steps{margin-top:14px;font-size:13px}
+.steps span{margin-right:5px;color:var(--muted)}
+.steps button{padding-inline:clamp(7px,1vw,13px)}
+#tryRoute{color:var(--gold);border-color:#967e50;margin-left:auto}
+.draft #space{min-height:0}
+.draft .reserve #space{min-height:72px}
+.draft .panel{gap:12px}
+.draft .bar h1::after{content:" · Эскиз III–IV";color:var(--muted);font-size:14px;font-weight:400}
+.tools{gap:10px}
+.file{position:relative;overflow:hidden}
+.file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.tools p{flex:1;min-width:210px}
+a{color:#b8d5c6;text-underline-offset:3px}
+[hidden]{display:none!important}
+@media(max-height:800px){main{margin:6px auto}.top,.tools{padding-block:7px}.bar{padding-block:10px}.panel{padding-block:19px}}
+@media(max-width:820px){main{max-width:610px}.layout{grid-template-columns:1fr}.panel{border-left:0;border-top:1px solid var(--line)}.panel:not(.reserve) #space{display:none}.top label{margin-left:0}.bar{padding:10px 14px}.steps span{width:100%}h2{font-size:27px}}
+</style>
+</head>
+<body>
+<main>
+    <div class="top">
+        <span>Авторский просмотр · Игра и сохранения не затрагиваются</span>
+        <label><input id="reserve" type="checkbox"> Показать место под бонусы дерева</label>
+    </div>
+    <section class="menu" aria-label="Экран Вечной Весны">
+        <header class="bar"><h1>Сад Вечной Весны</h1><span id="rank"></span></header>
+        <div class="layout">
+            <div class="frame">
+                <div class="scene">
+                    <img id="garden" src="../assets/art/spring/spring_garden.webp" alt="Сад Вечной Весны" fetchpriority="high">
+                    <img id="picture" alt="Фон, выбранный для примерки" hidden>
+                    <div id="shade" aria-hidden="true"></div>
+                    <div class="soil" aria-hidden="true"></div>
+                    <img id="sprout" src="../assets/art/spring/spring_sprout.png" alt="Из земли тянется молодой росток с двумя зелёными листьями." fetchpriority="high">
+                    <img id="wilted" src="../assets/art/spring/spring_wilted.png" alt="Росток согнулся, кончики листьев опустились к влажной земле." hidden>
+                    <img id="young" src="../assets/art/spring/spring_young.png" alt="На месте ростка выросла молодая ива с гибкими ветвями." hidden>
+                    <img id="growing" src="../assets/art/spring/spring_growing.png" alt="Подросшая ива раскинула ветви над берегом пруда." hidden>
+                    <img id="mature" src="../assets/art/spring/spring_mature.webp" alt="Сад Вечной Весны. Мощные корни ивы оплетают берег, длинные ветви касаются воды." hidden>
+                    <img id="place" alt="" hidden>
+                </div>
+            </div>
+            <section id="panel" class="panel" aria-live="polite">
+                <div><p class="eyebrow" id="location">У Корня Мира</p><h2 id="title"></h2></div>
+                <p id="status"></p>
+                <div id="space"><span>Здесь поместятся две-три строки с бонусами дерева</span></div>
+                <div class="task">
+                    <p id="hint"></p>
+                    <button id="action" type="button"></button>
+                    <button id="direct" type="button" hidden>Сначала отнести лейку к Праотцу</button>
+                </div>
+            </section>
+        </div>
+    </section>
+    <div class="steps" role="group" aria-label="Проверка состояний">
+        <span>Просмотр</span>
+        <button data-step="0">I · Росток</button>
+        <button data-step="1">Обычная лейка</button>
+        <button data-step="3">Подвял</button>
+        <button data-step="4">Сила Праотца</button>
+        <button data-step="6">II · Деревце</button>
+        <button data-step="7">III · Подросшая ива</button>
+        <button data-step="8">IV · Взрослая ива</button>
+        <button id="tryRoute" type="button">Пройти эскиз III–IV</button>
+    </div>
+    <div class="tools">
+        <label class="file">Примерить фон<input id="local" type="file" accept="image/webp,image/png,image/jpeg"></label>
+        <button id="clear" hidden>Вернуть исходный фон</button>
+        <p id="caption" role="status"></p>
+        <a href="spring_garden_route.md">Замысел III–IV</a>
+        <a href="spring_art_prompt.md">Задание художнику</a>
+    </div>
+</main>
+<script>
+// В авторском просмотре походы и течение времени показаны одним нажатием.
+const el=id=>document.getElementById(id);
+const frames=[
+    ["sprout","Первый росток","Семечко прижилось. Из земли показались два листка.","Чтобы полить росток, понадобится лейка. Поищите её в Запретном Архиве Секты.","Открыть Руины"],
+    ["sprout","Пора полить росток","В Запретном Архиве вы нашли лейку. На медном боку выбит след звериной лапы.","В лейке обычная вода.","Полить росток"],
+    ["sprout","Земля влажная","Капля воды скатилась с листа. Росток пока не изменился.","Пройдёт время, прежде чем станет ясно, помог ли полив.","Дальше"],
+    ["wilted","Росток подвял","Воды хватает, но листья поникли. Семечко ожило от силы Праотца. Может, и лейку стоит отнести к нему?","Росток жив. Снова сажать семя не нужно.","Открыть Угодья Праотца"],
+    ["wilted","Лейка согрелась","В Угодьях вы наполнили лейку силой Праотца. От воды поднимается лёгкий пар.","Теперь можно полить росток.","Полить росток"],
+    ["sprout","Листья поднялись","Тёплая вода впиталась до последней капли. На стебле набухла новая почка.","Теперь ростку нужно время.","Дальше"],
+    ["young","Молодая ива","На берегу пруда выросла ива. У корней ещё видна скорлупа Семени Жизни.","Вы получили вторую ступень Вечной Весны."],
+    ["growing","Подросшая ива","Сквозь густую листву на берег ложатся пятна света.","Предпросмотр третьей ступени Вечной Весны."],
+    ["mature","Ива Вечной Весны","Мощные корни оплели берег. Концы длинных ветвей касаются воды.","Предпросмотр четвёртой ступени Вечной Весны."]
+];
+const ranks={sprout:"I",wilted:"I",young:"II",growing:"III",mature:"IV"};
+// Отдельный эскиз. У второй глубины Бездны пока нет собственной иллюстрации.
+const abyss="demon_abyss-1", ruins="forgotten_ruins-2", palace="immortal_palace-1";
+const route={
+    still:{
+        step:6, title:"Тихая ива",
+        text:"По пруду бежит рябь. На иве не шевелится ни один лист. На обороте лейки выгравирована такая же ива с колокольчиком на ветке.",
+        hint:"По словам дозорных, над Сердцем Бездны висят два бронзовых колокольчика.",
+        action:["Отправиться к Сердцу Бездны","bells"]
+    },
+    bells:{
+        step:6, art:abyss, place:"Бездна Демонов · Сердце Бездны", title:"Два колокольчика",
+        text:"С каждым ударом Сердца ветер качает два колокольчика. Один звенит. Второй молчит, хотя раскачивается сильнее.",
+        hint:"На звонком вырезан меч. На молчащем — ива.",
+        action:["Снять колокольчик с ивой","bell"], other:["Осмотреть колокольчик с мечом","sword"]
+    },
+    sword:{
+        step:6, art:abyss, place:"Сердце Бездны", title:"Звон нефрита",
+        text:"Внутри о бронзу бьёт тонкая полоска нефрита. У соседнего колокольчика осталась только петля.",
+        hint:"На лейке вы видели колокольчик с ивой.",
+        action:["Снять колокольчик с ивой","bell"]
+    },
+    bell:{
+        step:6, art:abyss, place:"Сердце Бездны", title:"Пустая петля",
+        text:"У колокольчика с ивой нет язычка. На внутренней стороне ободка мелко выбито «Запасные язычки хранятся в зале Совета Девяти».",
+        hint:"Зал находится в глубине Руин Забытой Секты.",
+        action:["Вернуться в зал Совета Девяти","drawer"]
+    },
+    drawer:{
+        step:6, art:ruins, place:"Руины · Тайна Совета Девяти", title:"Нефритовый язычок",
+        text:"У входа в зал стоит узкий ящик. Под крышкой вырезано «В закрытом саду повесить на ветку. Первый звон впустит ветер».",
+        hint:"Один из нефритовых язычков точно подходит к петле.",
+        action:["Вставить язычок и вернуться в сад","hang"]
+    },
+    hang:{
+        step:6, title:"Нижняя ветка",
+        text:"Вы подносите колокольчик к иве. Нефритовый язычок качнулся в сторону пруда.",
+        hint:"На лейке колокольчик висит на самой нижней ветке.",
+        action:["Повесить колокольчик на иву","wind"]
+    },
+    wind:{
+        step:7, title:"Первый ветер",
+        text:"Колокольчик звякнул. Впервые зашумели листья. Ветви вытянулись почти до земли.",
+        hint:"Вы получили третью ступень Вечной Весны.",
+        action:["Прислушаться","loop"]
+    },
+    loop:{
+        step:7, title:"Три удара",
+        text:"Колокольчик звенит трижды. Лист падает в пруд, взлетает обратно на ветку и снова падает.",
+        hint:"Вместо неба в воде видна расщелина под Сердцем Бездны.",
+        action:["Спуститься под Сердце Бездны","fall"]
+    },
+    fall:{
+        step:7, art:abyss, place:"Бездна Демонов · Глубина II", title:"Между ударами",
+        text:"С уступа срывается чёрный камешек. Перед самым дном он взлетает обратно.",
+        hint:"Точно так же падал лист в саду.",
+        action:["Подставить ладонь","stone"]
+    },
+    stone:{
+        step:7, art:abyss, place:"Между ударами", title:"Камень для го",
+        text:"У вас в ладони гладкий чёрный камень. В нём отражается белый трон. На подлокотнике вырезана доска для игры в го.",
+        hint:"Такой трон стоит во Дворце Павшего Бессмертного.",
+        action:["Войти в Тронный Зал","seats"]
+    },
+    seats:{
+        step:7, art:palace, place:"Дворец · Тронный Зал", title:"Место гостя",
+        text:"У трона стоит чаша с белыми камнями. У стула напротив — чаша для чёрных. С доски взлетает и снова падает ивовый лист.",
+        hint:"В вашей ладони чёрный камень.",
+        action:["Сесть на место гостя","guest"], other:["Сесть на трон","host"]
+    },
+    host:{
+        step:7, art:palace, place:"Дворец · Тронный Зал", title:"Ход чёрных",
+        text:"Белый камень уже стоит на доске. С этой стороны остаётся только ждать.",
+        hint:"Чёрными играет гость.",
+        action:["Пересесть напротив","guest"]
+    },
+    guest:{
+        step:7, art:palace, place:"Дворец · Тронный Зал", title:"Ваш ход",
+        text:"Лист скользит в сторону. Под ним на доске остался круглый след размером с ваш камень.",
+        hint:"Издалека доносятся три знакомых удара.",
+        action:["Поставить чёрный камень","spring"]
+    },
+    spring:{
+        step:8, title:"Четвёртый звон",
+        text:"Камень стукнул о доску. Из сада донёсся четвёртый звон. За круглыми воротами шумит огромная ива.",
+        hint:"Вы получили четвёртую ступень Вечной Весны.",
+        action:["Взглянуть на пруд","leaf"]
+    },
+    leaf:{
+        step:8, title:"Ива Вечной Весны",
+        text:"Лист коснулся воды. На этот раз течение унесло его из-под ветвей.",
+        hint:"Вечная Весна IV"
+    }
+};
+let step=0;
+let draft=null;
+function showBackground(){
+    const full=frames[step][0]==="mature" || !!draft?.art;
+    const custom=el("picture").hasAttribute("src");
+    el("garden").hidden=full||custom;
+    el("picture").hidden=el("clear").hidden=full||!custom;
+    el("shade").hidden=document.querySelector(".soil").hidden=full;
+    el("local").closest("label").hidden=full;
+    el("caption").textContent=draft?"Эскиз для обсуждения. Походы и рост показаны одним нажатием."
+        :full?"На IV ступени сад и ива написаны вместе."
+        :step===2||step===5?"«Дальше» имитирует течение времени."
+        :"Общий фон для ступеней I–III. Формат изображения 3:2.";
+}
+function show(n, early=false, scene=null){
+    step=n;
+    draft=scene;
+    document.body.classList.toggle("draft",!!draft);
+    const [base,title,status,hint,action=""]=frames[n];
+    const frame=early && n===4?"sprout":base;
+    for (const id of Object.keys(ranks)) el(id).hidden=!!draft?.art||frame!==id;
+    el("place").hidden=!draft?.art;
+    if(draft?.art){
+        el("place").src="../assets/art/expeditions/"+draft.art+".webp";
+        el("place").alt=draft.place;
+    }
+    showBackground();
+    if(!el("shade").hidden) el("shade").style.backgroundImage='url("'+el(frame).src+'")';
+    for (const button of document.querySelectorAll("[data-step]")) button.setAttribute("aria-pressed",Number(button.dataset.step)===n);
+    el("rank").textContent="Крестьянин · "+ranks[frame];
+    el("location").textContent=draft?.place||"У Корня Мира";
+    el("title").textContent=draft?.title||title;
+    el("status").textContent=draft?.text||status;
+    el("hint").textContent=draft?.hint||hint;
+    el("action").textContent=draft?.action?.[0]||action;
+    el("action").disabled=el("action").hidden=!el("action").textContent;
+    el("direct").hidden=draft?!draft.other:n!==1;
+    el("direct").textContent=draft?.other?.[0]||"Сначала отнести лейку к Праотцу";
+    el("tryRoute").textContent=draft?"С начала эскиза":"Пройти эскиз III–IV";
+}
+function preview(key){show(route[key].step,false,route[key])}
+el("action").onclick=()=>{
+    if(el("action").disabled)return;
+    if(draft)preview(draft.action[1]);
+    else show(step+1);
+};
+el("direct").onclick=()=>draft?preview(draft.other[1]):show(4,true);
+el("tryRoute").onclick=()=>preview("still");
+for(const button of document.querySelectorAll("[data-step]"))button.onclick=()=>show(Number(button.dataset.step));
+el("reserve").onchange=e=>el("panel").classList.toggle("reserve",e.target.checked);
+// Примерка сохраняется, пока на IV ступени показана цельная иллюстрация.
+function setBackground(url){
+    const picture=el("picture");
+    if(picture.src) URL.revokeObjectURL(picture.src);
+    if(url) picture.src=url;
+    else picture.removeAttribute("src");
+    showBackground();
+    if(!el("shade").hidden) el("caption").textContent=url?"Фон виден на ступенях I–III только в этой вкладке.":"Возвращён исходный фон сада.";
+}
+el("clear").onclick=()=>setBackground(null);
+el("local").onchange=async e=>{
+    const file=e.target.files[0];
+    if(!file) return;
+    e.target.value="";
+    const sample=new Image();
+    sample.src=URL.createObjectURL(file);
+    try {
+        await sample.decode();
+    } catch {
+        URL.revokeObjectURL(sample.src);
+        el("caption").textContent="Файл не открылся. Выберите изображение в формате WebP, PNG или JPEG.";
+        return;
+    }
+    setBackground(sample.src);
+};
+function openPreview(){if(location.hash==="#route")preview("still");else show(0)}
+window.addEventListener("hashchange",openPreview);
+openPreview();
+</script>
+</body>
+</html>

@@ -18,7 +18,6 @@ const {chromium}=require('playwright');
             page.on('pageerror',error=>errors.push(error.message));
             await page.goto(pathToFileURL(path.join(PROJECT_ROOT,'index.html')).href);
             await click(page,'#btn-accept-root');
-            await click(page,'#intro-modal button');
             await page.evaluate(()=>game.stop());
             return page;
         }

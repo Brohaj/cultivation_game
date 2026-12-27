@@ -40,7 +40,7 @@ test('Отшельник ★2 и ★3 получает свиток обещан
 
 test('Отшельник сохраняет выбор Книги и отдельный свиток после загрузки до выбора корня', () => {
     const ctx = hermit(2, 0.999);
-    ctx.run(`game.prestige.karmaUpgrades = {pastLifeBook: 1, pathMemory: 4};
+    ctx.run(`game.prestige.karmaUpgrades = {pastLifeBook: 1, pathMemory: 3};
         game.learnTechnique('wood_rejuvenation');
         game.beginRebirth(false);`);
     assert.equal(ctx.run('game.chooseInheritedTechnique("wood_rejuvenation", "dao_hermit")'), true);

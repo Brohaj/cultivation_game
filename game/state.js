@@ -95,9 +95,13 @@ const game = {
         qualifiedRebirths: 0,
         lifetimeBreakthroughs: 0,
         expeditionsCompleted: 0, // успешные возвращения из всех царств за все жизни
+        lore: emptyLore(),       // открытые записи Летописи, даты и счётчики походов
+        loreUnread: [],
+        personalHistory: [],
         bodyLives: {},          // квалифицированные жизни по происхождению
         hiddenTechMemory: {},
         moonArmorPriority: false,
+        soulTainted: false,
         permanentMilestones: [],
         karmaUpgrades: {},
         lastBody: "peasant",

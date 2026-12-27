@@ -1,0 +1,8 @@
+[
+  { "name": "Постоянный комплект" },
+  { "name": "Смена комплектов", "artifactSets": true },
+  { "name": "Заточка до +10", "artifactForge": true },
+  { "name": "Заточка и слияние", "artifactFusion": true },
+  { "name": "Комплекты и заточка", "artifactSets": true, "artifactForge": true },
+  { "name": "Комплекты, заточка и слияние", "artifactSets": true, "artifactFusion": true }
+]

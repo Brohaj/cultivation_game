@@ -4,7 +4,7 @@ Object.assign(game, {
         const freeSlots = this.getActiveBodyPerks(bodyId).freeUpgradeLevel || 0;
         const slots = (this.prestige.karmaUpgrades.artifactMemory || 0) + freeSlots;
         const equipped = new Set(Object.values(this.equippedArtifacts).filter(Boolean).map(a => a.id));
-        const sorted = [...this.artifacts].sort((a,b) =>
+        const sorted = this.artifacts.filter(a => !a.secondBreath).sort((a,b) =>
             (b.transcend || 0) - (a.transcend || 0) || (b.enhance || 0) - (a.enhance || 0)
             || ARTIFACT_TIER_ORDER.indexOf(b.tier) - ARTIFACT_TIER_ORDER.indexOf(a.tier));
         const candidates = sorted.filter(a => equipped.has(a.id));
@@ -43,6 +43,7 @@ Object.assign(game, {
         const equipment = this.getArtifactInheritance(bodyId, old.carryArtifacts, pending?.armorFirst);
         const transfer = {
             from, qualified, equipment, options: [], legacy: null,
+            moon: qualified && this.sect?.id === "moon_lake" ? (this.flags.moonSealed || []).map(b => ({ ...b })) : [],
             stones: 0, pills: 0, luck: 0, scrolls: 0,
             dust: Math.floor(this.artifactDust * (old.carryOver || 0)),
             essence: Math.floor(this.daoEssence * (old.carryOver || 0)),

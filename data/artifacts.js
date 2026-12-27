@@ -127,7 +127,6 @@ const ARTIFACT_EFFECT_POOLS = {
         { key: "qi",             min: 3, max: 8,  name: "Ци (%)" },
         { key: "techXpSpeed",    min: 3, max: 8,  name: "Мастерство техник (%)" },
         { key: "stoneIncome",    min: 3, max: 8,  name: "Доход камней (%)" },
-        { key: "statXpSpeed",    min: 2, max: 6,  name: "Усиление медитации (%)" },
     ],
 };
 
@@ -215,11 +214,6 @@ const ARTIFACT_STAT_AFFIXES = {
         legendary: ["Трофейный",        "Трофейная",        "Трофейное"],
         divine:    ["Завоевательный",   "Завоевательная",   "Завоевательное"],
     },
-    statXpSpeed: {
-        epic:      ["Совершенный",      "Совершенная",      "Совершенное"],
-        legendary: ["Превосходящий",    "Превосходящая",    "Превосходящее"],
-        divine:    ["Запредельный",     "Запредельная",     "Запредельное"],
-    },
     karmaBonus: {
         epic:      ["Кармический",      "Кармическая",      "Кармическое"],
         legendary: ["Судьбовершащий",   "Судьбовершащая",   "Судьбовершащее"],
@@ -253,15 +247,14 @@ const ARTIFACT_EFFECT_SUFFIXES = {
     pillEffect:        "Алхимии",
     demonReduction:    "Покоя",
     dangerReward:      "Охоты",
-    statXpSpeed:       "Медитации",
     karmaBonus:        "Кармы",
     timeSpeed:         "Времени",
     daoSpeed:          "Просветления",
 };
 
 // === СЛИЯНИЕ (Transcend / BDO-style PRI-PEN) ===
-// Два +10 артефакта одного слота → PRI (enhance сбрасывается до 0)
-// Два PRI +10 → DUO, и т.д.
+// Два +10 любых слотов → PRI. Следующая пара должна иметь одинаковую ступень.
+// Заточка основы сохраняется. На каждую пару нужен один экстракт.
 const TRANSCEND_NAMES = ["", "PRI", "DUO", "TRI", "TET", "PEN"];
 const TRANSCEND_MAX = 5;
 const TRANSCEND_MULTS = [1, 2, 3, 4, 6, 8];
@@ -277,6 +270,7 @@ const TRANSCEND_COST = [
 // === ЗАТОЧКА (Enhancement) ===
 const ENHANCE_MAX = 10;
 
+const ENHANCE_TIER_PENALTY = { common: 0, uncommon: 0.03, rare: 0.06, epic: 0.10, legendary: 0.15, divine: 0.20 };
 const ENHANCE_TABLE = [
     // level: 0→1, 1→2, ...
     { essence: 10,  dust: 10,  chance: 0.90, croneStones: 15 },    // → +1
@@ -316,7 +310,7 @@ const DISASSEMBLE_DAO = {
 const BULK_DISASSEMBLE_TIERS = Object.keys(ARTIFACT_TIERS).filter(tier => tier !== "divine");
 
 // === МАКС. ИНВЕНТАРЬ ===
-// Увеличен для системы слияния (PEN требует 32 +10 артефакта одного слота)
+// Увеличен для системы слияния (PEN требует 32 артефакта +10).
 const ARTIFACT_MAX_INVENTORY = 40;
 
 // === ASCEND ТЕХНИК ===
@@ -328,3 +322,15 @@ const TECH_ASCEND_TABLE = [
     { from: "epic",     to: "legendary", essence: 700,  realmReq: 9 },
     { from: "legendary", to: "divine",   essence: 1500, realmReq: 12, eraReq: "awakening" },
 ];
+
+// Партии Озера готовятся при жизни и передаются ровно на одно перерождение.
+// Цены указаны за всю партию, очистка из обычных пилюль оплачивается отдельно.
+const MOON_CAPACITY = [0, 0, 2, 4, 6];
+const MOON_BATCHES = {
+    ascend:  { name: "Пилюля Вознесения", slots: 1, count: 1, limit: 2, refined: 4, dust: 0, essence: 65 },
+    guard:   { name: "Эликсир защиты заточки", slots: 2, count: 5, limit: 1, refined: 8, dust: 100, essence: 0 },
+    dao:     { name: "Эликсир Постижения", slots: 2, count: 3, limit: 1, refined: 7, dust: 80, essence: 60 },
+    extract: { name: "Экстракт Слияния", slots: 2, count: 5, limit: 1, refined: 8, dust: 120, essence: 120 },
+    breath:  { name: "Второе Дыхание", slots: 3, count: 1, limit: 1, refined: 30, dust: 650, essence: 650 }
+};
+const MOON_ASCEND_DISCOUNT = 120;

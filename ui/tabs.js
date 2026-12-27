@@ -13,32 +13,114 @@ function _techMemoryText(techId) {
         ? `В следующих жизнях · ×2 до ур. ${record}` : "";
 }
 
-function _techSpeedBreakdown(techId) {
-    const tech = TECHNIQUES.find(t => t.id === techId);
-    if (!tech) return "";
-    const parts = [];
-    const spiritMult = 1 + game.spirit * 0.02;
-    parts.push(`Дух: x${spiritMult.toFixed(2)}`);
-    const formB = game.getFormationBonus("techXpSpeed");
-    if (formB > 0) parts.push(`Формация: +${Math.round(formB * 100)}%`);
-    const techB = game.getTechBonus("techXpSpeed");
-    if (techB > 0) parts.push(`Техники: +${Math.round(techB * 100)}%`);
-    const artB = game.getArtifactBonus("techXpSpeed") * 0.01;
-    if (artB > 0) parts.push(`Артефакт: +${Math.round(artB * 100)}%`);
-    const sectB = game.getSectBonus("techXpSpeed");
-    if (sectB > 0) parts.push(`Секта: +${Math.round(sectB * 100)}%`);
-    const hasAffinity = tech.element && game.spiritualRoot?.elements?.includes(tech.element);
-    if (hasAffinity) parts.push(`Сродство: x1.5`);
-    const perks = game.getActiveBodyPerks();
-    const freeLevel = perks.freeUpgradeLevel || 0;
-    const talent = (game.prestige.karmaUpgrades.talent || 0) + freeLevel;
-    if (talent > 0) parts.push(`Талант: +${talent * 10}%`);
-    if (game.getTechniqueMemoryMultiplier(techId) > 1) parts.push(_techMemoryText(techId));
-    return parts.join(" · ");
+function insightPurchaseTip({count, cost}) {
+    return `${count} ${_plural(count, "обучение", "обучения", "обучений")} за ${cost} эссенции.`;
 }
 
-function insightPurchaseTip({count, cost}) {
-    return `${count} ${_plural(count, "обучение", "обучения", "обучений")} за ${cost} эссенции. Обучение остановится, когда все активные техники достигнут максимального уровня.`;
+// В том числе на первом тике после включения или нового уровня. Саму кнопку
+// не заменяем, чтобы предупреждение не сбивало фокус и нажатие.
+function updateTechniqueExperience(card, currentXP, neededXP) {
+    const nums = card.querySelector(".tech-xp-nums");
+    if (nums) {
+        const xp = currentXP > 0 && currentXP < 1 ? "<1" : Math.floor(currentXP);
+        const text = `${xp}/${neededXP}`;
+        if (nums.textContent !== text) nums.textContent = text;
+    }
+    const loss = card.querySelector(".tech-xp-loss");
+    if (!loss) return;
+    const button = loss.parentElement;
+    // У максимального уровня может остаться хвост тика, следующей шкалы уже нет.
+    const warn = !!nums && currentXP > 0 && !button.disabled;
+    if (loss.hidden === warn) loss.hidden = !warn;
+    const hint = button.disabled ? "Жизнь завершена. Техники больше нельзя менять."
+        : warn ? "Весь опыт до следующего уровня сгорит. Уровень и качество сохранятся."
+        : "Уровень и качество сохранятся.";
+    if (button.title !== hint) button.title = hint;
+}
+
+function updateTechniqueCondition(card, techId) {
+    if (!V2_HELP.techniqueConditions[techId]) return;
+    const status = card.querySelector(".tech-condition-status");
+    if (!status) return;
+
+    let active = false;
+    let text;
+    if (game.gameOver || game.pendingRebirth) text = "Жизнь завершена";
+    else if (game.realmIndex < 3) text = "С Золотого Ядра";
+    else if (game.realmIndex === REALMS.length - 1) text = "Вершина пути";
+    else if (techId === "basic_breathing") {
+        active = game.isBreathingBoostActive();
+        text = active ? "Бонус действует" : game.flags.attemptedBreakthrough ? "Попытка уже была" : "Включите технику";
+    } else if (techId === "stone_meditation") {
+        active = game.isStoneMeditationActive();
+        text = active ? "Бонус к практике действует" : !game.sect ? "Нужна секта"
+            : game.daoLevel >= game.getRequiredDaoLevel() ? "Дао уже достаточно"
+            : game.qi < game.qiNeeded() ? "Ци ещё не полна" : "Включите технику";
+    } else if (techId === "iron_body") {
+        const charge = game.getIronBodyCharge();
+        const equipped = game.isTechEquipped(techId);
+        const base = game.getQiRetention();
+        const returned = equipped && charge ? (game.getQiRetentionOnFailure(false) - base) / (1 - base) : 0;
+        active = returned > 0;
+        const effect = active ? `возврат ${formatUiPercent(returned * 100)} потерь`
+            : !equipped ? "для возврата включите технику" : charge ? "достигнут предел удержания" : "набирайте ци";
+        text = `Заряд ${formatUiPercent(charge * 100)} · ${effect}`;
+    }
+    if (status.textContent !== text) status.textContent = text;
+    status.classList.toggle("is-active", active);
+}
+
+function updateCoreTechniqueOffer(offer = game.getCoreTechniqueOffer()) {
+    const panel = document.getElementById("core-technique-offer");
+    if (!panel) return;
+    if (!offer) {
+        if (!panel.hidden) {
+            panel.hidden = true;
+            panel.replaceChildren();
+            delete panel.dataset.offer;
+        }
+        return;
+    }
+
+    const { ids, cost, price, affordable } = offer;
+    const full = game.equippedTechniques.length >= game.getMaxTechSlots();
+    const key = [ids.join(","), cost, price, full].join("/");
+    // При изменении запаса эссенции сохраняем кнопки и фокус.
+    if (panel.dataset.offer !== key) {
+        panel.dataset.offer = key;
+        const action = cost ? `Изучить за ${cost} эссенции` : "Изучить бесплатно";
+        const choices = ids.map(id => {
+            const tech = TECHNIQUES.find(t => t.id === id);
+            const level = game.bodyLegacy?.familiarId === id ? Math.min(2, tech.maxLevel) : 1;
+            return `<div class="core-technique-option">
+                <strong>${tech.name}</strong>
+                <span class="core-technique-bonus">${formatTechEffects(tech, level)}</span>
+                <span>${V2_HELP.techniqueConditions[id].effect}</span>
+                <button type="button" class="btn btn-small" data-core-technique="${id}"
+                    aria-label="${action} · ${tech.name}" onclick="game.learnCoreTechnique('${id}')">${action}</button>
+            </div>`;
+        });
+        panel.innerHTML = `
+            <div class="v2-section-heading">
+                <h3>Техники Золотого Ядра</h3>
+                <span class="core-technique-price"></span>
+            </div>
+            <div class="core-technique-options">${choices.join("")}</div>
+            <p class="core-technique-essence" hidden>За эссенцией можно отправиться в Лес Духовных Трав или Пещеру Древнего Зверя.</p>
+            <p class="v2-muted">${full ? "Все места заняты. Изученная техника останется неактивной."
+                : "Изученная техника займёт свободное место."}</p>`;
+        panel.hidden = false;
+    }
+    const note = panel.querySelector(".core-technique-price");
+    const summary = !cost ? (ids.length > 1 ? `Одна на выбор бесплатно, вторая за ${price} эссенции` : "Доступно бесплатно")
+        : affordable ? `В наличии ${game.daoEssence} эссенции` : `Не хватает ${cost - game.daoEssence} эссенции`;
+    if (note.textContent !== summary) note.textContent = summary;
+    const hint = panel.querySelector(".core-technique-essence");
+    if (hint.hidden !== affordable) hint.hidden = affordable;
+    const disabled = !affordable;
+    for (const button of panel.querySelectorAll("button")) {
+        if (button.disabled !== disabled) button.disabled = disabled;
+    }
 }
 
 // === ТЕХНИКИ TAB ===
@@ -48,8 +130,9 @@ function renderTechniques() {
     if (!container) return;
     container.innerHTML = "";
 
-    if (game.techniques.length === 0) {
-        container.innerHTML = '<p class="empty-msg">Техники открываются в событиях и походах. Активируйте найденную технику: она усилит вас и будет расти с практикой.</p>';
+    const offer = game.getCoreTechniqueOffer();
+    if (game.techniques.length === 0 && !offer) {
+        container.innerHTML = '<p class="empty-msg">Пока нет изученных техник.</p>';
         return;
     }
 
@@ -60,15 +143,30 @@ function renderTechniques() {
     const countInfo = document.createElement("p");
     countInfo.className = "slots-info";
     countInfo.innerHTML = `Активных техник: <b>${usedSlots} из ${maxSlots}</b> · Изучено: ${game.techniques.length}`;
-    countInfo.title = "Карточки показывают полный эффект каждой техники. При совместном действии для каждого эффекта учитываются сильнейший бонус целиком, затем 60%, 40%, 25%, остальные по 15%.";
+    if (game.isSoulTainted()) countInfo.append(" · Скверна отнимает одно место, последнее остаётся.");
+    countInfo.title = "Дополнительные места даёт «Расширение Сознания» за карму. Одинаковые бонусы усиливают друг друга с убывающей отдачей.";
     container.appendChild(countInfo);
+    if (game.flags.bookPage) {
+        const tech = TECHNIQUES.find(t => t.id === game.flags.bookPage.id);
+        if (tech?.requirement?.realm > game.realmIndex) {
+            const note = document.createElement("p");
+            note.className = "empty-msg";
+            note.textContent = `Книга прошлых жизней · На ступени «${REALMS[tech.requirement.realm].name}» техника «${tech.name}» заменит временное Дыхание.`;
+            container.appendChild(note);
+        }
+    }
+    const offerPanel = document.createElement("section");
+    offerPanel.id = "core-technique-offer";
+    offerPanel.hidden = true;
+    container.appendChild(offerPanel);
+    updateCoreTechniqueOffer(offer);
     if (game.getActiveBodyPerks().autoAscendTech) {
         const enabled = game._autoAscendEnabled !== false;
         const toggle = document.createElement("button");
         toggle.id = "btn-auto-ascend";
         toggle.className = `btn btn-small ${enabled ? "btn-primary" : "btn-secondary"}`;
         toggle.textContent = `Автовознесение ${enabled ? "включено" : "выключено"}`;
-        toggle.title = "Каждый год Отшельник тратит эссенцию на повышение качества техник максимального уровня. Пропускает техники, если после сброса уровня предел жизни опустится до вашего возраста или ниже.";
+        toggle.title = "Раз в год тратит эссенцию на повышение качества. Смертельно опасные улучшения пропускает.";
         toggle.setAttribute("aria-pressed", String(enabled));
         toggle.disabled = closedLife;
         toggle.onclick = () => {
@@ -86,7 +184,7 @@ function renderTechniques() {
     const bulkPurchase = game.getInsightPurchaseInfo(10);
     const canBuy10 = game.canBuyInsight(10);
     insightDiv.innerHTML = `
-        <button id="btn-insight" class="btn btn-small btn-secondary" onclick="game.buyInsight(); renderTechniques();" ${game.canBuyInsight() ? "" : "disabled"} title="Дать всем активным техникам 10% опыта текущего уровня. Стоимость: ${iCost} эссенции.">Обучить техники (${iCost} эссенции)</button>
+        <button id="btn-insight" class="btn btn-small btn-secondary" onclick="game.buyInsight(); renderTechniques();" ${game.canBuyInsight() ? "" : "disabled"} title="+10% опыта текущего уровня активным техникам.">Обучить техники (${iCost} эссенции)</button>
         <button id="btn-insight-multi10" class="btn btn-small btn-secondary" onclick="game.buyInsight(10); renderTechniques();" ${canBuy10 ? "" : "disabled"} title="${insightPurchaseTip(bulkPurchase)}">До 10 раз (${bulkPurchase.cost} эссенции)</button>
     `;
     container.appendChild(insightDiv);
@@ -128,6 +226,9 @@ function renderTechniques() {
             ? `<span class="tech-elem-icon" title="Стихия: ${elemData.name}">${elemData.icon}</span> `
             : "";
         const hasAffinity = tech.element && game.spiritualRoot?.elements?.includes(tech.element);
+        const affinityHint = techId === "stone_meditation"
+            ? "Совпадение стихий даёт +25% к основному бонусу ци и +50% к обучению. Бонус к практике Дао остаётся прежним."
+            : "Стихия техники совпадает со стихией корня. +25% к бонусам, +50% к обучению";
 
         // Ascend info — компактная кнопка
         const ascendInfo = game.getTechAscendInfo(techId);
@@ -144,17 +245,23 @@ function renderTechniques() {
                     : `Повысить качество можно со ступени «${realmName}»`;
                 ascendHtml = `<span class="tech-ascend-inline ascend-locked" title="${reason}">${reason}</span>`;
             } else {
-                ascendHtml = `<button class="btn btn-small btn-ascend" onclick="event.stopPropagation();ascendTechniqueUI('${techId}')" ${canAfford ? "" : "disabled"} title="Новое качество: ${tierNames[ascendInfo.to]}. Стоимость: ${ascendInfo.essence} эссенции. Уровень станет 1, опыт — 0. Бонус обычно временно ослабеет: технику нужно обучить заново.">Повысить качество (${ascendInfo.essence} эссенции)</button>`;
+                const pills = game.getMoonSupply("ascend", techId);
+                const hint = `${tierNames[ascendInfo.to]} · уровень 1, опыт 0.`;
+                ascendHtml = `<button class="btn btn-small btn-ascend" onclick="event.stopPropagation();ascendTechniqueUI('${techId}')" ${canAfford ? "" : "disabled"} title="${hint}">${pills ? "Повысить без пилюли" : "Повысить качество"} (${ascendInfo.essence} эссенции)</button>`;
+                if (pills) {
+                    const cost = game.getTechAscendInfo(techId, true).essence;
+                    ascendHtml += `<button class="btn btn-small btn-ascend btn-ascend-pill" onclick="event.stopPropagation();ascendTechniqueUI('${techId}', true)" ${game.daoEssence >= cost ? "" : "disabled"} title="${hint} ${MOON_BATCHES.ascend.name} сэкономит ${ascendInfo.essence - cost} эссенции.">Повысить с пилюлей (1 из ${pills}, ${cost} эссенции)</button>`;
+                }
             }
         }
 
         // Кнопка экипировки
         let equipBtnHtml;
         if (isEquipped) {
-            equipBtnHtml = `<button class="btn btn-small btn-unequip" onclick="event.stopPropagation();toggleTechEquip('${techId}')" ${closedLife ? 'disabled' : ''} title="Прекратить действие и практику техники. Уровень и опыт сохранятся.">Отключить</button>`;
+            equipBtnHtml = `<button type="button" class="btn btn-small btn-unequip" onclick="event.stopPropagation();toggleTechEquip('${techId}')" ${closedLife ? 'disabled' : ''}>Отключить<span class="tech-xp-loss" hidden>Опыт сгорит</span></button>`;
         } else {
             const canEquip = !closedLife && usedSlots < maxSlots;
-            equipBtnHtml = `<button class="btn btn-small btn-equip" onclick="event.stopPropagation();toggleTechEquip('${techId}')" ${canEquip ? "" : "disabled"} title="${closedLife ? "Жизнь завершена. Техники больше нельзя менять." : canEquip ? "Техника начнёт действовать и получать опыт." : `Можно практиковать не более ${maxSlots} техник одновременно. Сначала отключите одну из активных.`}">Активировать</button>`;
+            equipBtnHtml = `<button class="btn btn-small btn-equip" onclick="event.stopPropagation();toggleTechEquip('${techId}')" ${canEquip ? "" : "disabled"} title="${closedLife ? "Жизнь завершена. Техники больше нельзя менять." : canEquip ? "Начать практику." : `Все ${maxSlots} мест заняты.`}">Активировать</button>`;
         }
 
         // XP текст для нижней строки
@@ -162,17 +269,21 @@ function renderTechniques() {
         if (atMax) {
             xpText = `<span class="tech-xp-max">Максимальный уровень</span>`;
         } else if (isEquipped) {
-            xpText = `Опыт: <span class="tech-xp-nums">${Math.floor(currentXP)}/${neededXP}</span> <span class="tech-xp-speed stat-with-tip">+${xpSpeed.toFixed(1)}/с<span class="stat-tip tech-speed-tip">Опыт в секунду. Множители обучения: ${_techSpeedBreakdown(techId)}</span></span>`;
+            xpText = `Опыт: <span class="tech-xp-nums"></span> <span class="tech-xp-speed stat-with-tip" tabindex="0">+${xpSpeed.toFixed(1)}/с<span class="stat-tip tech-speed-tip"></span></span>`;
         } else {
-            xpText = `Опыт: <span class="tech-xp-nums">${Math.floor(currentXP)}/${neededXP}</span>`;
+            xpText = `Опыт: <span class="tech-xp-nums"></span>`;
         }
 
         const memory = _techMemoryText(techId);
-        const lore = window.V2_HELP?.techniqueLore?.[tech.id] || tech.description;
+        // Начальное предание хранится отдельно от подсказки с эффектами.
+        const lore = tech.ascendDescriptions?.[tech.tier] || window.V2_HELP?.techniqueLore?.[tech.id] || tech.description;
+        const condition = V2_HELP.techniqueConditions[techId];
+        const school = techId === "stone_meditation" && SECTS.find(s => s.id === game.sect?.id);
+        const practice = school ? ` Практика вашей секты — ${_v2SectTrainingText(school)}` : "";
 
         card.innerHTML = `
             <div class="tech-row-top">
-                <span class="tech-name">${elemHtml}${tech.name}${hasAffinity ? ' <span title="Стихия техники совпадает со стихией корня. +25% к бонусам, +50% к обучению">★</span>' : ""}</span>
+                <span class="tech-name">${elemHtml}${tech.name}${hasAffinity ? ` <span title="${affinityHint}">★</span>` : ""}</span>
                 <span class="tech-row-meta">
                     ${ascendHtml}
                     <span class="tech-level">Уровень ${level}/${tech.maxLevel}</span>
@@ -185,66 +296,92 @@ function renderTechniques() {
                 <span class="tech-effects-inline">${formatTechEffects(tech, level, hasAffinity)}</span>
                 <span class="tech-xp-inline">${xpText}</span>
             </div>
+            ${condition ? `<div class="tech-condition stat-with-tip" tabindex="0">
+                <span>${condition.effect}</span>
+                <span class="tech-condition-status"></span>
+                <span class="stat-tip tech-condition-tip">${condition.hint}${practice}</span>
+            </div>` : ""}
             <div class="tech-memory v2-muted"${memory ? "" : " hidden"}>${memory}</div>
             ${!atMax ? `<div class="tech-xp-strip"><div class="tech-xp-bar tech-xp-${tech.tier}" style="width:${xpPct}%"></div></div>` : ""}
-            ${ascendInfo && isEquipped && atMax && !ascendInfo.locked ? `<p class="v2-action-warning">Повышение качества сбросит уровень до 1 и опыт до 0. Бонус временно ослабеет — обучите технику заново.<strong>${ageWarning}</strong></p>` : ""}
+            ${ascendInfo && isEquipped && atMax && !ascendInfo.locked ? `<p class="v2-action-warning">После повышения качества — уровень 1, опыт 0. Бонус может ослабнуть.<strong>${ageWarning}</strong></p>` : ""}
             <p class="v2-tech-lore v2-tech-lore-short">${lore}</p>
         `;
+        syncTipText(card.querySelector(".tech-speed-tip"));
+        updateTechniqueExperience(card, currentXP, neededXP);
+        updateTechniqueCondition(card, techId);
         container.appendChild(card);
     }
 }
 
 function toggleTechEquip(techId) {
     if (game.gameOver || game.pendingRebirth) return;
-    if (game.isTechEquipped(techId)) {
-        game.unequipTechnique(techId);
-    } else {
-        game.equipTechnique(techId);
-    }
-    renderTechniques();
+    const changed = game.isTechEquipped(techId)
+        ? game.unequipTechnique(techId) : game.equipTechnique(techId);
+    if (!changed) return;
+    saveGame();
     updateUI();
 }
 
-function formatTechEffects(tech, level, hasAffinity) {
+function formatTechEffects(tech, level, hasAffinity, preview = game) {
     const parts = [];
-    for (const key of Object.keys(tech.effects)) {
-        const total = game.getTechniqueEffectBonus(tech, key, level);
+    if (tech.id === MIRROR_TECHNIQUE) {
+        const source = preview.getMirrorTechnique();
+        parts.push(source ? `Отражение «${source.name}»` : "Выбор отражения во вкладке секты");
+    }
+    for (const key of Object.keys(preview.getTechniqueEffects(tech))) {
+        const total = preview.getTechniqueEffectBonus(tech, key, level);
         const names = {
             qi: "Скорость накопления ци",
             strength: "Вклад силы в медитацию",
             combatPower: "Боевая мощь",
-            qiRetention: "Сохранение ци при провале",
+            qiRetention: V2_HELP.effectLabels.qiRetention,
             lifespan: "Долголетие",
             breakthroughBonus: "Шанс прорыва",
             luck: "Удача",
             spirit: "Вклад духа в медитацию",
             timeSpeed: "Скорость времени",
-            statXpSpeed: "Усиление медитации",
             techXpSpeed: "Скорость обучения",
             daoSpeed: "Скорость изучения Дао"
         };
         if (key === "luck") {
-            parts.push(`+${total.toFixed(2)} процентных пункта к шансу прорыва`);
+            parts.push(`+${formatUiPercent(total, 2)} к шансу прорыва`);
         } else if (key === "breakthroughBonus") {
-            parts.push(`+${(total * 100).toFixed(1)} процентных пункта к шансу прорыва`);
+            parts.push(`+${formatUiPercent(total * 100)} к шансу прорыва`);
         } else if (key === "combatPower") {
             parts.push(`×${(1 + total).toFixed(2)} ${names[key]}`);
+        } else if (key === "qiRetention") {
+            parts.push(`+${formatUiPercent(total * 100, 2)} ${names[key]}`);
+        } else if (key === "qi" && tech.id === "stone_meditation") {
+            parts.push(`+${formatUiPercent(total * 100, 2)} к скорости накопления ци`);
+        } else if (tech.id === MIRROR_TECHNIQUE && preview.getMirrorTechnique()) {
+            parts.push(`+${formatUiPercent(total * 100, 2)} ${names[key] || key}`);
         } else {
             parts.push(`+${(total * 100).toFixed(0)}% ${names[key] || key}`);
         }
     }
+    if (preview === game && game.prestige.lastBody === "sect_genius" && game.sect) {
+        const bonus = game.getActiveBodyPerks().masteryBonus;
+        if (bonus && game.getSectTechniques().some(t => t.id === tech.id)) {
+            const when = !game.isMasteredTechnique(tech) ? " после освоения в активном слоте"
+                : game.isTechEquipped(tech.id) ? "" : " при активации";
+            parts.push(`Гений Секты · +${Math.round(bonus * 100)} п. п. к шансу прорыва${when}`);
+        }
+    }
+    if (preview === game && game.sect?.id === "hidden_hermit" && game.isTechEquipped(tech.id) && game.isMasteredTechnique(tech)) {
+        parts.push("Освоена для Пути Свободы");
+    }
     return parts.join(" | ");
 }
 
-function ascendTechniqueUI(techId) {
+function ascendTechniqueUI(techId, usePill = false) {
     if (game.gameOver || game.pendingRebirth) return;
     const card = document.getElementById(`tech-card-${techId}`);
     const tech = TECHNIQUES.find(t => t.id === techId);
     if (!tech) return;
 
-    const info = game.getTechAscendInfo(techId);
+    const info = game.getTechAscendInfo(techId, usePill);
     if (info?.lethal && !window.confirm(`Вам ${game.characterAge()} лет. После вознесения «${tech.name}» предел жизни снизится с ${info.ageBefore} до ${info.ageAfter} лет. При следующей проверке возраста вы умрёте, если не восстановите долголетие. Всё равно вознести?`)) return;
-    const success = game.ascendTechnique(techId);
+    const success = game.ascendTechnique(techId, usePill);
     if (success && card) {
         card.classList.add("ascend-anim");
         _spawnAscendParticles(card);
@@ -351,16 +488,17 @@ function renderMilestones() {
             const done = game.milestones.includes(m.id);
             const tierInfo = MILESTONE_TIERS[m.tier] || MILESTONE_TIERS.bronze;
             const progress = m.progress ? ` · ${Math.min(m.progress(game), m.target)}/${m.target}` : "";
-            const description = !done && m.category === "secret" ? "Ещё не открыто" : m.description + progress;
+            const hidden = !done && (m.category === "secret" || (m.sectId && !game.knowsSect(m.sectId)));
+            const description = hidden ? "Ещё не открыто" : m.description + progress;
             const item = document.createElement("div");
             item.className = `mile-item ${done ? "achieved" : "locked"}`;
             item.dataset.tier = m.tier || "bronze";
             item.innerHTML = `
                 <span class="mile-icon" style="color:${done ? tierInfo.color : '#333'}">${done ? tierInfo.icon : "?"}</span>
                 <div class="mile-text">
-                    <div class="mile-name">${done ? m.name : (m.category === "secret" ? "???" : m.name)}</div>
+                    <div class="mile-name">${hidden ? "???" : m.name}</div>
                     <div class="mile-desc">${description}</div>
-                    ${m.unlock ? `<div class="mile-desc">${m.unlock}</div>` : ""}
+                    ${m.unlock && !hidden ? `<div class="mile-desc">${m.unlock}</div>` : ""}
                 </div>
                 <span class="mile-tier-badge" style="color:${tierInfo.color}">${tierInfo.name.charAt(0)}</span>
             `;

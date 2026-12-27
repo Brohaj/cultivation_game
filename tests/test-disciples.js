@@ -185,8 +185,29 @@ test('Истёкшая жизнь в JSON не позволяет получит
 test('Возраст, дробный доход и обучение совпадают после промежуточной загрузки',()=>{
  const direct=setup('game.sectMissions=Array.from({length:3},()=>({cooldown:100000}));');hire(direct);year(direct,17);direct.run('saveGame();');const resumed=createContext(direct.saved());resumed.run('applyLoadedState(loadGame());Math.random=()=>.5;');year(direct,20);year(resumed,20);const value='[game.stones,game.disciplesState.householdCarry,game.disciplesState.roster]';assert.deepEqual(json(resumed,value),json(direct,value));
 });
-test('Уход теряет состав, возвращение не перевыбирает предложения того же года',()=>{
- const ctx=setup();hire(ctx);const offers=json(ctx,'game.getDiscipleCandidates()');ctx.run('game.leaveSect();game.joinSect("jade_purity");');rank(ctx,4);assert.equal(ctx.run('game.disciplesState.roster.length'),0);assert.equal(ctx.run('game.disciplesState.householdCarry'),0);assert.deepEqual(json(ctx,'game.getDiscipleCandidates()'),offers);
+test('Уход теряет состав. В другую школу не переходят ученики, кандидаты и поручения',()=>{
+ const ctx=setup();hire(ctx);
+ const offers=json(ctx,'game.disciplesState.offersBySect.jade_purity');
+ ctx.run('game.milestones.push("win_combat")');
+ assert.ok(ctx.run('game.leaveSect()'));
+ assert.equal(ctx.run('game.joinSect("jade_purity")'),false);
+ assert.ok(ctx.run('game.joinSect("crimson_flame")'));
+ rank(ctx,4);
+ assert.equal(ctx.run('game.disciplesState.roster.length'),0);
+ assert.equal(ctx.run('game.disciplesState.householdCarry'),0);
+ const current=json(ctx,'game.getDiscipleCandidates()');
+ assert.ok(current.length);
+ assert.ok(current.every(c=>!offers.candidates.some(old=>old?.id===c.id)));
+ assert.deepEqual(json(ctx,'game.getDiscipleCandidates()'),current);
+ assert.deepEqual(json(ctx,'game.disciplesState.offersBySect.jade_purity'),offers);
+ assert.equal(ctx.run('game.sectMissions.length'),0);
+ assert.equal(ctx.run('game.sectMissionTimer'),5);
+ year(ctx,4);
+ assert.equal(ctx.run('game.sectMissions.length'),0);
+ year(ctx);
+ assert.ok(ctx.run('game.sectMissions.length')>0);
+ assert.equal(ctx.run('game.leaveSect()'),false);
+ assert.equal(ctx.run('game.sect.id'),'crimson_flame');
 });
 test('Перерождение очищает набор и учеников, сохраняя постоянную прогрессию',()=>{
  const ctx=setup();hire(ctx);ctx.run('game.prestige.qualifiedRebirths=3;game.prestige.bodyLives={peasant:2};game.reset(true);');assert.equal(ctx.run('game.disciplesState.roster.length'),0);assert.deepEqual(json(ctx,'game.disciplesState.offersBySect'),{});assert.equal(ctx.run('game.prestige.qualifiedRebirths'),3);assert.deepEqual(json(ctx,'game.prestige.bodyLives'),{peasant:2});

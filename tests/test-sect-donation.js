@@ -208,21 +208,22 @@ test('Сумма до ранга минимальна для каждой вал
     const ctx = donationContext(`game.realmIndex=6;game.sect.contribution=746;
         game.prestige.lastBody='sect_genius';game.prestige.bodyAscensions={sect_genius:1};`);
     ctx.run('game.sectMissions=[];game.stones=100;game.artifactDust=999;game.daoEssence=999;');
-    for (const [kind,needed] of [['stones',12],['pills',1],['dust',2],['essence',1]]) {
+    for (const [kind,needed] of [['stones',14],['pills',1],['dust',2],['essence',1]]) {
         assert.equal(ctx.run(`game.getSectDonationToRank('${kind}')`),needed,kind);
         assert.ok(ctx.run(`game.getSectDonationPreview('${kind}',${needed}).contribution`) >= 4);
         assert.ok(ctx.run(`(game.getSectDonationPreview('${kind}',${needed - 1})?.contribution || 0) < 4`));
     }
-    assert.equal(ctx.run('game.donateStones(12)'), true);
-    assert.deepEqual(json(ctx,'[game.stones,game.sect.contribution,game.sect.rank]'),[88,750,2]);
+    assert.equal(ctx.run('game.donateStones(14)'), true);
+    assert.deepEqual(json(ctx,'[game.stones,game.sect.contribution,game.sect.rank]'),[86,750,2]);
 });
 
-test('Гений Секты ★3 получает ровно 21 вклад за 28 камней и становится Старейшиной', () => {
+test('Гений Секты ★3 получает ровно 21 вклад за 47 камней и становится Старейшиной', () => {
     const ctx = donationContext(`game.realmIndex=6;game.sect.rank=2;game.sect.contribution=2979;
-        game.prestige.lastBody='sect_genius';game.prestige.bodyAscensions={sect_genius:3};game.stones=28;`);
-    assert.equal(ctx.run('game.getSectDonationPreview("stones",28).contribution'),21);
-    assert.equal(ctx.run('game.getSectDonationToRank("stones")'),28);
-    assert.equal(ctx.run('game.donateStones(28)'),true);
+        game.prestige.lastBody='sect_genius';game.prestige.bodyAscensions={sect_genius:3};game.stones=47;`);
+    assert.equal(ctx.run('game.getSectDonationPreview("stones",46).contribution'),20);
+    assert.equal(ctx.run('game.getSectDonationPreview("stones",47).contribution'),21);
+    assert.equal(ctx.run('game.getSectDonationToRank("stones")'),47);
+    assert.equal(ctx.run('game.donateStones(47)'),true);
     assert.deepEqual(json(ctx,'[game.stones,game.sect.contribution,game.sect.rank]'),[0,3000,3]);
 });
 

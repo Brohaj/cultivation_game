@@ -5,11 +5,47 @@
     margin-right: auto;
 }
 .ui-v2 .v2-supplies .pill-table { width: 100%; }
+.ui-v2 .moon-recipes {
+    width: 100%;
+    margin-top: 12px;
+    padding-top: 9px;
+    border-top: 1px solid #6f98bc66;
+    font-size: 12px;
+    line-height: 1.45;
+}
+.ui-v2 .moon-recipes p { margin: 3px 0; }
+.ui-v2 .moon-recipes strong { color: #b7daf1; }
+.ui-v2 .moon-recipes .moon-active { color: #edcc82; }
+.ui-v2 .moon-recipe {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    border-top: 1px solid #6f98bc33;
+    padding: 5px 0;
+}
+.ui-v2 .moon-recipe > div:last-child { text-align: right; }
+.ui-v2 .moon-recipe .btn { margin: 2px 0 0; min-height: 26px; }
+.ui-v2 #moon-workshop summary { display: list-item; list-style-position: inside; color: #b7daf1; cursor: pointer; font-weight: 600; }
+.ui-v2 #moon-workshop .moon-shortage { color: #ffaaa1; }
+.ui-v2 #moon-orders { margin: 6px 0; }
+.ui-v2 #moon-technique {
+    width: 100%; margin: 4px 0; padding: 3px; font-size: inherit;
+    color: var(--v2-text); background: var(--v2-surface); border: 1px solid var(--v2-line); border-radius: 6px;
+}
+.ui-v2 #second-breath-timer { color: #edcc82; font-size: 12px; }
+.ui-v2 .v2-supplies .pill-count {
+    width: auto;
+    justify-self: end;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: var(--v2-pills);
+}
 
 @media (min-width: 860px) {
     .ui-v2 .v2-supplies .pill-table { gap: 0; }
     .ui-v2 .v2-supplies .pill-row {
-        grid-template-columns: 100px minmax(0, 1fr) max-content max-content;
+        grid-template-columns: 78px minmax(40px, max-content) minmax(0, 1fr) max-content max-content;
         grid-template-rows: auto;
         align-items: center;
         gap: 5px;
@@ -26,14 +62,7 @@
         grid-row: auto;
         min-width: 0;
     }
-    .ui-v2 .v2-supplies .pill-name { font-size: 12px; white-space: nowrap; }
-    .ui-v2 .v2-supplies .pill-count {
-        justify-self: end;
-        text-align: right;
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-    }
+    .ui-v2 .v2-supplies .pill-name { width: auto; font-size: 12px; white-space: nowrap; }
     .ui-v2 .v2-supplies .pill-effect {
         white-space: nowrap;
         overflow: hidden;

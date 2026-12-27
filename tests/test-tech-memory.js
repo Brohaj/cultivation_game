@@ -69,7 +69,7 @@ test('Корень Мира даёт постоянный выбор, и при 
     assert.ok(boostedAge > c.run('game.maxAge()'));
 });
 
-test('Свиток без Корня даёт разовый выбор. Золотое Ядро, покупка Книги и место для практики по-прежнему нужны', () => {
+test('Свиток без Корня даёт разовый выбор. Страницу Корня можно выбрать до Ядра, но для практики нужны ступень и место', () => {
     const c=profile("game.learnTechnique('wood_rejuvenation');game.beginRebirth(false)");
     assert.ok(c.run("game.chooseInheritedTechnique('wood_rejuvenation','peasant')"));
     assert.equal(c.run('game.hasWorldRootPage()'),false);
@@ -78,7 +78,7 @@ test('Свиток без Корня даёт разовый выбор. Зол�
     assert.equal(c.run("game.getInheritedTechniqueOptions().some(t=>t.id==='wood_rejuvenation')"),false);
     c.run("game.prestige.permanentMilestones.push('completed_adventure_ascend2_spirit_forest');game.years+=100;game.beginRebirth(false)");
     c.run('game.prestige.karmaUpgrades.pathMemory=2');
-    assert.equal(c.run("game.chooseInheritedTechnique('wood_rejuvenation','peasant')"),false);
+    assert.equal(c.run("game.chooseInheritedTechnique('wood_rejuvenation','peasant')"),true);
     c.run('game.prestige.karmaUpgrades.pathMemory=3;game.prestige.karmaUpgrades.pastLifeBook=0');
     assert.equal(c.run("game.chooseInheritedTechnique('wood_rejuvenation','peasant')"),false);
     c.run("game.prestige.karmaUpgrades.pastLifeBook=1;game.chooseInheritedTechnique('wood_rejuvenation','peasant')");
@@ -140,6 +140,8 @@ test('Скрытая секта запоминает лишь объём акт�
 test('Практика Скрытой секты ускоряет повторное обучение со следующей жизни в любой школе, до 4 уровня', () => {
     let c = profile("game.joinSect('hidden_hermit');game.learnTechnique('wood_rejuvenation')");
     c.run(`
+        game.unequipTechnique('solitude_breath');
+        game.equipTechnique('wood_rejuvenation');
         for (let i=0; i<10000 && game.techLevels.wood_rejuvenation<4; i++) game.tick();
         game.years+=100;
     `);
@@ -157,7 +159,8 @@ test('Практика Скрытой секты ускоряет повторн
     const boosted = c.run("game.techXpPerTick('wood_rejuvenation')");
     c.run("game.techLevels.wood_rejuvenation=4");
     assert.equal(c.run("game.techXpPerTick('wood_rejuvenation')"),boosted/2);
-    c.run('game.leaveSect(); game.years+=60');
+    assert.ok(c.run("game.milestones.push('win_combat');game.leaveSect()"));
+    c.run('game.years+=60');
     rebirth(c);
     assert.equal(c.run('game.prestige.hiddenTechMemory.wood_rejuvenation'),4);
     c.run('game.reset()');
@@ -179,7 +182,7 @@ test('Лишняя доля тика на границе памяти идёт �
     assert.equal(g.techXpPerTick(BREATH),overlapping/2);
 });
 
-test('Затраты и сброс уровня сохраняются. Вознесение и повторное вступление не возобновляют ускорение в той же жизни', () => {
+test('Затраты и сброс уровня сохраняются. После вознесения и выхода из школы ускорение возвращается только в новой жизни', () => {
     let c=profile("game.prestige.hiddenTechMemory={basic_breathing:4,solitude_breath:3,dao_heart_mirror:3};game.joinSect('hidden_hermit')");
     c.run("game.techLevels.basic_breathing=5;game.techXP.basic_breathing=123");
     const fee=c.run("game.getTechAscendInfo('basic_breathing').essence");
@@ -189,11 +192,16 @@ test('Затраты и сброс уровня сохраняются. Возн
     assert.equal(c.run('game.techXP.basic_breathing'),0);
     assert.equal(c.run("game.getTechniqueMemoryMultiplier('basic_breathing')"),1);
     assert.equal(c.run("game.getTechniqueMemoryMultiplier('solitude_breath')"),2);
-    c.run("game.leaveSect();game.joinSect('hidden_hermit')");
+    assert.ok(c.run("game.leaveSect()"));
+    assert.equal(c.run("game.joinSect('hidden_hermit')"),false);
     c=reload(c);
     assert.equal(c.run("game.getTechniqueMemoryMultiplier('solitude_breath')"),1);
     assert.equal(c.run("game.getTechniqueMemoryMultiplier('basic_breathing')"),1);
     assert.equal(c.run("game.getTechniqueMemoryMultiplier('dao_heart_mirror')"),2);
+    rebirth(c);
+    assert.ok(c.run("game.realmIndex=7;game.joinSect('hidden_hermit')"));
+    assert.equal(c.run("game.getTechniqueMemoryMultiplier('solitude_breath')"),2);
+    assert.equal(c.run("game.getTechniqueMemoryMultiplier('basic_breathing')"),2);
 });
 
 test('Ожидание поручений Скрытой секты составляет 20 лет на любом пути. Работает сокращение от тела', () => {

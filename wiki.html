@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Павильон знаний · Путь Культиватора</title>
+    <link rel="stylesheet" href="ui/pavilion.css">
+</head>
+<body>
+    <header class="masthead">
+        <div class="mast-inner">
+            <a class="brand" href="#start">
+                <svg viewBox="0 0 42 42" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12v21q9-2 18 3 9-5 18-3V12M21 33V14Q15 9 7 9v20q8 0 14 4 6-4 14-4V9q-8 0-14 5Z"/>
+                    <path d="m8 24 6-6 7 7 9-11 5 7m-14-10V3m-4 5-3-4m11 4 3-4"/>
+                </svg>
+                Павильон знаний
+            </a>
+            <div class="search" role="search">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
+                <input id="query" type="search" aria-label="Поиск по статьям" placeholder="Поиск по статьям" maxlength="100" autocomplete="off" aria-keyshortcuts="/">
+                <kbd>/</kbd>
+            </div>
+            <label class="reveal"><input type="checkbox" id="spoilers" role="switch">Поздние открытия</label>
+            <select id="mobile-nav" aria-label="Открыть статью"></select>
+        </div>
+    </header>
+    <div class="layout">
+        <nav id="chapters" aria-label="Статьи"></nav>
+        <main id="reading" tabindex="-1">
+            <noscript>Для чтения Павильона знаний включите JavaScript в браузере.</noscript>
+        </main>
+    </div>
+    <!-- Статические справочники. Здесь нет часов игры, профиля и загрузки сохранения. -->
+    <script src="data/core.js"></script>
+    <script src="data/world.js"></script>
+    <script src="data/techniques.js"></script>
+    <script src="data/milestones.js"></script>
+    <script src="data/prestige.js"></script>
+    <script src="data/disciples.js"></script>
+    <script src="data/artifacts.js"></script>
+    <script src="data/formations.js"></script>
+    <script src="data/sects/definitions.js"></script>
+    <script src="data/sects/techniques.js"></script>
+    <script src="data/locations.js"></script>
+    <script src="ui/vocabulary.js"></script>
+    <script src="ui/legacy.js"></script>
+    <script src="ui/pavilion-articles.js"></script>
+    <script src="ui/pavilion.js"></script>
+</body>
+</html>

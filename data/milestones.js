@@ -140,6 +140,10 @@ const MILESTONES = [
       tier: "silver", category: "sect",
       check: (g) => g.flags.joinedSect },
 
+    { id: "dao_3", name: "Путь Дао", description: "Достичь 3-го уровня Дао",
+      tier: "silver", category: "sect",
+      check: (g) => g.daoLevel >= 3 },
+
     // --- Исследование ---
     { id: "first_expedition", name: "Первая Экспедиция", description: "Завершить первую экспедицию",
       tier: "silver", category: "exploration",
@@ -209,23 +213,23 @@ const MILESTONES = [
       tier: "gold", category: "sect",
       check: (g) => g.sect && g.sect.rank >= 4 },
 
-    { id: "mastered_jade", name: "Мастер Нефритовой Чистоты", description: "Стать Главой Секты Нефритовой Чистоты. Разблокирует выбор элемента Воды",
+    { id: "mastered_jade", sectId: "jade_purity", name: "Мастер Нефритовой Чистоты", description: "Стать Главой Секты Нефритовой Чистоты. Разблокирует выбор элемента Воды",
       tier: "gold", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_jade_purity") },
 
-    { id: "mastered_crimson", name: "Мастер Алого Пламени", description: "Стать Главой Ордена Алого Пламени. Разблокирует выбор элемента Огня",
+    { id: "mastered_crimson", sectId: "crimson_flame", name: "Мастер Алого Пламени", description: "Стать Главой Ордена Алого Пламени. Разблокирует выбор элемента Огня",
       tier: "gold", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_crimson_flame") },
 
-    { id: "mastered_moon", name: "Мастер Лунного Озера", description: "Стать Главой Секты Лунного Озера. Разблокирует выбор элемента Дерева",
+    { id: "mastered_moon", sectId: "moon_lake", name: "Мастер Лунного Озера", description: "Стать Главой Секты Лунного Озера. Разблокирует выбор элемента Дерева",
       tier: "gold", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_moon_lake") },
 
-    { id: "mastered_abyss", name: "Мастер Культа Бездны", description: "Стать Главой Культа Бездны. Разблокирует выбор элемента Пустоты",
+    { id: "mastered_abyss", sectId: "abyss_cult", name: "Мастер Культа Бездны", description: "Стать Главой Культа Бездны. Разблокирует выбор элемента Пустоты",
       tier: "gold", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_abyss_cult") },
 
-    { id: "mastered_hermit", name: "Мастер Скрытой Секты", description: "Стать Главой Скрытой Секты. Разблокирует выбор элемента Ветра",
+    { id: "mastered_hermit", sectId: "hidden_hermit", name: "Мастер Скрытой Секты", description: "Стать Главой Скрытой Секты. Разблокирует выбор элемента Ветра",
       tier: "jade", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_hidden_hermit") },
 
@@ -272,10 +276,6 @@ const MILESTONES = [
     { id: "stones_2000", name: "Казна Секты", description: "Накопить 2000 духовных камней",
       tier: "gold", category: "exploration",
       check: (g) => g.stones >= 2000 },
-
-    { id: "dao_3", name: "Путь Дао", description: "Достичь 3 уровня Дао",
-      tier: "gold", category: "sect",
-      check: (g) => g.daoLevel >= 3 },
 
     // --- Перерождение ---
     { id: "reborn", name: "Перерождённый", description: "Переродиться впервые",
@@ -394,9 +394,13 @@ const MILESTONES = [
     // ==============================
 
     // --- Прогрессия ---
-    { id: "survived_demon", name: "Победивший Внутреннего Демона", description: "Пережить встречу с внутренним демоном",
+    { id: "survived_demon", name: "Ещё один вдох", description: "Пережить откат от внутреннего демона",
       tier: "secret", category: "secret",
       check: (g) => g.flags.survivedDemon },
+
+    { id: "tainted_immortal", name: "Пятно на Небесах", description: "Стать Земным Бессмертным с осквернённой душой",
+      tier: "secret", category: "secret",
+      check: (g) => g.realmIndex >= 10 && g.isSoulTainted() },
 
     { id: "natural_death", name: "Мудрость Полной Жизни", description: "Умереть от старости",
       tier: "secret", category: "secret",
@@ -407,6 +411,19 @@ const MILESTONES = [
       check: (g) => g.flags.rebirth_dejavu && g.flags.rebirth_body_memory && g.flags.rebirth_old_stash && g.flags.rebirth_dao_echo && g.flags.rebirth_master && g.flags.rebirth_forgotten },
 
     // --- Секты и Дао ---
+    ...[
+        ["jade_purity", "До последней грядки", "Секте Нефритовой Чистоты"],
+        ["crimson_flame", "Последний из дозора", "Ордену Алого Пламени"],
+        ["moon_lake", "Луна на дне чаши", "Секте Лунного Озера"],
+        ["abyss_cult", "Долг перед Бездной", "Культу Бездны"],
+        ["hidden_hermit", "Дверь была открыта", "Скрытой Секте"],
+    ].map(([sect, name, school]) => ({
+        id: "loyal_immortal_" + sect, name,
+        description: `Стать Земным Бессмертным, храня верность ${school} и ни разу не сменив школу в этой жизни`,
+        tier: "secret", category: "secret",
+        check: (g) => g.flags.loyalAscensionSect === sect,
+    })),
+
     { id: "all_sects_mastered", name: "Владыка Пяти Путей", description: "Возглавить каждую из пяти сект за одну или несколько жизней",
       tier: "secret", category: "secret",
       check: (g) => {

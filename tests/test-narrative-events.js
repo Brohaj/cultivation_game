@@ -53,6 +53,23 @@ test('Без раннего подарка нет выдуманной поку�
     assert.match(ctx.run("game.years+=100; visit('apothecary_return')"),/Лица за прилавком вы не узнали/);
 });
 
+test('На Перевале Костей письмо хранит имя купца и через 30 лет, и через три века', () => {
+    for (const [delay, roll, gift] of [[30, 0.1, /тремя пилюлями/], [300, 0.9, /карт[аы].*тайника/]]) {
+        let ctx = player();
+        ctx.run('game.strength=100; Math.random=()=>0.1; visit("caravan_guard")');
+        const name = ctx.run('game.flags.caravan_ally_name');
+        assert.ok(name);
+        ctx = reload(ctx);
+        assert.equal(ctx.run('game.years+=29; available("caravan_ally_return")'), false);
+        const text = ctx.run(`game.years=game.flags.caravan_ally_year+${delay};
+            Math.random=()=>${roll}; visit("caravan_ally_return")`);
+        assert.match(text, /Перевал Костей.*приказчик.*письмо/);
+        assert.ok(text.includes(name));
+        assert.match(text, gift);
+        assert.equal(ctx.run('available("caravan_ally_return")'), false);
+    }
+});
+
 test('Бандиты помнят избиение без выкупа. С пустым кошельком можно потерять ци', () => {
     let ctx=player();
     ctx.run("game.qi=100; game.stones=0; Math.random=()=>0.999; visit('bandit_attack');");

@@ -31,8 +31,9 @@ test('Память Дао фиксирует только прежнюю жиз�
     const ctx = hero('game.addDaoProgress(1e5);');
     assert.equal(ctx.run('game.prestige.daoLevels.jade_purity'), 13);
     assert.equal(ctx.run('game.getDaoMemoryLimit()'), 0);
-    assert.equal(ctx.run("game.leaveSect() && game.joinSect('jade_purity')"), true);
-    assert.equal(ctx.run('game.getDaoMemoryLimit()'), 0);
+    assert.ok(ctx.run("game.leaveSect()"));
+    assert.equal(ctx.run("game.joinSect('jade_purity')"), false);
+    assert.equal(ctx.run("game.getDaoMemoryLimit('jade_purity')"), 0);
     ctx.run('game.prestige.daoLevels.moon_lake=26;game.prestige.daoLevels.crimson_flame=1;game.reset(true)');
     assert.equal(ctx.run("game.getDaoMemoryLimit('jade_purity')"), 6);
     assert.equal(ctx.run("game.getDaoMemoryLimit('moon_lake')"), 8);
@@ -50,10 +51,12 @@ test('Каждая школа ускоряет только своё занят�
     })) {
         ctx.run(`game.sect.id='${sect}';setMemory('${sect}',12);`);
         const base = ctx.run("game.getDaoTrainingPerYear(false)");
-        near(ctx.run('game.getDaoTrainingPerYear()'), base*1.5);
+        // К моменту вступления в Скрытую Секту рекорды остальных школ уже равны 12.
+        const memory = sect === 'hidden_hermit' ? 3 : 1.5;
+        near(ctx.run('game.getDaoTrainingPerYear()'), base * memory);
         for (const activity of ['meditation','dao','body','fate']) {
             const xp = ctx.run(`game.daoProgress=0;game.setActivity('${activity}');ticks(25);game.daoProgress`);
-            near(xp, activities.includes(activity) ? base * 1.5 : 0);
+            near(xp, activities.includes(activity) ? base * memory : 0);
         }
     }
 });
@@ -84,14 +87,22 @@ test('Награды не получают ускорения. В походе �
     near(ctx.run('game.daoProgress'), 7 + ctx.run('game.getDaoTrainingPerYear()'));
 });
 
-test('Смена школы и повторный вход не повышают порог внутри жизни, сохранение не подменяет его новым рекордом', () => {
+test('Смена школы и загрузка сохраняют прежний порог. Возвращение и новый рекорд доступны после перерождения', () => {
     const ctx = hero("setMemory('jade_purity',4); game.addDaoProgress(1e5); reload()");
     assert.equal(ctx.run('game.getDaoMemoryLimit()'),2);
     assert.equal(ctx.run('game.prestige.daoLevels.jade_purity'),13);
-    assert.ok(ctx.run("game.leaveSect() && game.joinSect('moon_lake')"));
+    assert.ok(ctx.run("game.leaveSect()"));
+    ctx.run('reload()');
+    assert.equal(ctx.run("game.canJoinSect('jade_purity')"),false);
+    assert.equal(ctx.run("game.joinSect('jade_purity')"),false);
+    assert.ok(ctx.run("game.joinSect('moon_lake')"));
     assert.equal(ctx.run('game.getDaoMemoryLimit()'),0);
-    assert.ok(ctx.run("game.leaveSect() && game.joinSect('jade_purity')"));
-    assert.equal(ctx.run('game.getDaoMemoryLimit()'),2);
+    assert.equal(ctx.run('game.getDaoMemoryLimit("jade_purity")'),2);
+    assert.equal(ctx.run('game.leaveSect()'),false);
+    assert.equal(ctx.run('game.sect.id'),'moon_lake');
+    assert.ok(ctx.run("game.rebirth('peasant',false)"));
+    assert.ok(ctx.run("game.realmIndex=5;game.joinSect('jade_purity')"));
+    assert.equal(ctx.run('game.getDaoMemoryLimit()'),6);
     assert.equal(ctx.run('game.daoLevel'),0);
     near(ctx.run('game.getDaoTrainingPerYear()'),ctx.run('game.getDaoTrainingPerYear(false)')*1.5);
 });
@@ -121,9 +132,13 @@ test('Пауза, загрузка, тренировка и поход сохр�
     assert.equal(ctx.run('ticks(25);game.jadeMeditationTicks'),124);
     ctx.run('game._completeExpedition();game.tick()');
     assert.equal(ctx.run('game.getJadePreparation().points'),1);
-    assert.ok(ctx.run("game.leaveSect() && game.joinSect('jade_purity')"));
+    assert.ok(ctx.run("game.leaveSect()"));
+    assert.equal(ctx.run("game.joinSect('jade_purity')"),false);
     assert.equal(ctx.run('game.jadeMeditationTicks'),0);
-    assert.equal(ctx.run('refill();ticks(125);game.reset(true);game.jadeMeditationTicks'),0);
+    assert.ok(ctx.run("game.rebirth('peasant',false)"));
+    assert.ok(ctx.run("game.selectSpiritualRoot('common');game.stop();game.realmIndex=5;game.joinSect('jade_purity')"));
+    assert.equal(ctx.run('refill();ticks(125);game.jadeMeditationTicks'),125);
+    assert.equal(ctx.run('game.reset(true);game.jadeMeditationTicks'),0);
 });
 
 test('Расписание сначала набирает Дао и цель, подготовка идёт лишь после возврата к медитации', () => {

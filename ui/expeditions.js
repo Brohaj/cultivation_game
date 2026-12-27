@@ -1,10 +1,10 @@
-// Походы: условия, прогноз риска и компенсация за пропущенную медитацию.
+// Походы, текущий годовой риск и награды.
 
-function _expeditionRiskHtml(loc, years, underway = false) {
-    const { annual, total } = game.getExpeditionRisk(loc, years);
-    const pct = v => v > 0 && v < 0.001 ? "&lt;0,1" : v > 0.999 && v < 1 ? "&gt;99,9"
-        : (100 * v).toLocaleString("ru-RU", {maximumFractionDigits: 1});
-    return `<span class="expedition-danger ${annual > 0 ? "expedition-risky" : "expedition-safe"}" title="Оценка при неизменной мощи и опасности. Проверка повторяется каждый год. При провале вы теряете добычу и плату за вход.">Риск ${underway ? "до возвращения" : "за поход"}: ${pct(total)}% · ${pct(annual)}%/год</span>`;
+function _expeditionRiskHtml(loc) {
+    const annual = game.getExpeditionFailChance(loc);
+    if (!annual) return '<span class="expedition-danger expedition-safe">Безопасно</span>';
+    const pct = annual < 0.001 ? "&lt;0,1" : (100 * annual).toLocaleString("ru-RU", {maximumFractionDigits: 1});
+    return `<span class="expedition-danger expedition-risky" title="При провале вы теряете добычу и плату за вход.">Риск ${pct}% в год</span>`;
 }
 
 function _artifactTierName(tier) {
@@ -60,36 +60,27 @@ function _v2ExpeditionAscensionProgress(loc, ascTier) {
     const progress = earned && completions < required
         ? `${completions} успешных походов`
         : `${Math.min(completions, required)}/${required} успешных походов`;
-    const destination = destinationTier === 2 ? LOCATION_ASCENDED_2[loc.id]?.name : LOCATION_ASCENDED[loc.id]?.name;
-    const status = inProgress ? "Испытание начато" : earned
-        ? destinationTier === 2 ? "Высшее испытание доступно" : "Первое испытание доступно"
-        : `до «${destination || loc.name}»`;
-    const details = [];
-    if (destinationTier === 1 && hasFinalAscension) {
-        details.push(`Затем «${LOCATION_ASCENDED_2[loc.id].name}» (${game.getLocationAscensionRequirement(loc.id, 2)})`);
-    }
-    if (loc.id === "spirit_forest") {
-        details.push(game.hasTechnique("wood_rejuvenation") ? "Техника уже изучена" : "Награда высшего испытания — «Восстановление Древесной Ци»");
-    }
+    const status = inProgress ? "Испытание начато"
+        : destinationTier === 2 ? "Высшее испытание доступно" : "Первое испытание доступно";
     const summary = earned
         ? `<button type="button" class="btn btn-tiny btn-secondary" onclick="showAdventureCard('${adventureId}')">${progress} · ${status} →</button>`
-        : `${progress} · ${status}`;
-    return `<div class="expedition-ascend-${earned ? "ready" : "progress"}">${summary}${details.length ? `<div>${details.join(" · ")}</div>` : ""}</div>`;
+        : progress;
+    return `<div class="expedition-ascend-${earned ? "ready" : "progress"}">${summary}</div>`;
 }
 
 function expeditionPracticeHint() {
-    if (game.practicePlan?.enabled) return "В походе занятия выбирает расписание.";
+    if (game.practicePlan?.enabled) return "В пути действует расписание.";
     if (!game.hasExpeditionPractice()) {
         const m = SEASONED_TRAVELER;
         const hint = game.currentActivity === "meditation"
-            ? "В пути можно выбрать тренировку вручную."
-            : "Выбранная тренировка продолжится и после похода.";
-        return `${hint} «${m.name}» откроет автопрактику. Успешные походы за все жизни — ${m.progress(game)}/${m.target}.`;
+            ? "В пути тренировку выбирают вручную."
+            : "Тренировка продолжится в пути.";
+        return `${hint} Автопрактика · «${m.name}» ${m.progress(game)}/${m.target}`;
     }
     const automatic = game.expedition ? game.expedition.autoPractice : game.currentActivity === "meditation";
     if (automatic) {
         const labels = { body: "тренировка силы", dao: "развитие духа", fate: "испытание судьбы" };
-        return `В пути — ${labels[game.getSectPracticeActivity()]}. По возвращении — медитация. Ручной выбор отменяет возврат.`;
+        return `В пути — ${labels[game.getSectPracticeActivity()]}, по возвращении — медитация.`;
     }
     return game.currentActivity === "meditation"
         ? "Медитация возобновится после похода."
@@ -108,17 +99,14 @@ function _crimsonRouteChoices(loc, regularDuration) {
                 onclick="startExpeditionUI('${loc.id}', '${mode}')" ${game.canStartExpedition(loc.id, mode) ? "" : "disabled"}>
                 ${label} · ${years} ${_plural(years, "год", "года", "лет")}
             </button>
-            <div class="v2-cave-terms">
-                <span>${reward}</span>
-                ${_expeditionRiskHtml(loc, years)}
-            </div>
+            <span class="v2-cave-terms">${reward}</span>
         </div>`;
     const bonus = !regular.extraArtifact ? "" : free >= 2 ? "Дитя Небес даёт ещё один предмет." :
         "Для второго предмета Дитя Небес нужно два свободных места.";
     return `<div class="v2-cave-routes">
         ${row("regular", "Поход", regularDuration, free > 0 ? `Артефакт · ${chance}%` : "Нет места для артефакта")}
         ${row("hunt", "Охота", huntDuration, free > 0 ? "Артефакт · 100%" : "Освободите место для трофея")}
-        <div class="v2-cave-note">Обе дороги дают по одной победе при успехе. Охота гарантирует трофей. Ци и Дао — как за обычный поход. ${bonus}</div>
+        ${bonus ? `<div class="v2-cave-note">${bonus}</div>` : ""}
     </div>`;
 }
 
@@ -126,12 +114,15 @@ function renderExpeditions() {
     if (deferUIRender(renderExpeditions)) return;
     const container = document.getElementById("expeditions-list");
     if (!container) return;
+    const springOpen = container.querySelector("details.spring-card")?.open;
     container.innerHTML = "";
 
     const guide = document.createElement("p");
     guide.className = "v2-section-intro";
-    guide.textContent = expeditionPracticeHint() + " Возврат ци зависит от царства. Риск рассчитан при нынешней мощи и опасности. При провале добыча и плата за вход потеряны.";
+    const inAdventure = !game.expedition && game.activeAdventures.length > 0;
+    guide.textContent = inAdventure ? "Сначала завершите приключение или откажитесь от него." : expeditionPracticeHint();
     container.appendChild(guide);
+    renderSpringCard(container, springOpen);
 
     if (game.expedition) {
         const loc = LOCATIONS.find(l => l.id === game.expedition.locationId);
@@ -143,7 +134,7 @@ function renderExpeditions() {
             activeDiv.style.borderColor = loc.color;
             activeDiv.innerHTML = `
                 <div class="expedition-header"><span class="expedition-active-name" style="color:${loc.color}">${game.getExpeditionName(loc.id, game.expedition.mode)}</span><span class="expedition-in-progress">В пути</span></div>
-                ${_expeditionRiskHtml(loc, timeLeft, true)}
+                ${_expeditionRiskHtml(loc)}
                 <div class="expedition-bar-container">
                     <div class="expedition-bar" style="width:${pct}%; background:${loc.color}"></div>
                     <span class="expedition-bar-text">${pct}% — осталось ${timeLeft} ${_plural(timeLeft, "год", "года", "лет")}</span>
@@ -169,11 +160,12 @@ function renderExpeditions() {
         const autoBtn = document.createElement("button");
         autoBtn.className = `btn btn-small ${autoEnabled ? "btn-primary" : "btn-secondary"}`;
         autoBtn.textContent = autoEnabled ? "Автоматические походы: включены" : "Автоматические походы: выключены";
-        autoBtn.title = "После успеха вы повторите выбранный маршрут, если сможете оплатить вход и выполнить требования. Для охоты нужны членство в Ордене и место в рюкзаке.";
+        autoBtn.title = "После победы маршрут повторится с новой платой за вход.";
         autoBtn.disabled = !!(game.gameOver || game.pendingRebirth);
         autoBtn.onclick = () => {
             if (game.gameOver || game.pendingRebirth) return;
             game._autoExpeditionEnabled = !autoEnabled;
+            if (autoEnabled) addLog("Вы отключили повтор походов.", "system", { important: true });
             saveGame();
             renderExpeditions();
         };
@@ -189,21 +181,22 @@ function renderExpeditions() {
     for (const loc of sorted) {
         const isActive = game.expedition?.locationId === loc.id;
         const isHunt = isActive && game.expedition.mode === "hunt";
-        const chooseRoute = !game.expedition && game.hasHuntRoute(loc.id);
+        const chooseRoute = !game.isTravelBusy() && game.hasHuntRoute(loc.id);
         const ascTier = game.getExpeditionDepth(loc.id);
-        const locName = game.getExpeditionName(loc.id, isHunt ? "hunt" : "regular");
-        const locDesc = game.getLocationDescription(loc.id, ascTier);
         if (game.realmIndex < loc.minRealm) {
             if (shownNextLocked) continue;
             shownNextLocked = true;
             const card = document.createElement("div");
             card.className = "expedition-card expedition-locked";
-            card.dataset.location = loc.id;
-            card.innerHTML = `${renderSceneryImage(getExpeditionScenery(loc.id, game.ascendedLocations[loc.id] || 0, game.sect?.id), "expedition-scenery")}<div class="expedition-header"><span class="expedition-name">${locName}</span></div><p class="expedition-desc v2-expedition-lore">${_v2ExpeditionLore(locDesc)}</p><div class="expedition-req">Откроется на ступени «${REALMS[loc.minRealm]?.name || loc.minRealm}»</div>`;
+            const known = isActive || ascTier > 0 || game.expeditionCompletions?.[loc.id] > 0;
+            const name = known ? game.getLocationName(loc.id, ascTier) : "???";
+            card.innerHTML = `<div class="expedition-header"><span class="expedition-name">${name}</span></div><div class="expedition-req">Откроется на ступени «${REALMS[loc.minRealm]?.name || loc.minRealm}»</div>`;
             grid.appendChild(card);
             continue;
         }
 
+        const locName = game.getExpeditionName(loc.id, isHunt ? "hunt" : "regular");
+        const locDesc = game.getLocationDescription(loc.id, ascTier);
         const canStart = game.canStartExpedition(loc.id);
         const duration = isActive ? game.getAdjustedExpeditionDuration() : game.getExpeditionDuration(loc);
         const entry = isActive && game.expedition.entry || game.getExpeditionEntry(loc);
@@ -231,7 +224,7 @@ function renderExpeditions() {
             const meditationQi = cultivationReward.meditationQi * duration / cultivationReward.duration;
             const share = !chooseRoute && meditationQi > 0
                 ? ` · ${(100 * cultivationReward.qi / meditationQi).toLocaleString("ru-RU", {maximumFractionDigits: 2})}% медитации` : "";
-            mainRewards.push(`<span class="reward-item v2-resource-qi" title="Доля обычной медитации за тот же срок. При успехе ци заполнит только свободное место на шкале.">До ${Math.floor(cultivationReward.qi).toLocaleString("ru-RU")} ци${share}</span>`);
+            mainRewards.push(`<span class="reward-item v2-resource-qi" title="При победе ци заполнит только свободное место на шкале.">До ${Math.floor(cultivationReward.qi).toLocaleString("ru-RU")} ци${share}</span>`);
         } else {
             mainRewards.push('<span class="reward-item">Без возврата ци</span>');
         }
@@ -240,7 +233,7 @@ function renderExpeditions() {
             const amount = value => Math.min(value, room).toLocaleString("ru-RU", {maximumFractionDigits: 2});
             const low = amount(daoReward.min), high = amount(daoReward.max);
             const range = low === high ? low : `${low}–${high}`;
-            mainRewards.push(`<span class="reward-item v2-resource-dao" title="При текущем запасе места и сохранении секты до возвращения.">${room > 0 ? `Опыт Дао: ${range}` : "Дао на пределе"}</span>`);
+            mainRewards.push(`<span class="reward-item v2-resource-dao" title="К возвращению нужно состоять в той же секте.">${room > 0 ? `Опыт Дао: ${range}` : "Дао на пределе"}</span>`);
         } else if (isActive && cultivationReward.daoMax > 0) {
             mainRewards.push('<span class="reward-item">Дао недоступно после смены секты</span>');
         }
@@ -265,7 +258,8 @@ function renderExpeditions() {
         if (r.techniqueChance && game.getRewardTechniquePool().length) mainRewards.push('<span class="reward-item">Техники</span>');
 
         const ascensionProgress = _v2ExpeditionAscensionProgress(loc, game.ascendedLocations[loc.id] || 0);
-        const actions = chooseRoute ? _crimsonRouteChoices(loc, duration)
+        const actions = inAdventure ? ""
+            : chooseRoute ? _crimsonRouteChoices(loc, duration)
             : isActive ? '<span class="expedition-in-progress">В пути…</span>'
             : canStart ? `<button class="btn btn-small btn-primary" onclick="startExpeditionUI('${loc.id}')">Отправиться</button>`
             : game.expedition ? '<span class="expedition-busy">Уже в походе</span>' : '<span class="expedition-unavailable">Недоступно</span>';
@@ -280,7 +274,7 @@ function renderExpeditions() {
             <p class="expedition-desc v2-expedition-lore">${_v2ExpeditionLore(locDesc)}</p>
             <div class="v2-expedition-facts">
                 <span class="expedition-cost">Вход: <b class="v2-resource-stones">${entryCost ? `${entryCost} камней` : "бесплатно"}</b>${entry.credit ? ` · Дитя Небес −${entry.credit}` : ""}</span>
-                ${chooseRoute ? "" : _expeditionRiskHtml(loc, isActive ? game.getExpeditionTimeLeft() : duration, isActive)}
+                ${isActive ? "" : _expeditionRiskHtml(loc)}
             </div>
             <div class="expedition-rewards v2-expedition-main-rewards">${mainRewards.join("")}</div>
             ${artifactPreview}

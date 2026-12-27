@@ -104,17 +104,27 @@ test('Граница ступени допускает дробный остат
 
 test('Полный инвентарь, несколько уровней и достижение учитываются без второго начисления опыта', () => {
     const ctx=lake();
-    ctx.run("for(let i=0;i<ARTIFACT_MAX_INVENTORY;i++) put('legendary');");
-    const room=ctx.run('game.getDaoProgressRoom()');
+    const fill=()=>ctx.run("for(let i=0;i<ARTIFACT_MAX_INVENTORY;i++) put('legendary');");
+    fill();
+    assert.equal(ctx.run('game.getDaoProgressRoom()'),1629);
     const quote=read(ctx,'game.getBulkDisassemblePreview("legendary")');
-    assert.equal(quote.dao,room);
+    assert.equal(quote.dao,960);
     assert.equal(quote.ids.length,40);
     assert.equal(ctx.run('game.milestones.includes("dao_3")'),false);
     ctx.run('game.disassembleArtifacts("legendary")');
     assert.equal(ctx.run('game.milestones.includes("dao_3")'),true);
+    assert.deepEqual(read(ctx,'totals()'),[quote.dust,quote.essence,4,520]);
+    assert.equal(ctx.run('game.getDaoProgressRoom()'),669);
+    // Для достижения предела после подорожания уровней с 4-го нужна вторая партия.
+    fill();
+    const second=read(ctx,'game.getBulkDisassemblePreview("legendary")');
+    assert.equal(second.ids.length,40);
+    assert.equal(second.dao,669);
+    assert.ok(ctx.run('game.disassembleArtifacts("legendary")'));
+    assert.equal(ctx.run('game.milestones.filter(id=>id==="dao_3").length'),1);
     assert.equal(ctx.run('game.getDaoProgressRoom()'),0);
     assert.equal(ctx.run('game.prestige.daoLevels.moon_lake'),5);
-    assert.deepEqual(read(ctx,'totals()'),[quote.dust,quote.essence,5,179]);
+    assert.deepEqual(read(ctx,'totals()'),[quote.dust+second.dust,quote.essence+second.essence,5,629]);
 });
 
 test('Массовый разбор защищает снаряжение, заточку, слияние, божественные и новые предметы', () => {
@@ -136,6 +146,7 @@ test('Массовый разбор защищает снаряжение, за�
 test('Слияние и удаление расходного предмета не дают Дао. Одиночный разбор результата даёт один раз', () => {
     const ctx=lake();
     ctx.run(`put("rare",{enhance:10}); put("rare",{enhance:10}); put("rare");
+        game.receiveMoonBatches([{id:"extract",count:1}]);
         game.artifactDust=game.daoEssence=100000;`);
     assert.equal(ctx.run("game.fuseArtifacts('item_0','item_1')"),true);
     ctx.run("game.removeArtifact('item_2')");

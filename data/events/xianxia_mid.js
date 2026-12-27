@@ -7,7 +7,7 @@ EVENTS.push(
     // --- 11. Великий аукцион Золотого Лотоса ---
     {
         id: "golden_lotus_auction",
-        text: "Аукционный Дом Золотого Лотоса снова открыл двери! Культиваторы трёх континентов съехались. На торги выставлен запечатанный ларец.",
+        text: "В Аукционном Доме Золотого Лотоса торгуют запечатанным ларцом. Пока его несли к помосту, в зале не раздалось ни звука.",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 8 && g.stones >= 50,
         effect: (g) => {
@@ -17,7 +17,7 @@ EVENTS.push(
                 const tier = g.realmIndex >= 6 ? "rare" : "uncommon";
                 const art = g.generateArtifact(tier);
                 if (art && g.addArtifact(art)) {
-                    return `-50 камней. Ларец содержал артефакт! ${art.name}. Зал ахнул.`;
+                    return `В замочной скважине блеснул свет. Зал ахнул. Вам достался артефакт «${art.name}». −50 камней.`;
                 }
             }
             g.pills += 5;
@@ -50,7 +50,7 @@ EVENTS.push(
     // --- 13. Пробуждение духовного зверя ---
     {
         id: "spirit_beast_awakening",
-        text: "На обочине лежит раненый духовный зверь. Шерсть залита кровью, но глаза — разумные, умоляющие. Его ядро мерцает: он при смерти.",
+        text: "У обочины лежит раненый духовный зверь. Раздвигая колючие ветви, вы загнали в ладонь занозу. Зверь ткнулся носом во флакон с пилюлями.",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 8 && g.pills >= 2,
         effect: (g) => {
@@ -87,7 +87,7 @@ EVENTS.push(
             }
             const loss = Math.floor(g.qi * 0.20);
             g.qi = Math.max(0, g.qi - loss);
-            return `Его ненависть дала ему силу. Вам досталось. -${loss} ци`;
+            return `На ржавом лезвии осталась ваша кровь. Путник молча вложил меч в ножны. −${loss} ци`;
         }
     },
 
@@ -98,16 +98,15 @@ EVENTS.push(
         type: "reward",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 9 && g.currentActivity === "meditation" && Math.random() < 0.3,
         effect: (g) => {
-            const gain = eventQiBonus(g,(0.20 + Math.random() * 0.10));
-            g.qi = Math.min(g.qi + gain, g.qiNeeded());
-            return `Вы попытались повторить движение. Пальцы всякий раз расходились на последнем знаке. +${gain} ци`;
+            const qiGain = grantEventQi(g, (0.20 + Math.random() * 0.10));
+            return `Вы попытались повторить движение. Пальцы всякий раз расходились на последнем знаке. ${formatQiGain(qiGain)}`;
         }
     },
 
     // --- 16. Проверка небесного ока ---
     {
         id: "heavenly_eye_test",
-        text: "Торговец разложил на циновке десять предметов. «Выбери один. Бесплатно. Но выбирай мудро.» Девять подделок. Один — настоящее сокровище.",
+        text: "На циновке торговца десять вещиц. «Бери любую, денег не возьму. Угадаешь, какая из них настоящая?»",
         type: "event",
         condition: (g) => g.realmIndex >= 4 && g.realmIndex <= 8,
         effect: (g) => {
@@ -117,21 +116,21 @@ EVENTS.push(
                     const tier = g.realmIndex >= 7 ? "rare" : "uncommon";
                     const art = g.generateArtifact(tier);
                     if (art && g.addArtifact(art)) {
-                        return `Ваш взор безошибочен. ${art.name}! Торговец побледнел.`;
+                        return `Вы выбрали артефакт «${art.name}». Торговец разом побледнел.`;
                     }
                 }
                 const stones = 8 + Math.floor(Math.random() * 8);
                 g.stones += stones;
                 return `Позолота сошла под ногтем. Торговец заплатил, чтобы вы не показывали это остальным. ${formatCountedReward(stones, "stones")}`;
             }
-            return "Камень. Просто камень. Торговец рассмеялся. «В следующий раз повезёт!»";
+            return "Под блестящей обёрткой лежала галька. «Обе стороны гладкие, — утешил торговец. — Хоть печать вырежи».";
         }
     },
 
     // --- 17. Печь девяти трансформаций (рефайн пилюль) ---
     {
         id: "nine_transformations_furnace",
-        text: "В заброшенном гроте — древняя алхимическая печь. Небесное пламя тлеет внутри. Его жар способен очистить пилюли, превращая обычные в нечто более мощное.",
+        text: "В заброшенном гроте ещё теплится Небесное пламя. Над горлом алхимической печи вырезано пять кружков. Под ними один.",
         type: "danger",
         condition: (g) => g.realmIndex >= 5 && g.realmIndex <= 9 && g.pills >= 5,
         effect: (g) => {
@@ -146,7 +145,7 @@ EVENTS.push(
             const lost = Math.min(3, g.pills);
             g.pills -= lost;
             g.spirit += 1;
-            return `Печь взорвалась. ${formatCountedReward(-lost, "pills")}, +1 дух`;
+            return `Под стынущими обломками печи вы нашли ошибку в начертании печати. ${formatCountedReward(-lost, "pills")}, +1 дух`;
         }
     },
 
@@ -157,14 +156,14 @@ EVENTS.push(
         type: "event",
         condition: (g) => {
             if (g.realmIndex > 9 || g.stones < 10) return false;
-            return ["weapon", "armor", "accessory", "treasure"].some(s => g.equippedArtifacts[s] != null);
+            return ARTIFACT_SLOTS.some(s => g.equippedArtifacts[s] && g.equippedArtifacts[s].secondBreath !== true);
         },
         effect: (g) => {
             // Выбрать случайный экипированный артефакт
-            const slots = ["weapon", "armor", "accessory", "treasure"].filter(s => g.equippedArtifacts[s] != null);
+            const slots = ARTIFACT_SLOTS.filter(s => g.equippedArtifacts[s] && g.equippedArtifacts[s].secondBreath !== true);
             if (slots.length === 0) {
                 g.artifactDust += 15;
-                return "Грид осмотрел вас и хмыкнул: «Ни одной вещи на теле? Держи хоть пыль.» +15 пыли";
+                return "Грид хмыкнул. «Всё дома оставил? Бери хоть пыль». +15 пыли";
             }
             const slot = slots[Math.floor(Math.random() * slots.length)];
             const art = g.equippedArtifacts[slot];
@@ -174,8 +173,8 @@ EVENTS.push(
                 const familiar = g.flags.grid_studied_seam || g.flags.grid_wants_apprentice;
                 g.flags.grid_studied_seam = true;
                 return familiar
-                    ? `«Помнишь тот шов? Я теперь и с закрытыми глазами найду». Грид провёл пальцем по краю и нахмурился. «Почти». Вы забрали артефакт «${art.name}» без изменений.`
-                    : `Грид долго разглядывал артефакт «${art.name}» на просвет. «Две вещи стали одной, а шва нет. Дай хоть запомню, как ложится свет». Молот так и остался на земле.`;
+                    ? `«Помнишь тот шов, которого я не нашёл? Теперь знаю, где искать». Грид поднёс артефакт «${art.name}» к глазам. «Вот он!» Провёл пальцем по тонкой полоске и вздохнул. «Волосок». За осмотр денег не взял.`
+                    : `Грид повернул артефакт «${art.name}» к свету. «Две вещи слили, а шва нет. Молотом тут только испортишь». Он ещё долго водил ногтем по краю. За осмотр денег не взял.`;
             }
 
             // +7 до +10: не может улучшить, даёт свитки
@@ -188,18 +187,19 @@ EVENTS.push(
             if (art && (art.enhance || 0) < 7) {
                 g.stones -= 10;
                 art.enhance = (art.enhance || 0) + 1;
+                g.onArtifactEnhanced(art);
                 return `Грид ударил один раз. Пока звон не стих, успел убрать молот и пересчитать плату. −10 камней. ${art.name} теперь +${art.enhance}.`;
             }
 
             g.artifactDust += 15;
-            return "Грид покрутил головой и вздохнул: «Нечего тут точить.» Оставил горсть пыли и ушёл. +15 пыли";
+            return "Грид покачал головой. «Нечего тут точить». Оставил горсть пыли и ушёл. +15 пыли";
         }
     },
 
     // --- 19. Демон в обличье монаха ---
     {
         id: "demon_monk_disguise",
-        text: "Странствующий монах в золотых одеждах предложил «благословение». Улыбка безмятежна, но что-то не так. Интуиция кричит — глаза мертвеца за маской святости.",
+        text: "У дороги монах в золотых одеждах поднял ладонь для благословения. Чётки у него на запястье крутятся сами собой.",
         type: "danger",
         condition: (g) => g.realmIndex >= 5 && g.realmIndex <= 9,
         effect: (g) => {
@@ -209,28 +209,27 @@ EVENTS.push(
                 g.spirit += 1;
                 const stones = 10 + Math.floor(Math.random() * 11);
                 g.stones += stones;
-                return `«Ты не монах.» Духовный взор пробил маскировку. Демон зашипел и бежал, бросив награбленное. +1 дух, ${formatCountedReward(stones, "stones")}`;
+                return `Стоило вам открыть духовное зрение, как демон сбросил обличье монаха и бежал, оставив награбленное. +1 дух, ${formatCountedReward(stones, "stones")}`;
             }
             const loss = Math.floor(g.qi * 0.20);
             g.qi = Math.max(0, g.qi - loss);
-            return `«Благословение» оказалось проклятьем. Демоническая ци ударила по меридианам. -${loss} ци`;
+            return `С последним оборотом чёток в ваши меридианы хлынула демоническая ци. −${loss} ци`;
         }
     },
 
     // --- 20. Благословение умирающего старейшины ---
     {
         id: "dying_elder_blessing",
-        text: "Умирающий старейшина неизвестной секты сидел под сосной, кашляя кровью. «Мой путь окончен. Но знания не должны умереть со мной. Подойди...» Он коснулся вашего лба.",
+        text: "Под сосной сидел умирающий старейшина в одеждах незнакомой школы. «Побудь со мной, пока я вспоминаю». Он коснулся вашего лба.",
         type: "reward",
         condition: (g) => g.realmIndex >= 6 && g.realmIndex <= 9 && Math.random() < 0.4,
         effect: (g) => {
             g.spirit += 2;
             g.strength += 1;
-            const qiGain = eventQiBonus(g,0.15);
-            g.qi = Math.min(g.qi + qiGain, g.qiNeeded());
+            const qiGain = grantEventQi(g, 0.15);
             const essence = 10 + Math.floor(Math.random() * 11);
             g.daoEssence += essence;
-            return `Поток чужих воспоминаний хлынул в разум. Целая жизнь за мгновение. +2 дух, +1 сила, +${qiGain} ци, +${essence} эссенции`;
+            return `За один вдох вы прожили с ним целую жизнь. Под конец он всё вспоминал, как в детстве ему шили первый халат. +2 дух, ${withQiGain("+1 сила", qiGain)}, +${essence} эссенции`;
         }
     }
 );
