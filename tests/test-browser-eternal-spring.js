@@ -54,6 +54,10 @@ const { chromium } = require('playwright');
         assert.match(await card.innerText(), /Озеро под корнями/);
         assert.doesNotMatch(await card.innerText(), /Сердце Бездны|кристалл памяти/);
         assert.match(await page.locator('#body-name').textContent(), /★ Вечная Весна I/);
+        await page.locator('#btn-findings').click();
+        await page.locator('#lore-book [data-region="personal"]').click();
+        assert.match(await page.locator('#lore-personal').innerText(), /· Вечная Весна/);
+        await page.locator('#lore-close').click();
         await page.evaluate(() => {
             for (const [id, [,flag]] of Object.entries(SPRING_TRIALS)) {
                 game.recordSpringTrial({id,flags:{[flag]:true}});
@@ -61,6 +65,7 @@ const { chromium } = require('playwright');
             updateUI();
             saveGame();
         });
+        await card.getByText(/IV · Воздух/).first().waitFor();
         assert.match(await card.innerText(), /IV · Воздух/);
         assert.match(await page.locator('#v2-breakthrough-risk').textContent(), /опыт Дао сохранится/);
         await page.reload();

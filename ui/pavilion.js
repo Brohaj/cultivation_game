@@ -7,9 +7,17 @@
     let pages, index;
     const normalize = value => value.toLowerCase().replaceAll("ё", "е");
     const catalogRows = "tbody tr, dl > div";
+    const aliases = {
+        "techniques/practice": "снять снятие выключить деактивация сброс опыта опыт сгорит",
+        "techniques/skill-iron_body": "железное тело",
+        "techniques/skill-stone_meditation": "каменный будда",
+        "techniques/skill-basic_breathing": "дыхание",
+        "sects/leave": "уйти выход смена школы предательство секты",
+        "resources/reserve": "запас камней снижение дохода"
+    };
     const rowName = row => row.firstElementChild.firstChild.textContent.trim();
     const rowKey = row => encodeURIComponent(rowName(row));
-    const plainText = el => [...el.querySelectorAll("p,dt,dd,td")].map(node =>
+    const plainText = el => [...el.querySelectorAll("p,summary,dt,dd,td")].map(node =>
         [...node.childNodes].map(n => n.textContent).join(" ")).join(" · ");
 
     function buildIndex() {
@@ -45,16 +53,25 @@
                 const rows = [...text.querySelectorAll(catalogRows)].map(row => ({
                     key: rowKey(row), name: normalize(rowName(row)), body: plainText(row)
                 }));
-                index.push({page, title: section.title, body: plainText(text), rows,
-                    hash: link.hash + "/" + section.id, keys: page.title});
+                const path = page.id + "/" + section.id;
+                index.push({page, title: section.title, body: plainText(text), rows, hash: "#" + path,
+                    keys: page.title + " " + (aliases[path] || "")});
             }
         }
     }
 
-    function showArticle() {
+    function showArticle(searchText = "") {
         const [id, anchor, row] = location.hash.slice(1).split("/");
         const page = pages.find(p => p.id === id) || pages[0];
-        const target = page.sections.find(s => s.id === anchor);
+        // Ссылка из игры ведёт к одному ответу. Поздняя находка не раскрывает соседние записи.
+        let target = page.sections.find(s => s.id === anchor);
+        if (anchor && !target && !row && !spoilers.checked) {
+            target = pavilionArticles(true).find(p => p.id === id)?.sections.find(s => s.id === anchor);
+        }
+        const overview = page.sections.filter(s => !s.standalone);
+        const sections = target ? [target] : overview;
+        const focused = target && !row;
+        const title = focused ? target.title : page.title;
         const item = chapters.querySelector('[href="#' + page.id + '"]');
         chapters.querySelector("[aria-current]")?.removeAttribute("aria-current");
         item.setAttribute("aria-current", "page");
@@ -63,27 +80,27 @@
             chapters.scrollTop = item.offsetTop - chapters.clientHeight / 2;
         }
         mobile.value = page.id;
-        document.title = page.title + " · Павильон знаний";
+        document.title = title + " · Павильон знаний";
         reading.innerHTML = `
             <header class="panorama">
-                <img src="assets/art/${page.scene}.webp" alt="">
-                <div class="overline">${page.group}</div>
-                <h1>${page.title}</h1>
-                <p>${page.lead}</p>
+                <img src="assets/art/${target?.scene || page.scene}.webp" alt="">
+                <div class="overline">${target ? `<a href="#${page.id}">← ${page.title}</a>` : page.group}</div>
+                <h1>${title}</h1>
+                ${target ? "" : `<p>${page.lead}</p>`}
             </header>
             <div class="spread">
                 <div class="copy">
-                    ${page.sections.map(s => `
+                    ${sections.map(s => `
                         <section id="part-${s.id}">
-                            <h2><a href="#${page.id}/${s.id}">${s.title}</a></h2>
+                            ${focused ? "" : `<h2><a href="#${page.id}/${s.id}">${s.title}</a></h2>`}
                             ${s.html}
                         </section>`).join("")}
-                    ${page.hasLate ? '<button type="button" class="unlock">Показать поздние открытия</button>' : ""}
+                    ${page.hasLate && !focused ? '<button type="button" class="unlock">Показать поздние открытия</button>' : ""}
                 </div>
                 <aside>
                     <nav aria-label="В статье">
                         <h2>В статье</h2>
-                        ${page.sections.map(s => `<a href="#${page.id}/${s.id}">${s.title}</a>`).join("")}
+                        ${overview.map(s => `<a href="#${page.id}/${s.id}"${s === target ? ' aria-current="location"' : ''}>${s.title}</a>`).join("")}
                     </nav>
                     <nav aria-label="Связанные статьи">
                         <h2>См. также</h2>
@@ -98,33 +115,47 @@
         const section = target && document.getElementById("part-" + target.id);
         const found = row && section && [...section.querySelectorAll(catalogRows)].find(el => rowKey(el) === row);
         if (found) {
+            const details = found.closest("details");
+            if (details) details.open = true;
             found.classList.add("found");
             found.scrollIntoView({block: "center"});
         } else if (page.hasLate && anchor && (!target || row)) {
             const unlock = reading.querySelector(".unlock");
             unlock.classList.add("pending");
             unlock.scrollIntoView({block: "center"});
-        } else if (section) section.scrollIntoView();
-        else window.scrollTo(0, 0);
+        } else {
+            if (section && searchText) {
+                const words = searchWords(searchText);
+                for (const fold of section.querySelectorAll("details")) {
+                    const body = normalize(plainText(fold));
+                    if (words.every(w => wordIndex(body, w) >= 0)) fold.open = true;
+                }
+            }
+            window.scrollTo(0, 0);
+        }
     }
 
     // «Ци» как отдельное слово, без совпадений с «формации» и «медитация».
     const wordIndex = (text, word) => word === "ци" ? text.search(/(?<!\p{L})ци(?!\p{L})/u) : text.indexOf(word);
+    function searchWords(term) {
+        const words = term.split(/[\s?!,.:]+/).filter(w => w && !["в", "на", "и", "как", "где", "что", "за", "для", "взять", "найти", "получить"].includes(w));
+        return words.length ? words : [term];
+    }
     function search() {
         const term = normalize(query.value.trim());
         if (!term) return showArticle();
         mobile.selectedIndex = 0;
-        const words = term.split(/[\s?!,.:]+/).filter(w => w && !["в", "на", "и", "как", "где", "что", "за", "для", "взять", "найти", "получить"].includes(w));
-        if (!words.length) words.push(term);
+        const words = searchWords(term);
         const matches = [];
         for (const entry of index) {
             const title = normalize(entry.title);
+            if (entry.hash.startsWith("#resources/realm-") && !words.some(w => wordIndex(title, w) >= 0)) continue;
             const full = title + " " + normalize(entry.body) + " " + normalize(entry.keys);
             if (!words.every(w => wordIndex(full, w) >= 0)) continue;
             const row = entry.rows?.find(r => words.every(w => wordIndex(r.name, w) >= 0));
             const excerpt = row?.body || entry.body;
             const body = normalize(excerpt);
-            const score = (wordIndex(title, term) >= 0 ? 20 : 0) + (wordIndex(body, term) >= 0 ? 8 : 0)
+            const score = (title === term && entry.page.id === "resources" ? 45 : wordIndex(title, term) >= 0 ? 20 : 0) + (wordIndex(body, term) >= 0 ? 8 : 0)
                 + words.filter(w => wordIndex(title, w) >= 0).length * 3 + (entry.title === entry.page.title ? 2 : 0)
                 + (row?.name === term ? 22 : row ? 8 : 0);
             let pos = wordIndex(body, term);
@@ -162,9 +193,10 @@
     }
 
     function navigate() {
+        const searchText = normalize(query.value.trim());
         query.value = "";
         query.blur();
-        showArticle();
+        showArticle(searchText);
     }
     query.addEventListener("input", search);
     mobile.addEventListener("change", () => {
@@ -205,8 +237,6 @@
     });
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     query.value = "";
-    // Условие перехода по ссылке на сделку уже встретилось герою в игре.
-    if (location.hash === "#demon/pact") spoilers.checked = true;
     buildIndex();
     showArticle();
 })();

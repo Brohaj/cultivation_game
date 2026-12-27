@@ -44,7 +44,7 @@ const { chromium } = require('playwright');
         const primary='[data-karma-upgrade="enlightenment"] > button';
         assert.equal(await card.count(),1);
         assert.equal(await qi.locator('.karma-upgrades-grid .karma-upgrade').count(),
-            await qi.evaluate(()=>KARMA_UPGRADES.length));
+            await qi.evaluate(()=>KARMA_UPGRADES.filter(u=>!u.requirement || u.requirement(game)).length));
         assert.equal(await card.locator('.ku-name').innerText(),'Течение ци');
         assert.match(await card.locator('.ku-desc').innerText(),/\+5\/10\/15\/25\/35%/);
         assert.equal(await card.locator('details').count(),0);
@@ -52,8 +52,9 @@ const { chromium } = require('playwright');
         assert.equal(await qi.locator('[data-karma-upgrade="statSpeed"]').count(),0);
         const rankCard='[data-karma-upgrade="formationRank"]';
         const rankButton=rankCard+' > button';
-        assert.equal(await qi.locator(rankButton).isDisabled(),true);
-        assert.match(await qi.locator(rankCard+' .ku-lock-hint').innerText(),/вступить в секту/i);
+        assert.equal(await qi.locator(rankCard).count(),0);
+        assert.equal(await qi.locator('.body-ascension-section').count(),0);
+        assert.doesNotMatch(await qi.locator('#rebirth-content').innerText(), /Доверие старейшин|Усилить происхождение/);
         const initial=await qi.evaluate(()=>game.prestige.karma);
         await click(qi,primary);
         assert.deepEqual(await qi.evaluate(()=>[game.prestige.karma,game.prestige.karmaUpgrades.enlightenment]),[initial-20,1]);
@@ -292,7 +293,13 @@ const { chromium } = require('playwright');
         const star = 'button[onclick="ascendBodyUI(\'sect_genius\')"]';
         const body = '.body-card[onclick="selectBody(\'sect_genius\')"]';
         assert.equal(await genius.locator(body).count(),0);
-        assert.match(await genius.locator('.body-card.locked').filter({hasText:'Гений Секты'}).textContent(),/★1 за 40 кармы/);
+        assert.equal(await genius.locator('.body-card.locked').count(), 0);
+        assert.equal(await genius.locator('.body-card').count(),
+            await genius.evaluate(() => REBIRTH_BODIES.filter(body => game.isBodyUnlocked(body.id)).length));
+        assert.doesNotMatch(await genius.locator('.bodies-section').textContent(), /\?{3}|Заблокировано/);
+        const offer = genius.locator('.ascension-card').filter({has: genius.locator(star)});
+        assert.match(await offer.textContent(), /Возврат в это тело со ступени «Формирование Души»/);
+        assert.match(await genius.locator(star).textContent(), /40 кармы/);
         assert.ok(await genius.locator(star).isDisabled());
         await genius.evaluate(() => {game.prestige.karma=40;renderRebirthContent();});
         await click(genius,star);
@@ -320,7 +327,7 @@ const { chromium } = require('playwright');
         await click(startingRealm,'.root-card[onclick="selectRootUI(\'common\')"]');
         await click(startingRealm,'#btn-accept-root');
         await startingRealm.evaluate(() => {game.stop();showRebirthModal(false);});
-        assert.match(await startingRealm.locator('.bodies-hint').textContent(),/при старте на Ядре или выше нужен хотя бы один успешный прорыв/i);
+        assert.doesNotMatch(await startingRealm.locator('.bodies-hint').textContent(),/для зачёта достигните|при старте на Ядре|требования к ступени/i);
         assert.deepEqual(await startingRealm.evaluate(() => ({
             qualified:game.getQualifiedRebirths(),lives:game.getBodyLives('peasant'),
             pending:game.pendingRebirth.qualifiedLife

@@ -168,7 +168,12 @@ async function screenshot(page, filename) {
         assert.ok(assetDimensions.every(image => image.width > 0 && image.height > 0 && Math.abs(image.width / image.height - 1.5) < .01), JSON.stringify(assetDimensions));
         console.log(`PASS ${entry}: all 30 illustrations decode in the browser`);
 
-        await page.evaluate(() => { game.sect = null; game.sectMissions = []; switchTab('sect'); updateUI(); });
+        await page.evaluate(() => {
+            game.sect = null; game.sectMissions = []; switchTab('sect'); updateUI();
+        });
+        assert.deepEqual(await page.locator('#sects-list .sect-card').evaluateAll(cards => cards.map(c => c.dataset.sectId)),
+            ['jade_purity', 'crimson_flame', 'moon_lake']);
+        await page.evaluate(() => { game.prestige.totalRebirths = 3; renderSects(); });
         const selectionSources = await page.locator('#sects-list .sect-card .sect-scenery img').evaluateAll(images => images.map(image => image.getAttribute('src')));
         assert.deepEqual(selectionSources.sort(), sects.map(id => `assets/art/sects/${id}.webp`).sort());
         assert.equal(new Set(selectionSources).size, 5);

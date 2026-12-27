@@ -10,7 +10,6 @@
 .ui-v2 .spring-card strong, .ui-v2 .spring-card summary, .ui-v2 .spring-badge { color: #d2adff; }
 .ui-v2 #expeditions-list .v2-expedition-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .ui-v2 #expeditions-list .expedition-card { display: flex; flex-direction: column; min-width: 0; min-height: 210px; padding: 11px 13px; margin: 0; }
-.ui-v2 #expeditions-list .expedition-card.expedition-locked { min-height: 0; align-self: start; border-style: dashed; }
 .ui-v2 #expeditions-list .expedition-header { gap: 8px; margin-bottom: 3px; align-items: baseline; }
 .ui-v2 #expeditions-list .expedition-name { font-size: 15px; }
 .ui-v2 #expeditions-list .expedition-duration { flex-shrink: 0; }

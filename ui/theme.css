@@ -96,7 +96,7 @@
 .ui-v2 .dao-bar { background: linear-gradient(90deg, #536f73, #91aba4) !important; }
 .ui-v2 .dao-text { font-size: 11px; }
 .ui-v2 .dao-desc { font-style: normal; text-align: left; color: #b8cbc7; font-size: 12px; line-height: 1.6; }
-.ui-v2 .stat-progress-speed { font-size: 13px; color: var(--v2-jade); }
+.ui-v2 .stat-progress-speed { margin: 0; font-size: 13px; color: var(--v2-jade); }
 .ui-v2 .stat-progress-breakdown { color: var(--v2-muted); font-size: 12px; }
 .ui-v2 .actions { justify-content: flex-start; margin: 16px 0 0; }
 .ui-v2 .btn { background: #293a3c; border: 1px solid #415759; color: #d4e4df; border-radius: 7px; min-height: 32px; font-size: 12px; box-shadow: none; padding: 6px 10px; }
@@ -107,7 +107,6 @@
 .ui-v2 .btn-breakthrough:disabled { background: #394541; color: #bcc7be; border-color: #506056; opacity: .65; }
 .ui-v2 .btn-danger-btn { color: #f1b4ae; border-color: #7a4a48; background: #382626; }
 .ui-v2 .btn-pause { min-width: 86px; width: auto; flex-shrink: 0; background: transparent; margin: 0; font-size: 12px; }
-.v2-inline-help { color: var(--v2-muted); font-size: 12px; line-height: 1.65; margin: 10px 0 0; }
 .v2-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 22px 0 12px; }
 .ui-v2 .v2-section-heading h2, .ui-v2 .v2-section-heading h3 { margin: 0; }
 .ui-v2 .activities-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -118,8 +117,10 @@
 .ui-v2 .activity-name { font-size: 12px; font-weight: 600; color: var(--v2-text); }
 .ui-v2 .activity-info { font-size: 10px; color: #a7c4b8; }
 .ui-v2 .activity-bar-container { display: none; }
-.v2-qi-overview { margin-top: 16px; font-size: 11px; color: var(--v2-muted); }
-.v2-qi-track { display: block; height: 4px; background: #0e191b; border-radius: 3px; margin-top: 6px; overflow: hidden; }
+/* Под скоростью занятия остаётся место для строки запаса ци и шкалы. */
+.ui-v2 .main-progress-info { line-height: 20px; min-height: 43px; }
+.v2-qi-overview { font-size: 11px; line-height: 1.5; color: var(--v2-muted); }
+.v2-qi-track { display: block; height: 4px; background: #0e191b; border-radius: 3px; margin-top: 2px; overflow: hidden; }
 .v2-qi-track > span { display: block; height: 100%; background: #7eab99; }
 .v2-supplies, .ui-v2 .formations-section { border-top: 1px solid var(--v2-line); margin-top: 24px; padding-top: 0; }
 .ui-v2 .pill-table { margin-top: 8px; }
@@ -143,9 +144,8 @@
 .ui-v2 .expedition-duration, .ui-v2 .expedition-req, .ui-v2 .expedition-danger { font-size: 12px; }
 .ui-v2 .reward-item { font-size: 12px; }
 .ui-v2 .expedition-rewards { background: transparent; border: 0; padding: 5px 0; }
-.v2-section-intro { font-size: 13px; line-height: 1.65; color: var(--v2-muted); margin-bottom: 14px; }
 .v2-help-details { border-top: 1px solid var(--v2-line); margin: 12px 0; padding-top: 5px; }
-.v2-detail-copy, .v2-tech-explanation { font-size: 12px; line-height: 1.65; color: #b9cac4; margin: 8px 0; }
+.v2-detail-copy { font-size: 12px; line-height: 1.65; color: #b9cac4; margin: 8px 0; }
 .v2-action-warning { font-size: 12px; line-height: 1.65; color: #e1b7a3; margin-top: 12px; }
 .v2-main-rewards { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .v2-rebirth-summary { padding: 15px; border: 1px solid #496155; border-radius: 8px; margin: 14px 0; font-size: 13px; line-height: 1.65; }
@@ -160,8 +160,6 @@
 .ui-v2 .expedition-card details > summary, .ui-v2 .tech-card details > summary { padding-top: 8px; border-top: 1px solid var(--v2-line); }
 .ui-v2 .expedition-risky { color: #eab29e; }
 .ui-v2 .expedition-safe { color: #9ecbb1; }
-.ui-v2 .expedition-locked { opacity: .7; }
-.ui-v2 .expedition-locked .expedition-name, .ui-v2 .expedition-locked .expedition-desc { color: var(--v2-muted) !important; }
 .ui-v2 .slots-info { color: var(--v2-muted); font-size: 13px; }
 .ui-v2 #core-technique-offer { background: #192b2a; border: 1px solid #45655a; border-radius: 10px; padding: 12px; margin-bottom: 8px; font-size: 12px; }
 #core-technique-offer .v2-section-heading { flex-wrap: wrap; gap: 2px 12px; margin: 0 0 9px; }
@@ -175,20 +173,15 @@
 #core-technique-offer p { margin: 8px 0 0; font-size: 12px; }
 .ui-v2 .insight-section { flex-wrap: wrap; gap: 8px; }
 .ui-v2 .tech-name { font-size: 14px; }
-.ui-v2 .tech-row-top, .ui-v2 .tech-row-bottom { flex-wrap: wrap; row-gap: 8px; }
-.ui-v2 .tech-row-meta { flex-wrap: wrap; flex-shrink: 1; min-width: 0; max-width: 100%; white-space: normal; }
 .ui-v2 .tech-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .ui-v2 .tech-ascend-inline { max-width: 100%; }
 .ui-v2 .tech-ascend-inline button { white-space: normal; max-width: 100%; }
 .ui-v2 .tech-level, .ui-v2 .tech-tier { font-size: 11px; }
-.ui-v2 .tech-card .btn-unequip { min-width: 98px; padding: 2px 8px; line-height: 14px; }
-.ui-v2 .tech-xp-loss:not([hidden]) { display: block; color: #ffc99c; font-size: 11px; line-height: 12px; }
 .ui-v2 .tech-effects-inline, .ui-v2 .tech-xp-inline { font-size: 12px; }
 .ui-v2 .tech-condition { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12px; }
 .ui-v2 .tech-condition > span:first-child { text-decoration: underline dotted var(--v2-muted); text-underline-offset: 3px; }
 .ui-v2 .tech-condition-status { color: var(--v2-gold); font-variant-numeric: tabular-nums; }
 .ui-v2 .tech-condition-status.is-active { color: #8adcb5; }
-.ui-v2 .tech-unequipped { opacity: .78; }
 .ui-v2 .tech-xp-strip { margin-top: 12px; }
 .ui-v2 .artifact-effects, .ui-v2 .formation-desc, .ui-v2 .sect-desc { font-size: 12px; line-height: 1.65; }
 .ui-v2 .artifact-slots, .ui-v2 .artifact-slots-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -355,8 +348,6 @@
     .ui-v2 .pill-use-btns { grid-column: 2; grid-row: 2; }
     .ui-v2 .pill-refine { grid-column: 3; grid-row: 2; }
     .v2-section-heading > .v2-muted { max-width: 130px; text-align: right; }
-    .ui-v2 .tech-row-meta { gap: 6px; }
-    .ui-v2 .tech-row-meta { flex-basis: 100%; justify-content: flex-start; }
     .ui-v2 .tech-ascend-inline { flex-basis: 100%; }
 }
 
@@ -388,13 +379,8 @@
 #ascension-story .ascension-note { color: #bcbdab; font-size: 11px; margin: 0; padding-top: 8px; border-top: 1px solid #595640; }
 .ui-v2 .v2-formations-details { padding-top: 8px; }
 .ui-v2 .v2-formations-details > summary { color: #c8d8cf; font-size: 13px; }
-.tech-status { font-size: 10px; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
 .v2-goal-heading > div:first-child { min-width: 0; }
-.tech-status-active { color: #b9d8c6; background: #2b4035; }
-.tech-status-inactive { color: #aeb8b3; background: #2a3335; }
-.ui-v2 .v2-tech-lore-short, .ui-v2 .v2-tech-lore-preview { color: #aebbb4; font-size: 12px; line-height: 1.55; font-style: italic; }
 .ui-v2 .v2-tech-lore { margin: 7px 0 0; }
-.ui-v2 .v2-tech-lore > summary { padding: 2px 0; border: 0; }
 .v2-reward-multipliers { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: #acbeb7; }
 .ui-v2 .stat-tip, .ui-v2 .header-tip, .ui-v2 .currency-tip { display: none !important; }
 .v2-floating-tooltip { position: fixed; z-index: 2000; max-width: min(350px, calc(100vw - 16px)); max-height: min(420px, calc(100dvh - 16px)); overflow-y: auto; white-space: pre-line; line-height: 1.6; font-size: 12px; background: #243532; color: #e1ebe4; border: 1px solid #739685; border-radius: 8px; padding: 11px 13px; box-shadow: 0 5px 20px #0008; }
@@ -480,13 +466,10 @@
     .ui-v2 .activity-header { gap: 4px; }
     .ui-v2 .activity-name { font-size: 11px; }
     .ui-v2 .activity-info { font-size: 10px; }
-    .ui-v2 .v2-inline-help { font-size: 11px; line-height: 1.5; margin-top: 5px; }
     .ui-v2 .v2-supplies, .ui-v2 .formations-section { margin-top: 8px; }
     .ui-v2 .v2-formations-details { padding-top: 4px; }
     .ui-v2 .v2-formations-details > summary { padding: 3px 0; }
     .ui-v2 .pill-table { margin-top: 0; position: relative; }
-    .ui-v2 .v2-supplies .v2-section-heading > .v2-muted { display: none; }
-    .ui-v2 .v2-pill-toolbar { position: absolute; top: -30px; right: 0; margin: 0; font-size: 11px; }
     .ui-v2 .v2-pill-toolbar select { padding: 3px 5px; font-size: 11px; }
     .ui-v2 .pill-row { padding: 4px 0; gap: 6px; font-size: 11px; }
     .ui-v2 .pill-name, .ui-v2 .pill-count { font-size: 11px; }
@@ -496,9 +479,7 @@
     .ui-v2 .v2-breakthrough-scene { max-height: 210px; }
     .ui-v2 .v2-footer { flex-shrink: 0; margin-top: 0; font-size: 10px; }
     .ui-v2 .expedition-card, .ui-v2 .tech-card, .ui-v2 .sect-card, .ui-v2 .adventure-card { padding: 11px; margin-bottom: 7px; }
-    .ui-v2 .v2-section-intro { margin-bottom: 8px; font-size: 12px; }
     .ui-v2 .v2-help-details { margin: 8px 0; }
-    .ui-v2 .tech-row-top, .ui-v2 .tech-row-bottom { row-gap: 5px; }
     .ui-v2 .tech-name { font-size: 13px; }
     .ui-v2 .tech-effects-inline, .ui-v2 .tech-xp-inline { font-size: 11px; }
     .ui-v2 .tech-xp-strip { margin-top: 6px; }
@@ -512,7 +493,6 @@
     .ui-v2 #dao-bar-section { grid-column: 2; grid-row: 1 / 4; margin: 0; }
     .ui-v2 .dao-bar-container { height: 25px; margin: 0 0 6px; }
     .ui-v2 .dao-text { font-size: 10px; }
-    .ui-v2 #breakthrough-guide { grid-column: 1 / -1; }
     .ui-v2 .qi-section:has(#dao-bar-section[style*="none"]) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 860px) and (max-width: 1100px) {
@@ -528,6 +508,7 @@
 }
 @media (max-width: 374px) {
     .ui-v2 .v2-header-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; text-align: center; }
+    .ui-v2 .v2-qi-purpose { display: none; }
 }
 /* Одни и те же материалы во всех разделах. */
 .ui-v2 .v2-resource-stones, .ui-v2 .reward-stones, .ui-v2 #stones, .ui-v2 .v2-stones .stat-label { color: var(--v2-stones); }
@@ -556,8 +537,6 @@
 .ui-v2 #demon-chance.demon-safe #demon-chance-text { color: #b9d8c6 !important; }
 .ui-v2 .breakthrough-info { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ui-v2 .v2-action-warning { font-size: 12px; color: #e4c3ad; }
-.ui-v2 .v2-qi-overview { margin-top: 6px; }
-.ui-v2 .v2-qi-track { margin-top: 3px; }
 .ui-v2 .v2-action-warning { margin-top: 3px; }
 @media (min-width: 1150px) {
     .ui-v2 #tab-cultivation.active { display: grid; grid-template-columns: minmax(320px, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px 12px; overflow: hidden; }

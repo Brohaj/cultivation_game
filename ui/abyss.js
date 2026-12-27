@@ -80,12 +80,15 @@ function updateSoulCleansing() {
     route("karma", karma, `Свободная карма ${game.prestige.karma}/${karma.cost}.`);
     const charge = Math.min(100, Math.floor(game.qi / game.qiNeeded() * 100));
     route("fight", fight, `Боевая мощь ${fight.power}/${fight.requiredPower}, шкала ци ${charge}%. Если условия выполнены, победа гарантирована.`);
-    const ruins = Math.min(3, game.flags.moonRuins || 0);
-    const pills = Math.min(game.refinedPills, moon.refined);
-    route("moon", moon, `Очищенные пилюли ${pills}/${moon.refined}, пыль ${game.artifactDust}/${moon.dust}, эссенция ${game.daoEssence}/${moon.essence}.`
-        + (moon.pills ? ` Обычные пилюли для очистки ${game.pills}/${moon.pills}. Расход пыли уже учтён.` : "")
-        + (ruins === 3 || game.sect?.id !== "moon_lake" || game.getSectRankIndex() < 2 ? ` Успешные походы в Руины в рядах Озера · ${ruins}/3.` : ""));
-    route("altar", altar, `Дух с экипировкой ${altar.spirit}/${altar.requiredSpirit}. Только полное очищение Алтаря праведной ци снимет скверну.`);
+    const moonKnown = game.sect?.id === "moon_lake" && game.getSectRankIndex() >= 2 && game.flags.moonRuins >= 3;
+    document.getElementById("soul-moon-status").closest(".soul-route").hidden = !moonKnown;
+    if (moonKnown) {
+        const pills = Math.min(game.refinedPills, moon.refined);
+        route("moon", moon, `Очищенные пилюли ${pills}/${moon.refined}, пыль ${game.artifactDust}/${moon.dust}, эссенция ${game.daoEssence}/${moon.essence}.`
+            + (moon.pills ? ` Обычные пилюли для очистки ${game.pills}/${moon.pills}. Расход пыли уже учтён.` : ""));
+    }
+    document.getElementById("soul-altar-status").closest(".soul-route").hidden = !altar.atAltar;
+    if (altar.atAltar) route("altar", altar, `Дух с экипировкой ${altar.spirit}/${altar.requiredSpirit}. Полное очищение Алтаря праведной ци снимет скверну.`);
 }
 
 function updateSectDefense() {

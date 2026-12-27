@@ -158,6 +158,8 @@ const { chromium } = require('playwright');
             });
         }
         await chapter('personal').click();
+        assert.match(await page.locator('#lore-personal').innerText(), /Рощ|семя/i);
+        assert.doesNotMatch(await page.locator('#lore-personal').innerText(), /Вечная Весна/);
         assert.match(await page.locator('#lore-personal').innerText(), /Жизнь 1[\s\S]*Год 300 · Письмо[\s\S]*<b>Текст<\/b>/);
         assert.equal(await page.locator('#lore-personal b').count(), 0);
         assert.deepEqual(errors, []);

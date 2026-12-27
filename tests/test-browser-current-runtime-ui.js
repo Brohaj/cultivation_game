@@ -130,7 +130,7 @@ const {chromium}=require('playwright');
             await page.evaluate(()=>{game.stones=100;switchTab('expeditions');updateUI();});
             const forest=page.locator('.expedition-card[data-location="spirit_forest"]');
             assert.match(await forest.innerText(),/Дао на пределе/);
-            assert.match(await forest.innerText(),/% медитации/);
+            assert.match(await forest.locator('.v2-resource-qi').innerText(),/^До .+ ци$/);
             assert.equal(await forest.locator('.expedition-danger').innerText(),'Безопасно');
             await page.evaluate(()=>{game.sect=null;game.realmIndex=0;game.expeditionCompletions.spirit_forest=10;
                 game.syncEarnedDepths();updateUI();});

@@ -85,14 +85,14 @@ ADVENTURES.push(
                     {
                         text: "Попросить у Древа Семя Жизни",
                         legacyTexts: ["Попросить у Древа семя. Связать эту жизнь со следующей", "Попросить у Древа семя. На будущее"],
-                        description: "Пыль и эссенция. При перерождении +30% кармы за эту жизнь. Бонусы двух семян не складываются",
+                        description: (_flags, g) => "Пыль и эссенция. " + _seedKarmaText(g.flags.dao_tree_seed),
                         duration: 25,
                         success: {
                             effect: (g) => {
                                 g.ascendedLocations.spirit_forest = 1;
                                 g.flags.ancient_tree_seed = true;
                                 addLog("\u2728 Лес Духовных Трав вознесён! Награды экспедиций ×2.", "breakthrough");
-                                const message = "На двадцать пятую весну в ладонь падает Семя Жизни. Между двумя ударами вашего сердца слышен третий. На запястье проступает такая же золотая жилка, как на скорлупе. При перерождении +30% кармы за эту жизнь. Второе семя бонуса не прибавит.";
+                                const message = "На двадцать пятую весну в ладонь падает Семя Жизни. Между двумя ударами вашего сердца слышен третий. На запястье проступает такая же золотая жилка, как на скорлупе. " + _seedKarmaText(g.flags.dao_tree_seed);
                                 if (!g.recordLoreEntry("forest", "seed_held", message)) addLog(message, "reward");
                             },
                             rewards: { dust: { min: 15, max: 30 }, essence: { min: 15, max: 30 } },

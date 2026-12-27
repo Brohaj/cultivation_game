@@ -59,6 +59,11 @@ function renderDisciples() {
     if (!section || typeof game.getDiscipleView !== "function") return;
     const view = game.getDiscipleView();
     if (!view.disciples.some(d => d.id === _discipleDismissPendingId)) _discipleDismissPendingId = null;
+    section.hidden = !view.available || !view.unlocked;
+    if (section.hidden) {
+        section.innerHTML = "";
+        return;
+    }
     const autoHirePurchased = (game.prestige?.karmaUpgrades?.autoDiscipleHire || 0) > 0;
     const autoHireEnabled = autoHirePurchased && typeof game.isDiscipleAutoHireEnabled === "function"
         && game.isDiscipleAutoHireEnabled();
@@ -74,15 +79,10 @@ function renderDisciples() {
     section.dataset.sectId = view.sectId || "";
     section._discipleCandidates = view.candidates;
     section._discipleNextRefreshYear = view.nextRefreshYear;
-    if (section._discipleStructure === structure && (!view.available || section.querySelector(".disciples-heading"))) {
+    if (section._discipleStructure === structure && section.querySelector(".disciples-heading")) {
         updateDisciplesProgress(view); return;
     }
     section._discipleStructure = structure;
-    if (!view.available) { section.innerHTML = ""; return; }
-    if (!view.unlocked) {
-        section.innerHTML = '<div class="disciples-heading"><h4>Ваши ученики</h4></div><p class="disciples-help">С ранга Внутреннего ученика можно принять двух учеников.</p>';
-        return;
-    }
     const discount = Math.round(view.discount * 100);
     const candidates = view.candidates.map(candidate => {
         const id = _discipleEscape(candidate.id);
@@ -101,10 +101,10 @@ function renderDisciples() {
         : `до ${errands} ${errands === 1 ? "поручения" : "поручений"} в год`;
     section.innerHTML = `<div class="disciples-heading"><h4>Ваши ученики</h4><span class="disciples-capacity">${view.disciples.length}/${view.capacity} мест</span></div>
         ${view.disciples.length ? `<p class="disciples-budget"><span class="disciples-total-income"></span> · <span class="disciples-auto-status">${_discipleEscape(status)}</span></p>` : ""}
-        <div class="disciples-autohire">
-            ${autoHirePurchased ? `<div class="disciple-controls"><button class="btn btn-small btn-secondary disciples-autohire-toggle" type="button" aria-pressed="${autoHireEnabled}" title="Ежегодный найм на свободные места за камни" onclick="toggleDiscipleAutoHireUI()" ${game.gameOver || game.pendingRebirth ? "disabled" : ""}>Автонаём: ${autoHireEnabled ? "включён" : "выключен"}</button></div>${autoHireEnabled ? '<p class="disciples-help disciples-autohire-status"></p>' : ""}`
-                : '<p class="disciple-unavailable">Автонаём открывается за карму</p>'}
-        </div>
+        ${autoHirePurchased ? `<div class="disciples-autohire">
+            <div class="disciple-controls"><button class="btn btn-small btn-secondary disciples-autohire-toggle" type="button" aria-pressed="${autoHireEnabled}" title="Ежегодный найм на свободные места за камни" onclick="toggleDiscipleAutoHireUI()" ${game.gameOver || game.pendingRebirth ? "disabled" : ""}>Автонаём: ${autoHireEnabled ? "включён" : "выключен"}</button></div>
+            ${autoHireEnabled ? '<p class="disciples-help disciples-autohire-status"></p>' : ""}
+        </div>` : ""}
         ${_discipleUIMessage ? `<p class="disciple-unavailable" role="status">${_discipleEscape(_discipleUIMessage)}</p>` : ""}
         ${view.disciples.length ? `<div class="disciple-roster">${view.disciples.map(_discipleCard).join("")}</div>` : ""}
         <div class="disciples-heading disciples-candidates-heading"><h4>Ищут наставника</h4><span class="disciple-delivery"></span></div>
@@ -120,7 +120,7 @@ function _setDiscipleText(node, text) {
 // Только чистые расчёты по текущему составу: getDiscipleView и генератор кандидатов здесь не вызываются.
 function updateDisciplesProgress(view = null) {
     const section = document.getElementById("disciples-section");
-    if (!section || !game.sect || section.dataset.sectId !== game.sect.id) return;
+    if (!section || section.hidden || !game.sect || section.dataset.sectId !== game.sect.id) return;
     const state = game.disciplesState;
     const roster = view ? view.disciples : (state?.sectId === game.sect.id ? state.roster : []);
     const people = new Map(roster.map(d => [d.id,d]));
@@ -190,9 +190,4 @@ function dismissDiscipleUI(id) {
     _discipleDismissPendingId = null;
     _discipleUIMessage = success ? "" : "Ученик уже покинул состав.";
     renderSects();
-}
-function getDiscipleLeaveWarning() {
-    if (typeof game.getDiscipleView !== "function") return "";
-    const disciples = game.getDiscipleView().disciples;
-    return disciples.length ? ` Вы теряете учеников и их обучение: ${disciples.map(d => d.name).join(", ")}. Плата за найм не возвращается.` : "";
 }

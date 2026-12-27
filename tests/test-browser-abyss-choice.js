@@ -108,6 +108,34 @@ const {chromium} = require('playwright');
             assert.equal(await page.locator('#rebirth-modal').isVisible(),true);
             assert.doesNotMatch(await page.locator('#rebirth-content').innerText(),/Принятие демона уменьшило итоговую карму/);
         });
+        await check('Особые способы очищения открываются только у знакомого источника', async () => {
+            const panel = page.locator('#soul-cleansing');
+            await page.evaluate(() => {
+                game.reset(); game.selectSpiritualRoot('common'); game.stop();
+                document.querySelectorAll('.modal-overlay').forEach(el => el.classList.remove('active'));
+                Object.assign(game,{realmIndex:7, subLevel:1, strength:350, spirit:133});
+                game.prestige.soulTainted = true;
+                switchTab('cultivation');
+                updateUI();
+            });
+            await page.clock.runFor(5);
+            await page.locator('#soul-options').click();
+            assert.doesNotMatch(await panel.innerText(), /Алтарь|Лунное Озеро|Руины/);
+            await panel.locator('.soul-heading button').click();
+            await page.evaluate(() => {
+                game.addAdventureRumor('demon_lair');
+                game.acceptAdventure('demon_lair');
+                game.chooseAdventureOption(0,0);
+                updateUI();
+            });
+            await page.clock.runFor(5);
+            await page.locator('#soul-options').click();
+            assert.match(await panel.innerText(), /Алтарь Кровавой Луны/);
+            assert.match(await panel.innerText(), /133\/133/);
+            assert.doesNotMatch(await panel.innerText(), /Лунное Озеро/);
+            await panel.locator('.soul-heading button').click();
+        });
+
         await check('Обряды показывают расход, списывают его единожды и закрывают окно', async () => {
             const panel = page.locator('#soul-cleansing');
             const open = page.locator('#soul-options');
@@ -129,7 +157,8 @@ const {chromium} = require('playwright');
                 await page.clock.runFor(5);
                 await open.click();
                 assert.equal(await panel.isVisible(), true);
-                assert.match(await panel.innerText(), /133/);
+                assert.doesNotMatch(await panel.innerText(), /Алтарь Кровавой Луны|133/);
+                assert.match(await panel.innerText(), /Лунное Озеро/);
                 assert.equal(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1),true);
                 await page.locator('#soul-cleanse-'+method).click();
                 await page.clock.runFor(5);
@@ -139,6 +168,26 @@ const {chromium} = require('playwright');
                     game.qi===0,game.refinedPills===0 && game.artifactDust===0 && game.daoEssence===0]),
                     [false,method==='karma',method==='fight',method==='moon']);
             }
+        });
+
+        await check('Незнакомые школы скрыты, общий счётчик и прогресс известных целей сохранены', async () => {
+            const total = await page.evaluate(() => {
+                game.reset(); game.selectSpiritualRoot('common'); game.stop();
+                game.prestige.expeditionsCompleted = 12;
+                renderMilestones();
+                return MILESTONES.length;
+            });
+            const list = page.locator('#milestones-list');
+            assert.doesNotMatch(await list.textContent(), /Мастер Культа Бездны|Ещё не открыто|\?{3}/);
+            assert.match(await list.locator('.mile-item').filter({ hasText: 'Опытный странник' }).textContent(), /12\/50/);
+            const counter = await list.locator('.mile-counter').textContent();
+            assert.ok(counter.endsWith('/ ' + total));
+            await page.evaluate(() => {
+                game.prestige.permanentMilestones.push('visited_sect_abyss_cult');
+                renderMilestones();
+            });
+            assert.match(await list.textContent(), /Мастер Культа Бездны/);
+            assert.equal(await list.locator('.mile-counter').textContent(), counter);
         });
 
         await check('Секрет о скверне скрыт до прорыва и открывается при вознесении', async () => {
@@ -155,7 +204,12 @@ const {chromium} = require('playwright');
                 renderMilestones();
                 return document.getElementById('milestones-list').textContent;
             });
-            assert.match(before,/Ещё не открыто/);
+            assert.doesNotMatch(before,/Ещё не открыто|\?{3}/);
+            assert.equal(await page.locator('.mile-item[data-tier="secret"]').count(), 0);
+            const secret = page.locator('.mile-filter[data-tier="secret"]');
+            assert.ok(await secret.isDisabled());
+            const total = await page.evaluate(() => MILESTONES.filter(m => m.tier === 'secret').length);
+            assert.ok((await secret.textContent()).includes(`(0/${total})`));
             assert.doesNotMatch(before,/Пятно на Небесах|Стать Земным Бессмертным с осквернённой душой/);
             const result=await page.evaluate(()=>{
                 const outcome=game.breakthrough().result;
@@ -163,6 +217,8 @@ const {chromium} = require('playwright');
                 return [outcome, document.getElementById('milestones-list').textContent];
             });
             assert.equal(result[0],'ascension');
+            assert.ok(await secret.isEnabled());
+            assert.ok(await page.locator('.mile-item.achieved[data-tier="secret"]').count() > 0);
             assert.match(result[1],/Пятно на Небесах/);
             assert.match(result[1],/Стать Земным Бессмертным с осквернённой душой/);
         });

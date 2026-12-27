@@ -245,7 +245,7 @@ Object.assign(game, {
     getMilestoneKarma() {
         let count = 0, percent = 0;
         for (const id of this.milestones) {
-            const m = MILESTONES.find(item => item.id === id);
+            const m = MILESTONE_BY_ID.get(id);
             if (!m || m.unlock) continue;
             count++;
             if (this.prestige.totalRebirths >= 1 && ["bronze", "silver", "gold"].includes(m.tier)) percent++;
@@ -565,6 +565,7 @@ Object.assign(game, {
         this.enhanceFailstacks = transfer.will;
         this.artifacts.push(...transfer.equipment.ring);
         this.receiveMoonBatches(transfer.moon);
+        this.checkMilestonesById("reborn", "reborn_3", "reborn_5", "reborn_10");
 
         saveGame();
         return true;

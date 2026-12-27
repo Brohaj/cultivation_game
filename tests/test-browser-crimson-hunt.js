@@ -76,7 +76,7 @@ const {chromium} = require('playwright');
             assert.ok((await regular.innerText()).includes(preview[0]));
             assert.equal(await cave.locator('.expedition-danger').innerText(),`Риск ${preview[1]} в год`);
             assert.match(await cave.locator('.expedition-danger').getAttribute('title'),/теряете добычу и плату за вход/);
-            assert.doesNotMatch(await page.locator('#expeditions-list .v2-section-intro').innerText(),/риск|при провале/i);
+            assert.equal(await page.locator('#expeditions-list .v2-section-intro').count(),0);
         });
         await check('Один клик на телефоне сохраняет выбранную охоту, оплату и резерв слота',async()=>{
             await click(hunt.locator('button'));
@@ -87,7 +87,7 @@ const {chromium} = require('playwright');
             assert.equal(await cave.locator('.expedition-danger').count(),0);
             assert.match(await stock.textContent(),/Охота/);
             assert.match(await cave.innerText(),/Место для трофея зарезервировано/);
-            assert.match(await cave.innerText(),/30% медитации/);
+            assert.match(await cave.locator('.v2-resource-qi').innerText(),/^До .+ ци$/);
             assert.equal(await hunt.count(),0);
             const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem(SAVE_KEY)));
             assert.deepEqual([saved.expedition.mode,saved.expedition.travelDuration,saved.stones],['hunt',16,85]);

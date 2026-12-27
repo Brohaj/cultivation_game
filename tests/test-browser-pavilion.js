@@ -102,6 +102,8 @@ const file = name => pathToFileURL(path.resolve(__dirname, '..', name)).href;
         assert.match(await reading.locator('.found').innerText(), /Пыль артефактов/);
         await chapter('cultivation');
         await spoilers.check();
+        assert.ok(!(await reading.innerText()).includes(lateRealm));
+        await reading.locator('#part-realms summary').click();
         assert.ok((await reading.innerText()).includes(lateRealm));
         const realmNumbers = async name => {
             const cells = await reading.locator('tbody tr').filter({hasText:name}).locator('td').allTextContents();
@@ -120,6 +122,47 @@ const file = name => pathToFileURL(path.resolve(__dirname, '..', name)).href;
         assert.ok((await reading.locator('.found').innerText()).includes(lateRealm));
         console.log('PASS Поиск открывает нужный раздел и учитывает настройку поздних открытий');
 
+        await spoilers.uncheck();
+        const hiddenDiscoveries = ['Вечная Весна', 'Корень Мира', 'Гений Секты'];
+        for (const term of [...hiddenDiscoveries, 'особая звезда', 'семени Древа']) {
+            await search.fill(term);
+            assert.equal(await reading.locator('a').count(), 0, term);
+        }
+        for (const [term, hash, text] of [
+            ['Деактивация', 'techniques/practice', 'Достигнутый уровень и качество сохраняются'],
+            ['Железное Тело', 'techniques/skill-iron_body', 'Заряд растёт'],
+            ['Каменный Будда', 'techniques/skill-stone_meditation', 'при полной ци'],
+            ['Свитки заточки', 'resources/scrolls', 'до первой удачной заточки'],
+            ['Печать', 'sects/jade_purity', 'Подуровень и уровни Дао сохранятся']
+        ]) {
+            await search.fill(term);
+            await search.press('Enter');
+            await wiki.waitForURL(file('wiki.html') + '#' + hash);
+            await reading.locator('#part-' + hash.split('/')[1]).waitFor();
+            assert.equal(await reading.locator('.copy section').count(), 1);
+            assert.ok((await reading.innerText()).includes(text), term);
+        }
+        await chapter('sects');
+        for (const name of ['jade_purity', 'crimson_flame', 'moon_lake', 'abyss_cult', 'hidden_hermit']) {
+            await wiki.goto(file('wiki.html') + '#sects/' + name);
+            await reading.locator('#part-' + name).waitFor();
+            assert.equal(await spoilers.isChecked(), false);
+            assert.equal(await reading.locator('details[open]').count(), 0);
+            assert.equal(await heading.innerText(), await wiki.evaluate(id => SECTS.find(s => s.id === id).name, name));
+            await reading.locator('.panorama img').evaluate(img => img.decode());
+            await reading.getByText('Чертежи формаций', {exact:true}).click();
+            assert.equal(await reading.locator('details[open] a[href^="#formations/drawing-"]').count(), 2);
+        }
+        await chapter('resources');
+        assert.doesNotMatch(await reading.innerText(), /(?:20|40|60)\s?000/);
+        await spoilers.check();
+        for (const term of hiddenDiscoveries) {
+            await search.fill(term);
+            assert.ok(await reading.locator('a').count() > 0, term);
+        }
+        await search.fill('');
+        console.log('PASS Поиск по привычным названиям и прямые ссылки всех пяти школ открывают нужный ответ');
+
         const catalogues = await wiki.evaluate(() => {
             const names = items => items.map(item => item.name);
             return {
@@ -130,6 +173,8 @@ const file = name => pathToFileURL(path.resolve(__dirname, '..', name)).href;
         });
         for (const [id, names] of Object.entries(catalogues)) {
             await chapter(id);
+            assert.equal(await reading.locator('details[open]').count(), 0);
+            for (const summary of await reading.locator('details > summary').all()) await summary.click();
             const text = await reading.innerText();
             assert.ok(names.length, id);
             for (const name of names) assert.ok(text.includes(name), `#${id} — пропущено «${name}»`);

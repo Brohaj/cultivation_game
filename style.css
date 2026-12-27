@@ -798,48 +798,12 @@ header h1 {
 .tech-card.tech-legendary { border-left-color: #ff8844; }
 .tech-card.tech-divine    { border-left-color: #ffe080; }
 
-.tech-card.tech-unequipped {
-    opacity: 0.5;
-    border-left-style: dashed;
-}
-.tech-card.tech-unequipped .stat-tip {
-    opacity: 2; /* компенсация родительского 0.5 */
-}
-
-.tech-row-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-}
-
-.tech-row-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
-.tech-row-bottom {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-top: 3px;
-}
-
 .tech-name {
     font-weight: 600;
     color: #d4c9a8;
     font-size: 0.85em;
     white-space: nowrap;
     overflow: visible;
-}
-.tech-desc-tip {
-    white-space: normal;
-    max-width: 350px;
-    font-weight: normal;
-    font-size: 0.9em;
 }
 
 .btn-tiny {
@@ -1736,7 +1700,6 @@ header h1 {
     transition: border-color 0.2s;
 }
 
-.expedition-card.expedition-locked { opacity: 0.45; }
 .expedition-card.expedition-current { border-width: 2px; background: #161a28; }
 
 .expedition-header {
@@ -1763,13 +1726,10 @@ header h1 {
 .expedition-danger { font-size: 0.85em; margin: 4px 0; padding: 3px 0; }
 .expedition-safe { color: #6aea8a; }
 .expedition-risky { color: #ee7a7a; }
-.expedition-ascended { font-size: 0.8em; color: #eebb44; font-weight: 600; margin: 2px 0; }
 
-.expedition-ascend-progress { font-size: 0.75em; color: #888; margin-top: 4px; }
 .expedition-ascend-ready { font-size: 0.78em; color: #eebb44; font-weight: 600; margin-top: 4px; }
 .expedition-actions { text-align: right; display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
 .expedition-in-progress { font-size: 0.78em; color: #eebb44; font-weight: 600; }
-.expedition-busy { font-size: 0.75em; color: #888; font-style: italic; }
 .expedition-unavailable { font-size: 0.75em; color: #666; font-style: italic; }
 
 /* === ENHANCEMENT SYSTEM (BDO-style) === */
@@ -2005,24 +1965,6 @@ header h1 {
     gap: 8px;
     margin-top: 4px;
 }
-/* Breakthrough endgame guide */
-.breakthrough-guide {
-    background: #1a1a2e;
-    border: 1px solid #eebb44;
-    border-radius: 6px;
-    padding: 8px 10px;
-    margin-top: 6px;
-    font-size: 0.82em;
-    color: #eebb44;
-    line-height: 1.4;
-}
-.breakthrough-guide .guide-icon {
-    font-size: 1.2em;
-}
-.breakthrough-guide em {
-    color: #aaa;
-}
-
 /* Inline confirmation panels (rebirth, leave sect) */
 .inline-confirm-panel {
     background: #1a1020;

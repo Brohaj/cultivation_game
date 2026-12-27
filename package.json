@@ -1,6 +1,6 @@
 {
   "name": "cultivation_game",
-  "version": "0.8.0",
+  "version": "0.81.0",
   "description": "",
   "main": "save.js",
   "directories": {
@@ -11,7 +11,7 @@
     "playtest": "node tools/playtest.js",
     "endgame": "node tools/playtest.js --target 9.4 --ready --require-target --open",
     "screenshots:refresh": "node tests/test-browser-current-sect-ui.js --screenshots && node tests/test-browser-disciples.js --screenshots",
-    "test:browser": "node tests/test-browser-layouts.js && node tests/test-browser-pavilion.js && node tests/test-browser-tooltips.js && node tests/test-browser-technique-conditions.js && node tests/test-browser-current-profile.js && node tests/test-browser-current-runtime-ui.js && node tests/test-browser-current-sect-ui.js && node tests/test-browser-sect-betrayal.js && node tests/test-browser-disciples.js && node tests/test-browser-current-karma-ui.js && node tests/test-browser-current-actions.js && node tests/test-browser-decisions.js && node tests/test-browser-karma-paths.js && node tests/test-browser-music.js && node tests/test-browser-life-transition.js && node tests/test-browser-pause.js && node tests/test-browser-playtest.js && npm run test:browser:regression && npm run test:scenery",
+    "test:browser": "node tests/test-browser-layouts.js && node tests/test-browser-pavilion.js && node tests/test-browser-resource-tips.js && node tests/test-browser-tooltips.js && node tests/test-browser-technique-conditions.js && node tests/test-browser-technique-drag.js && node tests/test-browser-artifact-layout.js && node tests/test-browser-current-profile.js && node tests/test-browser-current-runtime-ui.js && node tests/test-browser-current-sect-ui.js && node tests/test-browser-sect-betrayal.js && node tests/test-browser-disciples.js && node tests/test-browser-current-karma-ui.js && node tests/test-browser-current-actions.js && node tests/test-browser-decisions.js && node tests/test-browser-karma-paths.js && node tests/test-browser-music.js && node tests/test-browser-life-transition.js && node tests/test-browser-pause.js && node tests/test-browser-playtest.js && npm run test:browser:regression && npm run test:scenery",
     "test:browser:regression": "node tests/test-browser.js && node tests/test-browser-prestige.js && node tests/test-browser-eternal-spring.js && node tests/test-browser-lore.js && node tests/test-browser-chronicle.js && node tests/test-browser-chronicle-trips.js && node tests/test-browser-narrative.js && node tests/test-browser-expedition-cultivation.js && node tests/test-browser-crimson-hunt.js && node tests/test-browser-warrior-quality.js && node tests/test-browser-dao-jade.js && node tests/test-browser-tech-memory.js && node tests/test-browser-abyss-choice.js && node tests/test-browser-body-legacy.js && node tests/test-browser-moon-salvage.js && node tests/test-browser-moon-workshop.js && node tests/test-player-ui.js",
     "test:scenery": "node tests/test-scenery.js",
     "balance:disciples": "node tools/simulate-disciples.js",

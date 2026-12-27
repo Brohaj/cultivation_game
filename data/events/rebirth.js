@@ -4,7 +4,7 @@
 // Тайник использует prestige.lastLifeResources (ресурсы до перерождения)
 // ============================================================
 
-EVENTS.push(
+const REBIRTH_EVENTS = [
     // --- 1+ перерождение ---
     {
         id: "rebirth_dejavu",
@@ -225,4 +225,5 @@ EVENTS.push(
             return results.length ? "За каменной плитой нашлось наследство прежних жизней. " + results.join(", ") : "Вы оставили кисть следующему путнику. Вдруг ещё пригодится.";
         }
     }
-);
+];
+EVENTS.push(...REBIRTH_EVENTS);

@@ -5,6 +5,19 @@
 
 const ADVENTURES = [];
 
+function seedKarmaSource({ancient_tree_seed: forest, dao_tree_seed: garden}) {
+    if (forest && garden) return "Оба семени";
+    if (forest) return "Семя Жизни";
+    return garden ? "Семя Древа Дао" : "";
+}
+
+// Проверяем только другое семя в текущей жизни. Посадка в Роще не снимает бонус.
+function _seedKarmaText(hasOtherSeed) {
+    return hasOtherSeed
+        ? "Бонусы двух семян не складываются. Прибавка к карме останется +30%."
+        : "При перерождении +30% кармы за эту жизнь.";
+}
+
 // Фиксированные бюджеты поздних испытаний. Ступень задаёт сам сюжет,
 // поэтому рост героя или переход реалма не повышают уже найденный порог.
 const ADVENTURE_CHALLENGE_SCALING = {

@@ -3,6 +3,8 @@
 // Зависит от: game/state.js, game/formulas.js, game/techniques.js
 // ============================================================
 
+const PILL_STOCK_FIELDS = ["pills", "refinedPills", "spiritualPills", "heavenlyPills"];
+
 Object.assign(game, {
     // === АКТИВНОСТИ ===
 
@@ -50,6 +52,7 @@ Object.assign(game, {
             }
         }
         this.qi += gained;
+        if (this.qi === gained) this.checkMilestonesById("first_qi");
         return gained;
     },
 
@@ -300,10 +303,56 @@ Object.assign(game, {
         return Math.max(0, Math.min(this.getPillQi(tier), this.qiNeeded() - this.qi));
     },
 
-    _consumePill(field, qiGain) {
-        this[field]--;
-        this.flags.pillsUsedTotal = (this.flags.pillsUsedTotal || 0) + 1;
+    _consumePill(field, qiGain, count = 1) {
+        this[field] -= count;
+        this.flags.pillsUsedTotal = (this.flags.pillsUsedTotal || 0) + count;
         this.addQi(qiGain);
+        if (this.flags.pillsUsedTotal === count) this.checkMilestonesById("first_pill");
+    },
+
+    // У духовных пилюль рост Дао может усилить следующую дозу в той же партии.
+    // Прогноз не меняет героя, рекорды пути или хроники.
+    getPillDose(tier, limit = Infinity) {
+        const dose = { count: 0, qi: 0, dao: 0, breakthroughBonus: 0 };
+        const stock = Math.min(this[PILL_STOCK_FIELDS[tier - 1]] || 0, Math.floor(limit));
+        const needed = this.qiNeeded();
+        if (!(stock > 0) || this.gameOver || this.pendingRebirth || !Number.isFinite(needed) || this.qi >= needed) return dose;
+
+        const preview = tier === 3 ? Object.create(this) : this;
+        if (tier === 3) {
+            while (dose.count < stock && preview.qi < needed) {
+                const effect = preview.getSpiritualPillEffect();
+                if (!effect.dao || !effect.qi) break;
+                dose.count++;
+                preview.qi += effect.qi;
+                dose.dao += effect.dao;
+                preview.daoProgress += effect.dao;
+                preview._checkDaoLevelUp({preview: true});
+            }
+        }
+        // Остаток партии имеет постоянную силу даже при запасе в миллионы штук.
+        const perPill = preview.getPillQi(tier);
+        const remaining = Math.max(0, needed - preview.qi);
+        const extra = perPill > 0 ? Math.min(stock - dose.count, Math.ceil(remaining / perPill)) : 0;
+        dose.count += extra;
+        dose.qi = preview.qi - this.qi + Math.min(remaining, extra * perPill);
+        if (tier === 3) {
+            const bonus = Math.round((this.flags._pillBreakthroughBonus || 0) * 100);
+            dose.breakthroughBonus = Math.max(0, Math.min(5 * dose.count, 25 - bonus)) / 100;
+        }
+        return dose;
+    },
+
+    usePillsToBreakthrough(tier, limit) {
+        // За время нажатия ци могла вырасти. Не списываем больше показанного.
+        const dose = this.getPillDose(tier, limit);
+        if (!dose.count) return 0;
+        this._consumePill(PILL_STOCK_FIELDS[tier - 1], dose.qi, dose.count);
+        if (tier === 2) addLog(`Очищенная пилюля ×${dose.count}: +${dose.qi.toLocaleString("ru-RU")} ци`, "reward");
+        if (tier === 3) this._applySpiritualPillEffect(dose);
+        if (tier === 4) this._applyHeavenlyPillEffect(dose.qi, dose.count);
+        updateUI();
+        return dose.count;
     },
 
     // Тир 1: Пилюля Ци (+500 ци × бонусы)
@@ -336,6 +385,12 @@ Object.assign(game, {
         const effect = this.getSpiritualPillEffect();
         if (!effect.useful) return false;
         this._consumePill("spiritualPills", effect.qi);
+        this._applySpiritualPillEffect(effect);
+        updateUI();
+        return true;
+    },
+
+    _applySpiritualPillEffect(effect) {
         const daoGain = this.addDaoProgress(effect.dao);
         const parts = [];
         if (effect.qi > 0) parts.push(`+${effect.qi.toLocaleString("ru-RU")} ци`);
@@ -345,9 +400,8 @@ Object.assign(game, {
             this.flags._pillBreakthroughBonus = Math.round(bonus * 100) / 100;
             parts.push(`+${Math.round(effect.breakthroughBonus * 100)}% к шансу прорыва`);
         }
-        addLog(`Духовная пилюля: ${parts.join(", ")}`, "reward");
-        updateUI();
-        return true;
+        const batch = effect.count > 1 ? ` ×${effect.count}` : "";
+        addLog(`Духовная пилюля${batch}: ${parts.join(", ")}`, "reward");
     },
 
     // Тир 4: Небесная Пилюля (+1 стат, наименьший из 3)
@@ -355,26 +409,29 @@ Object.assign(game, {
         if ((this.heavenlyPills || 0) <= 0 || this.gameOver || this.pendingRebirth) return;
         const qiGain = this.getPillQiGain(4);
         this._consumePill("heavenlyPills", qiGain);
-        // Выбрать наименьший стат
-        const stats = [
-            { key: "strength", name: "сила", val: this.strength },
-            { key: "spirit", name: "дух", val: this.spirit },
-            { key: "luck", name: "удача", val: this.luck }
-        ];
-        stats.sort((a, b) => a.val - b.val);
-        const target = stats[0];
-        this[target.key]++;
-        const qiText = qiGain > 0 ? `+${qiGain.toLocaleString("ru-RU")} ци, ` : "";
-        addLog(`Небесная пилюля: ${qiText}+1 ${target.name}!`, "breakthrough");
+        this._applyHeavenlyPillEffect(qiGain, 1);
         updateUI();
     },
 
-    // Массовое использование пилюль (для x10/x100)
+    _applyHeavenlyPillEffect(qiGain, count) {
+        const gains = { strength: 0, spirit: 0, luck: 0 };
+        const names = { strength: "сила", spirit: "дух", luck: "удача" };
+        for (let i = 0; i < count; i++) {
+            const lower = this.strength <= this.spirit ? "strength" : "spirit";
+            const key = this[lower] <= this.luck ? lower : "luck";
+            this[key]++;
+            gains[key]++;
+        }
+        const parts = qiGain > 0 ? [`+${qiGain.toLocaleString("ru-RU")} ци`] : [];
+        for (const [key, gain] of Object.entries(gains)) if (gain) parts.push(`+${gain} ${names[key]}`);
+        const batch = count > 1 ? ` ×${count}` : "";
+        addLog(`Небесная пилюля${batch}: ${parts.join(", ")}!`, "breakthrough");
+    },
+
     usePillMulti(tier, count) {
         if (this.gameOver || this.pendingRebirth || count <= 0) return;
-        const fields = ["pills", "refinedPills", "spiritualPills", "heavenlyPills"];
         const funcs = ["usePill", "useRefinedPill", "useSpiritualPill", "useHeavenlyPill"];
-        const field = fields[tier - 1];
+        const field = PILL_STOCK_FIELDS[tier - 1];
         const func = funcs[tier - 1];
         if (!field || !func) return;
         const actual = Math.min(count, this[field] || 0);

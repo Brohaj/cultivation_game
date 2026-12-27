@@ -156,7 +156,7 @@ test('Карточки нового UI показывают действител
     assert.doesNotMatch(auction,/Опыт Дао|v2-resource-qi/);
 });
 
-test('Карточки походов показывают пороги испытаний всех царств с учётом текущего пути', () => {
+test('Карточки царств показывают только открытые испытания без счётчиков', () => {
     const ctx = createContext();
     ctx.run(`game.realmIndex=7;game.stones=10000;
         game.prestige.lastBody='wandering_warrior';
@@ -171,7 +171,8 @@ test('Карточки походов показывают пороги испы
         'heavenly_auction', 'demon_abyss', 'immortal_palace']) {
         const required = ctx.run(`game.getLocationAscensionRequirement('${locationId}',1)`);
         const html = ctx.run(`cards.find(card=>card.dataset?.location==='${locationId}').innerHTML`);
-        assert.ok(html.includes(`4/${required} успешных походов`), locationId);
+        assert.ok(required > 4, locationId);
+        assert.doesNotMatch(html, /успешных походов|expedition-ascend-(?:progress|ready)/, locationId);
     }
     assert.ok(ctx.run(`game.getLocationAscensionRequirement('spirit_forest',1)`) < 10);
     assert.equal(ctx.run(`game.getLocationAscensionRequirement('heavenly_auction',1)`), 10);
@@ -180,6 +181,9 @@ test('Карточки походов показывают пороги испы
     assert.ok(secondRequirement < 20);
     assert.doesNotMatch(forest, /Сердце Древнего Леса|Корень Мира|Восстановление Древесной Ци|Затем/);
     assert.ok(!forest.includes(`(${secondRequirement})`));
+    assert.equal(ctx.run(`cards.some(card=>card.dataset?.location==='sect_secret_realm')`), false);
+    ctx.run(`game.sect.contribution=getSectRanks(game.sect.id).find(rank=>rank.id==='hall').contribution;
+        renderExpeditions();`);
     const sectRealm = ctx.run(`cards.find(card=>card.dataset?.location==='sect_secret_realm').innerHTML`);
     assert.doesNotMatch(sectRealm, /успешных походов|Вознесение завершено/);
 
@@ -188,7 +192,7 @@ test('Карточки походов показывают пороги испы
         game.syncEarnedDepths();
         renderExpeditions();`);
     const higherForest = ctx.run(`cards.filter(card=>card.dataset?.location==='spirit_forest').at(-1).innerHTML`);
-    assert.ok(higherForest.includes(`${secondRequirement}/${secondRequirement} успешных походов`));
+    assert.doesNotMatch(higherForest, /успешных походов|expedition-ascend-progress/);
     assert.match(higherForest, /Высшее испытание доступно/);
     assert.match(higherForest, /Сердце Древнего Леса/);
     assert.doesNotMatch(higherForest, /Корень Мира|Восстановление Древесной Ци/);

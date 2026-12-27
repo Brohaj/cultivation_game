@@ -27,6 +27,18 @@ function realmMilestoneRequirement(requiredRealm) {
     return { requiredRealm, check: (g) => g.realmIndex >= requiredRealm };
 }
 
+// В памяти могут оставаться старые ключи. Для коллекций считаем только
+// разные записи действующего каталога, независимо от порядка их открытия.
+function hasCollection(g, catalog, prefix, required = catalog.length) {
+    const history = g.prestige.permanentMilestones;
+    if (!required || history.length < required) return false;
+    let count = 0;
+    for (const entry of catalog) {
+        if (history.includes(prefix + entry.id) && ++count >= required) return true;
+    }
+    return false;
+}
+
 // Достижение с собственной наградой не добавляет ещё и обычный бонус кармы.
 const SEASONED_TRAVELER = {
     id: "seasoned_traveler", name: "Опытный странник", tier: "gold", category: "exploration",
@@ -38,16 +50,12 @@ const SEASONED_TRAVELER = {
 };
 
 const MILESTONES = [
-    // ==============================
-    // БРОНЗОВЫЕ — первая жизнь, первые часы
-    // ==============================
-
     // --- Культивация ---
     { id: "first_qi", name: "Первый Поток Ци", description: "Ощутить движение ци в меридианах",
       tier: "bronze", category: "cultivation",
       check: (g) => g.qi > 0 },
 
-    { id: "five_breakthroughs", name: "Усердный Ученик", description: "Совершить 5 прорывов",
+    { id: "five_breakthroughs", name: "Усердный Ученик", description: "Совершить 5 прорывов за одну жизнь",
       tier: "bronze", category: "cultivation",
       check: (g) => g.totalBreakthroughs >= 5 },
 
@@ -85,9 +93,9 @@ const MILESTONES = [
       tier: "bronze", category: "cultivation",
       check: (g) => (g.flags.pillsUsedTotal || 0) >= 1 },
 
-    // ==============================
-    // СЕРЕБРЯНЫЕ — первая жизнь, mid-game
-    // ==============================
+    { id: "reborn", name: "Перерождённый", description: "Переродиться впервые",
+      tier: "bronze", category: "prestige",
+      check: (g) => g.prestige.totalRebirths >= 1 },
 
     // --- Культивация ---
     { id: "realm_4", name: "Золотое Ядро Сформировано", description: "Достичь ступени Золотое Ядро",
@@ -98,11 +106,11 @@ const MILESTONES = [
       tier: "silver", category: "cultivation",
       ...realmMilestoneRequirement(4) },
 
-    { id: "ten_breakthroughs", name: "Неутомимый Практик", description: "Совершить 10 прорывов",
-      tier: "silver", category: "cultivation",
+    { id: "ten_breakthroughs", name: "Неутомимый Практик", description: "Совершить 10 прорывов за одну жизнь",
+      tier: "bronze", category: "cultivation",
       check: (g) => g.totalBreakthroughs >= 10 },
 
-    { id: "five_techniques", name: "Собиратель Знаний", description: "Изучить 5 техник",
+    { id: "five_techniques", name: "Собиратель Знаний", description: "Знать 5 техник одновременно",
       tier: "silver", category: "cultivation",
       check: (g) => g.techniques.length >= 5 },
 
@@ -110,7 +118,7 @@ const MILESTONES = [
       tier: "silver", category: "cultivation",
       check: (g) => g.characterAge() >= 500 },
 
-    { id: "three_techniques", name: "Путь Техник", description: "Изучить 3 техники",
+    { id: "three_techniques", name: "Путь Техник", description: "Знать 3 техники одновременно",
       tier: "silver", category: "cultivation",
       check: (g) => g.techniques.length >= 3 },
 
@@ -118,8 +126,8 @@ const MILESTONES = [
       tier: "silver", category: "cultivation",
       check: (g) => g.characterAge() >= 250 },
 
-    { id: "stat_10", name: "Закалённое Тело", description: "Любой стат достиг 10",
-      tier: "silver", category: "cultivation",
+    { id: "stat_10", name: "Закалённое Тело", description: "Довести силу, дух или удачу до 10",
+      tier: "bronze", category: "cultivation",
       check: (g) => g.strength >= 10 || g.spirit >= 10 || g.luck >= 10 },
 
     { id: "first_formation", name: "Первая Формация", description: "Улучшить формацию",
@@ -132,12 +140,12 @@ const MILESTONES = [
       check: (g) => g.getCombatPower() >= 50 },
 
     { id: "failed_break", name: "Упавший и Вставший", description: "Пережить неудачный прорыв",
-      tier: "silver", category: "combat",
+      tier: "bronze", category: "combat",
       check: (g) => g.flags.failedBreakthrough },
 
     // --- Секта ---
     { id: "joined_sect", name: "Вступление в Секту", description: "Вступить в секту",
-      tier: "silver", category: "sect",
+      tier: "bronze", category: "sect",
       check: (g) => g.flags.joinedSect },
 
     { id: "dao_3", name: "Путь Дао", description: "Достичь 3-го уровня Дао",
@@ -145,34 +153,30 @@ const MILESTONES = [
       check: (g) => g.daoLevel >= 3 },
 
     // --- Исследование ---
-    { id: "first_expedition", name: "Первая Экспедиция", description: "Завершить первую экспедицию",
-      tier: "silver", category: "exploration",
+    { id: "first_expedition", name: "Первая Экспедиция", description: "Впервые вернуться из успешного похода",
+      tier: "bronze", category: "exploration",
       check: (g) => g.flags.completedExpedition },
 
     { id: "stones_500", name: "Духовное Состояние", description: "Накопить 500 духовных камней",
-      tier: "silver", category: "exploration",
+      tier: "bronze", category: "exploration",
       check: (g) => g.stones >= 500 },
 
     { id: "first_adventure", name: "Искатель Приключений", description: "Завершить первое приключение",
-      tier: "silver", category: "exploration",
+      tier: "bronze", category: "exploration",
       check: (g) => (g.completedAdventures || []).length >= 1 },
 
     // --- Артефакты ---
     { id: "first_artifact", name: "Первая Находка", description: "Получить первый артефакт",
-      tier: "silver", category: "artifacts",
+      tier: "bronze", category: "artifacts",
       check: (g) => g.artifacts.length >= 1 },
 
-    { id: "artifact_rare", name: "Редкая Находка", description: "Получить редкий артефакт (или выше)",
+    { id: "artifact_rare", name: "Редкая Находка", description: "Получить мистический артефакт или лучше",
       tier: "silver", category: "artifacts",
       check: (g) => g.artifacts.some(a => ["rare", "epic", "legendary", "divine"].includes(a.tier)) },
 
-    // ==============================
-    // ЗОЛОТЫЕ — несколько жизней, late-game
-    // ==============================
-
     // --- Культивация ---
     { id: "realm_6", name: "Душа Сформирована", description: "Достичь ступени Формирование Души",
-      tier: "gold", category: "cultivation",
+      tier: "silver", category: "cultivation",
       ...realmMilestoneRequirement(5) },
 
     { id: "realm_7", name: "Слияние с Пустотой", description: "Достичь ступени Слияние с Пустотой",
@@ -180,23 +184,23 @@ const MILESTONES = [
       ...realmMilestoneRequirement(6) },
 
     { id: "realm_8", name: "Единство Тела и Духа", description: "Достичь ступени Слияние Тела",
-      tier: "gold", category: "cultivation",
+      tier: "jade", category: "cultivation",
       ...realmMilestoneRequirement(7) },
 
     { id: "age_1000", name: "Тысячелетний Культиватор", description: "Прожить 1000 лет",
-      tier: "gold", category: "cultivation",
+      tier: "silver", category: "cultivation",
       check: (g) => g.characterAge() >= 1000 },
 
     { id: "breakthroughs_20", name: "Неудержимый", description: "Совершить 20 прорывов за все жизни",
-      tier: "gold", category: "cultivation",
+      tier: "silver", category: "cultivation",
       check: (g) => g.prestige.lifetimeBreakthroughs >= 20 },
 
     { id: "breakthroughs_50", name: "Разрушитель Барьеров", description: "Совершить 50 прорывов за все жизни",
       tier: "gold", category: "cultivation",
       check: (g) => g.prestige.lifetimeBreakthroughs >= 50 },
 
-    { id: "stat_25", name: "Мастер Тела и Духа", description: "Любой стат достиг 25",
-      tier: "gold", category: "cultivation",
+    { id: "stat_25", name: "Мастер Тела и Духа", description: "Довести силу, дух или удачу до 25",
+      tier: "silver", category: "cultivation",
       check: (g) => g.strength >= 25 || g.spirit >= 25 || g.luck >= 25 },
 
     // --- Бой ---
@@ -206,40 +210,40 @@ const MILESTONES = [
 
     // --- Секта ---
     { id: "sect_rank_3", name: "Ядровой Ученик", description: "Достичь ранга Ядровой Ученик в секте",
-      tier: "gold", category: "sect",
+      tier: "silver", category: "sect",
       check: (g) => g.sect && g.sect.rank >= 2 },
 
-    { id: "sect_rank_5", name: "Глава Секты", description: "Достичь максимального ранга в секте",
+    { id: "sect_rank_5", name: "Глава Секты", description: "Возглавить любую секту",
       tier: "gold", category: "sect",
       check: (g) => g.sect && g.sect.rank >= 4 },
 
-    { id: "mastered_jade", sectId: "jade_purity", name: "Мастер Нефритовой Чистоты", description: "Стать Главой Секты Нефритовой Чистоты. Разблокирует выбор элемента Воды",
+    { id: "mastered_jade", sectId: "jade_purity", name: "Мастер Нефритовой Чистоты", description: "Стать Главой Секты Нефритовой Чистоты. С «Памятью Стихий» можно выбрать стихию Воды",
       tier: "gold", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_jade_purity") },
 
-    { id: "mastered_crimson", sectId: "crimson_flame", name: "Мастер Алого Пламени", description: "Стать Главой Ордена Алого Пламени. Разблокирует выбор элемента Огня",
+    { id: "mastered_crimson", sectId: "crimson_flame", name: "Мастер Алого Пламени", description: "Стать Главой Ордена Алого Пламени. С «Памятью Стихий» можно выбрать стихию Огня",
       tier: "gold", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_crimson_flame") },
 
-    { id: "mastered_moon", sectId: "moon_lake", name: "Мастер Лунного Озера", description: "Стать Главой Секты Лунного Озера. Разблокирует выбор элемента Дерева",
+    { id: "mastered_moon", sectId: "moon_lake", name: "Мастер Лунного Озера", description: "Стать Главой Секты Лунного Озера. С «Памятью Стихий» можно выбрать стихию Дерева",
       tier: "gold", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_moon_lake") },
 
-    { id: "mastered_abyss", sectId: "abyss_cult", name: "Мастер Культа Бездны", description: "Стать Главой Культа Бездны. Разблокирует выбор элемента Пустоты",
-      tier: "gold", category: "sect",
+    { id: "mastered_abyss", sectId: "abyss_cult", name: "Мастер Культа Бездны", description: "Стать Главой Культа Бездны. С «Памятью Стихий» можно выбрать стихию Пустоты",
+      tier: "jade", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_abyss_cult") },
 
-    { id: "mastered_hermit", sectId: "hidden_hermit", name: "Мастер Скрытой Секты", description: "Стать Главой Скрытой Секты. Разблокирует выбор элемента Ветра",
+    { id: "mastered_hermit", sectId: "hidden_hermit", name: "Мастер Скрытой Секты", description: "Стать Главой Скрытой Секты. С «Памятью Стихий» можно выбрать стихию Ветра",
       tier: "jade", category: "sect",
       check: (g) => g.prestige.permanentMilestones.includes("mastered_sect_hidden_hermit") },
 
-    { id: "sect_missions_20", name: "Верный Слуга Секты", description: "Выполнить 20 заданий секты",
+    { id: "sect_missions_20", name: "Верный Слуга Секты", description: "Выполнить 20 заданий секты за одну жизнь",
       tier: "silver", category: "sect",
       check: (g) => (g.flags.sectMissionsCompleted || 0) >= 20 },
 
     // --- Исследование ---
     { id: "stones_1000", name: "Духовный Богач", description: "Накопить 1000 духовных камней",
-      tier: "gold", category: "exploration",
+      tier: "silver", category: "exploration",
       check: (g) => g.stones >= 1000 },
 
     { id: "expedition_demon_abyss", name: "Покоритель Бездны", description: "Завершить экспедицию в Бездну Демонов",
@@ -250,52 +254,44 @@ const MILESTONES = [
 
     // --- Артефакты ---
     { id: "artifact_enhance_5", name: "Начинающий Кузнец", description: "Заточить артефакт до +5",
-      tier: "gold", category: "artifacts",
+      tier: "silver", category: "artifacts",
       check: (g) => g.artifacts.some(a => (a.enhance || 0) >= 5) },
 
     { id: "full_equipment", name: "Полное Снаряжение", description: "Экипировать все 4 слота артефактов",
-      tier: "gold", category: "artifacts",
+      tier: "silver", category: "artifacts",
       check: (g) => {
           const slots = ["weapon", "armor", "accessory", "treasure"];
           return slots.every(s => g.equippedArtifacts[s] != null);
       }},
 
     // --- Статы ---
-    { id: "stat_50", name: "Грань Совершенства", description: "Любой стат достиг 50",
-      tier: "gold", category: "cultivation",
+    { id: "stat_50", name: "Грань Совершенства", description: "Довести силу, дух или удачу до 50",
+      tier: "silver", category: "cultivation",
       check: (g) => g.strength >= 50 || g.spirit >= 50 || g.luck >= 50 },
 
     { id: "age_5000", name: "Древний", description: "Прожить 5000 лет",
-      tier: "gold", category: "cultivation",
+      tier: "jade", category: "cultivation",
       check: (g) => g.characterAge() >= 5000 },
 
-    { id: "artifact_epic", name: "Эпическая Находка", description: "Получить эпический артефакт (или выше)",
-      tier: "gold", category: "artifacts",
+    { id: "artifact_epic", name: "Эпическая Находка", description: "Получить небесный артефакт или лучше",
+      tier: "silver", category: "artifacts",
       check: (g) => g.artifacts.some(a => ["epic", "legendary", "divine"].includes(a.tier)) },
 
     { id: "stones_2000", name: "Казна Секты", description: "Накопить 2000 духовных камней",
-      tier: "gold", category: "exploration",
+      tier: "silver", category: "exploration",
       check: (g) => g.stones >= 2000 },
 
     // --- Перерождение ---
-    { id: "reborn", name: "Перерождённый", description: "Переродиться впервые",
-      tier: "gold", category: "prestige",
-      check: (g) => g.prestige.totalRebirths >= 1 },
-
     { id: "reborn_3", name: "Три Жизни", description: "Переродиться 3 раза",
-      tier: "gold", category: "prestige",
+      tier: "silver", category: "prestige",
       check: (g) => g.prestige.totalRebirths >= 3 },
-
-    // ==============================
-    // НЕФРИТОВЫЕ — endgame, бессмертие+
-    // ==============================
 
     // --- Культивация ---
     { id: "realm_9", name: "Махаяна", description: "Достичь ступени Махаяна — вершины смертного пути",
       tier: "jade", category: "cultivation",
       ...realmMilestoneRequirement(9) },
 
-    { id: "immortal", name: "Вознесение", description: "Стать Бессмертным (реалм 10)",
+    { id: "immortal", name: "Вознесение", description: "Стать Земным Бессмертным",
       tier: "jade", category: "cultivation",
       ...realmMilestoneRequirement(10) },
 
@@ -323,7 +319,7 @@ const MILESTONES = [
       tier: "jade", category: "cultivation",
       check: (g) => g.characterAge() >= 10000 },
 
-    { id: "ten_techniques", name: "Мастер Ста Школ", description: "Изучить 10 техник",
+    { id: "ten_techniques", name: "Мастер Ста Школ", description: "Знать 10 техник одновременно",
       tier: "jade", category: "cultivation",
       check: (g) => g.techniques.length >= 10 },
 
@@ -335,33 +331,27 @@ const MILESTONES = [
     // --- Секта ---
     { id: "sect_all_visited", name: "Странствующий Мудрец", description: "Вступить в 3 разные секты (за все жизни)",
       tier: "jade", category: "sect",
-      check: (g) => {
-          const visited = g.prestige.permanentMilestones.filter(m => m.startsWith("visited_sect_"));
-          return visited.length >= 3;
-      }},
+      check: (g) => hasCollection(g, SECTS, "visited_sect_", 3) },
 
-    { id: "dao_level_5", name: "Постигший Дао", description: "Достичь 5 уровня Дао в любой секте",
-      tier: "jade", category: "sect",
+    { id: "dao_level_5", name: "Постигший Дао", description: "Достичь 5-го уровня Дао в любой секте",
+      tier: "silver", category: "sect",
       check: (g) => {
           const levels = g.prestige.daoLevels || {};
           return Object.values(levels).some(l => l >= 5);
       }},
 
     // --- Исследование ---
-    { id: "expedition_immortal_palace", name: "Наследник Бессмертного", description: "Завершить экспедицию во Дворец Бессмертного",
+    { id: "expedition_immortal_palace", name: "Наследник Бессмертного", description: "Вернуться с победой из Дворца Павшего Бессмертного",
       tier: "jade", category: "exploration",
       check: (g) => g.flags.expedition_immortal_palace },
 
     { id: "stones_5000", name: "Сокровищница Дракона", description: "Накопить 5000 духовных камней",
-      tier: "jade", category: "exploration",
+      tier: "gold", category: "exploration",
       check: (g) => g.stones >= 5000 },
 
-    { id: "adventures_5", name: "Искатель Древностей", description: "Завершить 5 приключений (за все жизни)",
-      tier: "gold", category: "exploration",
-      check: (g) => {
-          const done = g.prestige.permanentMilestones.filter(m => m.startsWith("completed_adventure_"));
-          return done.length >= 5;
-      }},
+    { id: "adventures_5", name: "Искатель Древностей", description: "Завершить 5 разных приключений за все жизни",
+      tier: "silver", category: "exploration",
+      check: (g) => hasCollection(g, ADVENTURES, "completed_adventure_", 5) },
 
     { id: "adventures_50", name: "Ветеран Приключений", description: "Завершить 50 приключений (за все жизни, с повторами)",
       tier: "jade", category: "exploration",
@@ -372,12 +362,12 @@ const MILESTONES = [
       tier: "jade", category: "artifacts",
       check: (g) => g.artifacts.some(a => (a.enhance || 0) >= 10) },
 
-    { id: "artifact_transcend", name: "Трансценденция", description: "Совершить первый трансценд артефакта",
+    { id: "artifact_transcend", name: "Трансценденция", description: "Впервые слить два артефакта +10",
       tier: "jade", category: "artifacts",
       check: (g) => g.artifacts.some(a => (a.transcend || 0) >= 1) },
 
-    { id: "artifact_legendary", name: "Легенда во Плоти", description: "Получить легендарный артефакт (или выше)",
-      tier: "jade", category: "artifacts",
+    { id: "artifact_legendary", name: "Легенда во Плоти", description: "Получить священный артефакт или лучше",
+      tier: "gold", category: "artifacts",
       check: (g) => g.artifacts.some(a => ["legendary", "divine"].includes(a.tier)) },
 
     // --- Перерождение ---
@@ -406,9 +396,9 @@ const MILESTONES = [
       tier: "secret", category: "secret",
       check: (g) => g.flags.diedNaturally },
 
-    { id: "rebirth_all_events", name: "Память Всех Жизней", description: "Встретить все события перерождения за одну жизнь",
+    { id: "rebirth_all_events", name: "Память Всех Жизней", description: "За одну жизнь увидеть все события прошлых жизней",
       tier: "secret", category: "secret",
-      check: (g) => g.flags.rebirth_dejavu && g.flags.rebirth_body_memory && g.flags.rebirth_old_stash && g.flags.rebirth_dao_echo && g.flags.rebirth_master && g.flags.rebirth_forgotten },
+      check: (g) => REBIRTH_EVENTS.length > 0 && REBIRTH_EVENTS.every(e => g.flags[e.id]) },
 
     // --- Секты и Дао ---
     ...[
@@ -426,17 +416,14 @@ const MILESTONES = [
 
     { id: "all_sects_mastered", name: "Владыка Пяти Путей", description: "Возглавить каждую из пяти сект за одну или несколько жизней",
       tier: "secret", category: "secret",
-      check: (g) => {
-          const mastered = g.prestige.permanentMilestones.filter(m => m.startsWith("mastered_sect_"));
-          return mastered.length >= 5;
-      }},
+      check: (g) => hasCollection(g, SECTS, "mastered_sect_") },
 
     // --- Артефакты ---
     { id: "artifact_tri", name: "Тройное Слияние", description: "Довести артефакт до TRI",
       tier: "secret", category: "secret",
       check: (g) => g.artifacts.some(a => (a.transcend || 0) >= 3) },
 
-    { id: "four_tri", name: "Абсолютная Экипировка", description: "Экипировать 4 артефакта уровня TRI",
+    { id: "four_tri", name: "Абсолютная Экипировка", description: "Надеть 4 артефакта уровня TRI или выше",
       tier: "secret", category: "secret",
       check: (g) => {
           const slots = ["weapon", "armor", "accessory", "treasure"];
@@ -447,36 +434,34 @@ const MILESTONES = [
       tier: "secret", category: "secret",
       check: (g) => g.artifacts.some(a => a.tier === "divine") },
 
-    { id: "failstacks_30", name: "Несгибаемая Воля", description: "Накопить 30 Воли Дао",
+    // Сохраняем исходный ID в профилях, порог уменьшен до 20.
+    { id: "failstacks_30", name: "Несгибаемая Воля", description: "Накопить 20 Воли Дао за неудачные заточки",
       tier: "secret", category: "secret",
-      check: (g) => (g.enhanceFailstacks || 0) >= 30 },
+      check: (g) => (g.enhanceFailstacks || 0) >= 20 },
 
     // --- Статы ---
-    { id: "stat_100", name: "Совершенство Тела и Духа", description: "Все три стата достигли 100",
+    { id: "stat_100", name: "Совершенство Тела и Духа", description: "Довести силу, дух и удачу до 100",
       tier: "secret", category: "secret",
       check: (g) => g.strength >= 100 && g.spirit >= 100 && g.luck >= 100 },
 
-    { id: "stat_200", name: "За Гранью Смертных", description: "Любой стат достиг 200",
+    { id: "stat_200", name: "За Гранью Смертных", description: "Довести силу, дух или удачу до 200",
       tier: "secret", category: "secret",
       check: (g) => g.strength >= 200 || g.spirit >= 200 || g.luck >= 200 },
 
     // --- Приключения ---
     { id: "adventures_all", name: "Легенда Поднебесной", description: "Завершить все приключения (за все жизни)",
       tier: "secret", category: "secret",
-      check: (g) => {
-          const done = g.prestige.permanentMilestones.filter(m => m.startsWith("completed_adventure_"));
-          return ADVENTURES.length > 0 && done.length >= ADVENTURES.length;
-      }},
+      check: (g) => hasCollection(g, ADVENTURES, "completed_adventure_") },
 
     { id: "adventures_10_life", name: "Неутомимый Искатель", description: "Завершить 10 приключений за одну жизнь",
       tier: "secret", category: "secret",
       check: (g) => (g.completedAdventures || []).length >= 10 },
 
     // --- Техники ---
-    { id: "tech_divine", name: "Божественная Техника", description: "Вознести технику до божественного тира",
+    { id: "tech_divine", name: "Божественная Техника", description: "Вознести технику до божественного качества",
       tier: "secret", category: "secret",
-      check: (g) => g.techniques.some(tid => {
-          const t = TECHNIQUES.find(x => x.id === tid);
-          return t && t.tier === "divine";
-      })},
+      check: (g) => g.techniques.some(id => g.flags.ascendedTechniques?.[id]
+          && TECHNIQUES.find(t => t.id === id)?.tier === "divine") },
 ];
+
+const MILESTONE_BY_ID = new Map(MILESTONES.map(m => [m.id, m]));

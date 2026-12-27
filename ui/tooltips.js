@@ -8,6 +8,7 @@
     const inside = el => el instanceof Node && (owner?.contains(el) || layers.some(layer => layer.contains(el)));
 
     function findSource(target) {
+        if (target instanceof Element && target.closest(".tech-card button")) return null;
         let anchor = target instanceof Element && target.closest(anchors);
         while (anchor) {
             const tip = anchor.dataset.tipSource ? document.getElementById(anchor.dataset.tipSource)
@@ -179,6 +180,7 @@
             if (root.textContent !== copy) root.textContent = copy;
         }
         root.hidden = false;
+        root.classList.toggle("tech-card-tooltip", !!owner.closest(".tech-card"));
         root.style.maxHeight = "";
         root.dataset.inModal = modal ? "true" : "false";
         position(root, owner);
@@ -193,6 +195,9 @@
         if (tip.id === "tip-enhance") {
             const id = _selectedArtifactId;
             replacement = () => _selectedArtifactId === id && document.querySelector(".enhance-chance");
+        } else if (tip.classList.contains("tech-description")) {
+            const id = anchor.id;
+            replacement = () => document.getElementById(id);
         } else if (tip.classList.contains("tech-speed-tip") || tip.classList.contains("tech-condition-tip")) {
             const id = anchor.closest(".tech-card").id;
             const selector = tip.classList.contains("tech-condition-tip") ? ".tech-condition" : ".tech-xp-speed";
@@ -217,8 +222,10 @@
     }
 
     function pointerOver(event) {
-        if (event.pointerType === "touch") return;
+        if (event.pointerType === "touch" || !(event.target instanceof Element)) return;
         const target = event.target;
+        if (target.closest(".tech-card button")) return close();
+        if (owner?.matches(".tech-card") && target.closest(".tech-condition, .tech-xp-speed")) close();
         if (inside(target)) {
             clearTimeout(leaveTimer);
             const link = target.closest(".modifier-row");
@@ -281,6 +288,7 @@
     document.addEventListener("DOMContentLoaded", () => {
         root = makeLayer(0);
         document.addEventListener("pointerover", pointerOver);
+        document.addEventListener("dragstart", close);
         document.addEventListener("pointerout", event => {
             if (!owner || event.pointerType === "touch" || !inside(event.target) || inside(event.relatedTarget)) return;
             if (!locked) return close();

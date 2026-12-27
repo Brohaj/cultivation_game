@@ -101,11 +101,12 @@ const {chromium} = require('playwright');
                 game._getAscendedTiers().wood_rejuvenation,!!game.flags.bookPage]),
                 [['wood_rejuvenation'],'wood_rejuvenation','epic',false]);
         });
-        await check('Карточка школы и практика показывают заработанную память в следующую жизнь', async () => {
+        await check('Карточка школы кратко описывает путь. Практика показывает заработанную память в следующую жизнь', async () => {
             await prepare();
             await page.evaluate(()=>{switchTab('sect');updateUI()});
             const hidden = page.locator('.sect-card').filter({hasText:'Скрытая Секта'});
-            assert.match(await hidden.innerText(),/вдвое быстрее/);
+            assert.match(await hidden.innerText(),/Рекорды других школ/);
+            assert.doesNotMatch(await hidden.innerText(),/вдвое быстрее/);
             assert.doesNotMatch(await hidden.innerText(),/Ожидание заданий|1[.,]3.*0[.,]7/);
             await page.evaluate(()=>{game.joinSect('hidden_hermit');switchTab('techniques');updateUI()});
             assert.equal(await note.isVisible(),false);

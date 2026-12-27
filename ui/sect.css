@@ -6,7 +6,8 @@
 .ui-v2 #sects-list .sect-title-line { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; }
 .ui-v2 #sects-list .sect-name { font-size: 17px; line-height: 1.3; margin: 0; }
 .ui-v2 #sects-list .sect-rank-name { font-size: 12px; font-weight: 500; color: var(--v2-gold); }
-.ui-v2 #sects-list .sect-lore-prose { margin: 4px 0 5px; color: #c1ccc2; font-size: 13px; line-height: 1.5; font-style: italic; }
+.ui-v2 #sects-list .sect-practice { margin: 4px 0; color: var(--v2-jade); }
+.ui-v2 #sects-list .sect-active-header .sect-training-hint { margin-bottom: 4px; }
 .ui-v2 #sects-list .sect-rank-info { margin: 0; display: flex; gap: 3px 14px; flex-wrap: wrap; font-size: 12px; }
 .ui-v2 #sects-list .sect-contribution { color: #b9c5d2; white-space: nowrap; }
 .ui-v2 #sects-list .sect-next-rank { color: var(--v2-muted); }
@@ -16,14 +17,25 @@
 .ui-v2 #sects-list .sect-active-bonuses { margin: 0 0 9px; padding: 6px 9px; background: #1b2926; border: 1px solid #30413a; border-radius: 6px; }
 .ui-v2 #sects-list .sect-path-line { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; }
 .ui-v2 #sects-list .sect-path-line h4 { font-size: 13px; color: #c2d1be; margin: 0; font-weight: 500; }
-.ui-v2 #sects-list .sect-path-lore { font-size: 12px; color: #c1ccc2; font-style: italic; line-height: 1.45; margin: 4px 0; }
+.ui-v2 #sects-list .sect-rank-bonuses { display: flex; flex-wrap: wrap; gap: 2px 13px; margin-top: 6px; border-top: 1px solid var(--v2-line); padding-top: 5px; font-size: 12px; color: var(--v2-muted); }
+.ui-v2 #sects-list .sect-rank-bonuses b { color: var(--v2-text); }
+.ui-v2 #sects-list .sect-rankup-overlay {
+    position: fixed; inset: 12px 0 auto; margin: 0 auto; width: min(390px, 94vw);
+    padding: 14px 18px; border: 1px solid #977b4c; background: #12211f;
+    box-shadow: 0 10px 24px #0008; animation: none; pointer-events: none;
+}
+.ui-v2 #sects-list .sect-rankup-content { width: 100%; text-align: left; animation: none; }
+.ui-v2 #sects-list .sect-rankup-content button {
+    float: right; color: var(--v2-muted); font: inherit; font-size: 20px; line-height: 1;
+    border: 0; width: 28px; height: 28px; background: transparent; cursor: pointer; pointer-events: auto;
+}
+.ui-v2 #sects-list .sect-rankup-name { margin: 0 0 5px; color: var(--v2-gold); font-size: 17px; }
+.ui-v2 #sects-list .sect-rankup-content strong { color: var(--v2-jade); }
 .ui-v2 #sects-list .sect-training-hint { margin: 0; font-size: 12px; color: var(--v2-muted); }
-.ui-v2 #sects-list .sect-formation-plans { display: flex; flex-wrap: wrap; gap: 1px 14px; margin: 5px 0; font-size: 12px; color: var(--v2-muted); }
-.ui-v2 #sects-list .sect-formation-plans > span:first-child { color: var(--v2-text); }
-.ui-v2 #sects-list .sect-card .sect-formation-plans { flex-direction: column; }
 .ui-v2 #sects-list .sect-bonus-list { display: flex; flex-wrap: wrap; gap: 2px 13px; margin-top: 3px; }
-.ui-v2 #sects-list .sect-bonus-item { font-size: 12px; margin: 0; color: #b9cbb7; }
-.ui-v2 #sects-list .sect-bonus-negative { color: #d09d95; }
+.ui-v2 #sects-list .sect-bonus-item { font-size: 13px; margin: 0; color: var(--v2-text); }
+.ui-v2 #sects-list .sect-bonus-item b { color: var(--v2-jade); white-space: nowrap; }
+.ui-v2 #sects-list .sect-bonus-negative b { color: #e19c90; }
 .ui-v2 #sects-list .sect-hidden-paths { margin: 6px 0; color: var(--v2-muted); font-size: 12px; }
 .ui-v2 #sects-list .sect-mirror { margin-top: 7px; border-top: 1px solid #36443f; padding-top: 5px; font-size: 12px; color: #bfcbc2; }
 .ui-v2 #sects-list .sect-mirror h4 { font-size: 13px; font-weight: 500; color: var(--v2-gold); margin: 0 0 3px; }
@@ -63,14 +75,35 @@
 .ui-v2 #sects-list .sect-card.sect-betrayed { opacity: .85; }
 .ui-v2 #sects-list .sect-leave .sect-training-hint { margin-bottom: 5px; }
 .ui-v2 #sects-list .sect-leave > .btn { font-size: 12px; min-height: 30px; background: transparent; padding: 4px 10px; }
-.ui-v2 #sects-list .inline-confirm-panel { text-align: left; }
-.ui-v2 #sects-list .sect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 8px; }
-.ui-v2 #sects-list .sect-card { padding: 11px; margin: 0; }
-.ui-v2 #sects-list .sect-card .sect-name { font-size: 15px; }
-.ui-v2 #sects-list .sect-card .sect-training-hint { margin: 4px 0; }
-.ui-v2 #sects-list .sect-specialty { margin: 5px 0; color: var(--v2-jade); font-size: 12px; line-height: 1.45; }
-.ui-v2 #sects-list .sect-card .sect-bonuses, .ui-v2 #sects-list .sect-card .sect-req { font-size: 12px; line-height: 1.45; margin: 5px 0; }
-.ui-v2 #sects-list .sect-card .sect-element { font-size: 12px; }
+.ui-v2 #leave-sect-confirm {
+    margin: auto;
+    width: min(460px, calc(100vw - 28px));
+    padding: clamp(18px, 3vw, 26px);
+    text-align: left;
+    line-height: 1.5;
+    font-size: 15px;
+    box-shadow: 0 18px 80px #0009;
+}
+#leave-sect-confirm::backdrop { background: #030a0aba; }
+#leave-sect-confirm h2 { margin: 4px 0 10px; }
+#leave-sect-rule { color: #c3cec6; }
+#leave-sect-losses { border-top: 1px solid var(--v2-line); margin-top: 15px; padding-top: 13px; }
+#leave-sect-losses p + p { margin-top: 7px; }
+#leave-sect-losses .inline-confirm-warning { color: #f0bf9a; margin-bottom: 0; font-size: 14px; }
+#leave-sect-confirm .sect-leave-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px; }
+#leave-sect-confirm .pavilion-link { margin: 0 auto 0 0; }
+#leave-sect-confirm .btn { min-height: 36px; }
+#leave-sect-confirm .btn:focus-visible { outline: 2px solid var(--v2-jade); outline-offset: 3px; }
+.ui-v2 #sects-list .sect-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr)); gap: 8px; }
+.ui-v2 #sects-list .sect-card { display: flex; flex-direction: column; min-height: 154px; padding: 12px 14px; margin: 0; }
+.ui-v2 #sects-list .sect-card .sect-name { font-size: 16px; }
+.ui-v2 #sects-list .sect-card .sect-path { margin: 0 0 3px; font-size: 12px; color: var(--v2-muted); }
+.ui-v2 #sects-list .sect-path span { color: var(--v2-jade); }
+.ui-v2 #sects-list .sect-specialty { margin: 6px 0 10px; font-size: 13px; line-height: 1.4; color: var(--v2-text); }
+.ui-v2 #sects-list .sect-choice-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+.ui-v2 #sects-list .sect-guide { color: var(--v2-gold); font-size: 13px; white-space: nowrap; padding-block: 4px; text-underline-offset: 3px; }
+.ui-v2 #sects-list .sect-guide:hover { color: #fff1ca; }
+.ui-v2 #sects-list .sect-guide:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (min-width: 1150px) {
     .ui-v2 #sects-list.v2-sect-member { display: grid; grid-template-columns: minmax(0, 1fr) 205px; align-items: start; gap: 12px; }
     .ui-v2 #sects-list .v2-sect-main { grid-column: 1; grid-row: 1; }

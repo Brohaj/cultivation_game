@@ -94,6 +94,23 @@ test('А-Лань помнит календарь мира. Перерожден
     assert.equal(g.prestige.lore.forest.found.hat.life, 1);
 });
 
+test('Возвращение к колодцу в 336-м году датирует находку записки, встреча со старой А-Лань пропущена', () => {
+    const { g, log, ctx } = player();
+    g.prestige.totalRebirths = 1;
+    for (const year of [186, 196, 206, 234, 336]) {
+        g.years = year - 10;
+        travel(g, forest);
+    }
+    const { found, additions } = g.prestige.lore.forest;
+    assert.equal(found.hat.year, 206);
+    assert.equal(additions.hat_work.year, 234);
+    assert.equal(additions.hat_fit, undefined);
+    assert.equal(additions.hat_legacy.year, 336);
+    assert.equal(additions.hat_legacy.life, 2);
+    assert.match(log.find(m => m.type === 'lore-forest-hat_legacy').text, /другая смотрительница.*А-Лань похоронили/);
+    assert.match(ctx.run('FOREST_LORE.additions.hat_legacy.entry'), /выцветшая записка.*Вёдра починить/);
+});
+
 test('Семь находок Леса доступны после медитации и после прямого повышения. У путника своё семя', () => {
     for (const direct of [false, true]) {
         const { g } = player();

@@ -34,6 +34,11 @@ const { chromium } = require('playwright');
         }
 
         await page.evaluate(()=>{setDecisionScenario('demon_lair',1,{stealth:true});game.spirit=132;renderAdventures();});
+        const altar = page.locator('.adventure-choice-btn').nth(1);
+        assert.doesNotMatch(await altar.innerText(), /скверн/i);
+        await page.evaluate(()=>{game.prestige.soulTainted=true;renderAdventures();});
+        assert.match(await altar.innerText(), /Скверна на душе останется/);
+        await page.evaluate(()=>{game.prestige.soulTainted=false;renderAdventures();});
         let button=page.locator('.adventure-choice-btn').first();
         assert.match(await button.locator('.adventure-choice-reqs').textContent(),/Дух: нужно 133 · у вас 132/);
         assert.equal(await button.locator('.adventure-choice-reqs .adventure-check-fail').count(),1);
@@ -67,6 +72,10 @@ const { chromium } = require('playwright');
         assert.equal(await page.evaluate(()=>game.stones),5035);
         console.log('PASS Ловушка показывает и применяет отдельный порог захвата');
 
+        await page.evaluate(()=>setDecisionScenario('ancient_tomb',3,{luck_pass:true,guardian_escaped:true}));
+        const scraps=page.locator('.adventure-choice-btn').nth(2);
+        assert.match(await scraps.innerText(), /только эссенция и пыль/);
+        assert.doesNotMatch(await scraps.innerText(), /эпического|сам разрешил/);
         await page.evaluate(()=>setDecisionScenario('ancient_tomb',3,{luck_pass:true,guardian_defeated:true}));
         button=page.locator('.adventure-choice-btn').nth(2);
         assert.match(await button.locator('.adventure-choice-desc').textContent(),/не ниже эпического/);
@@ -94,14 +103,41 @@ const { chromium } = require('playwright');
         await page.evaluate(()=>setDecisionScenario('ascend_spirit_forest',1,{invited:true}));
         button=page.locator('.adventure-choice-btn').nth(1);
         assert.match(await button.locator('.adventure-choice-desc').textContent(),/\+30% кармы/);
-        assert.match(await button.locator('.adventure-choice-desc').textContent(),/не складываются/);
+        assert.doesNotMatch(await button.innerText(), /двух семян|второе семя|не складываются/i);
         await clickChoice(button);
         await page.evaluate(()=>{game.years+=game.activeAdventures[0].stepDuration;game.tickAdventures();});
         assert.equal(await page.evaluate(()=>game.flags.ancient_tree_seed),true);
-        console.log('PASS Семя честно показывает кармический бонус и выдаётся после исследования');
+        for (const [id, other, index] of [['forgotten_garden','ancient_tree_seed',2],['ascend_spirit_forest','dao_tree_seed',1]]) {
+            await page.evaluate(id=>{setDecisionScenario(id,1,{});game.spirit=300;renderAdventures();},id);
+            const seed=page.locator('.adventure-choice-btn').nth(index);
+            assert.match(await seed.innerText(), /\+30% кармы/);
+            assert.doesNotMatch(await seed.innerText(), /двух семян|второе семя|не складываются/i);
+            await page.evaluate(other=>{game.flags[other]=true;renderAdventures();},other);
+            assert.match(await seed.innerText(), /Бонусы двух семян не складываются/);
+        }
+        await page.evaluate(()=>setDecisionScenario('forgotten_garden',0));
+        assert.doesNotMatch(await page.locator('.adventure-choice-btn').last().innerText(), /семя/i);
+        await page.evaluate(()=>{setDecisionScenario('forgotten_garden',1);game.spirit=1;renderAdventures();});
+        const refused=page.locator('.adventure-choice-btn').nth(2);
+        assert.match(await refused.innerText(), /только пыль/);
+        assert.doesNotMatch(await refused.innerText(), /\+30%|не складываются/);
+        await clickChoice(refused);
+        assert.equal(await page.evaluate(()=>!!game.flags.dao_tree_seed),false);
+        for (const [forest, garden, label] of [[false,false,''], [true,false,'Семя Жизни'], [false,true,'Семя Древа Дао'], [true,true,'Оба семени']]) {
+            const rows = await page.evaluate(([forest,garden]) => {
+                game.flags.ancient_tree_seed=forest;
+                game.flags.dao_tree_seed=garden;
+                return heroTipRows('tip-rebirth').filter(row=>/семя|семени/i.test(row.label));
+            },[forest,garden]);
+            assert.deepEqual(rows.map(row=>row.label),label ? [label] : []);
+            if (label) assert.match(rows[0].value,/\+30%/);
+        }
+        await page.evaluate(()=>setDecisionScenario('oblivion_gate',1));
+        assert.doesNotMatch(await page.locator('.adventure-choice-btn').nth(1).innerText(), /золотую таблицу/i);
+        console.log('PASS Варианты учитывают обе очередности семян и показывают только знакомые находки');
 
         assert.deepEqual(errors,[]);
-        console.log('7 браузерных сценариев прошли, 0 ошибок страницы');
+        console.log('Проверки развилок прошли без ошибок страницы');
     } finally {
         await browser.close();
     }

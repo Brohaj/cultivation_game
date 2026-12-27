@@ -123,7 +123,7 @@ const { chromium } = require('playwright');
             const stones=[Math.floor(loc.rewards.stones.min*mult.stones),Math.floor(loc.rewards.stones.max*mult.stones)];
             return {name:game.getLocationName(loc.id),stones,
                 essence:[Math.floor(loc.rewards.essence.min*mult.resources),Math.floor(loc.rewards.essence.max*mult.resources)],
-                qi:`До ${format(Math.floor(cultivation.qi))} ци · ${format(100*cultivation.qi/cultivation.meditationQi)}% медитации`,
+                qi:`До ${format(Math.floor(cultivation.qi))} ци`,
                 dao:`Опыт Дао: ${format(dao.min)}–${format(dao.max)}`,
                 scrolls:game.getExpeditionScrollReward(loc).guaranteed};
         });

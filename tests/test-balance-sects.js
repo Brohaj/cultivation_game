@@ -323,16 +323,18 @@ test('UI показывает фактический шанс, тир и нез�
     assert.doesNotMatch(html, /art-tier-epic/);
 });
 
-test('Карточка секты объясняет бонус корня к техникам без обещания пассивного бонуса секты', () => {
+test('Карточки пяти сект отмечают только совпавшее сродство и ведут к статьям школ', () => {
     const ctx = createContext();
-    const html = ctx.run(`game.spiritualRoot={elements:['fire']};
+    const html = ctx.run(`game.realmIndex=7;game.milestones.push('win_combat','ten_breakthroughs');game.prestige.totalRebirths=3;game.spiritualRoot={elements:['fire']};
         var rendered=[];
         document.createElement=()=>({..._testElement(),appendChild(el){rendered.push(el);}});
         document.getElementById=()=>({..._testElement(),appendChild(el){rendered.push(el);}});
         renderSects(); rendered.map(el=>el.innerHTML).join(' ');`);
-    assert.match(html, /корень усиливает техники секты на 25%/);
-    assert.match(html, /техники секты без бонуса корня/);
-    assert.doesNotMatch(html, /совпадает с корнем/);
+    assert.equal(html.match(/сродство корня/g)?.length,1);
+    assert.doesNotMatch(html, /без бонуса корня|25%|Чертежи формаций|Рост Дао/);
+    for (const id of ctx.run('SECTS.map(s=>s.id)')) {
+        assert.ok(html.includes(`href="wiki.html#sects/${id}" target="_blank" rel="noopener"`),id);
+    }
 });
 
 test('Подробный экспорт показывает совпадение с техниками секты и не вызывает старую формулу', () => {

@@ -213,6 +213,42 @@ test('Старые семена переживают JSON; pendingRebirth нач
     assert.equal(ctx.run('!!game.flags.dao_tree_seed || !!game.flags.ancient_tree_seed'),false);
 });
 
+test('О другом семени узнаём только после первой находки в этой жизни. Порядок и посадка не влияют', () => {
+    const forest = 'ascend_spirit_forest', garden = 'forgotten_garden';
+    for (const [first, second] of [[forest, garden], [garden, forest]]) {
+        let ctx = start(first, 'game.realmIndex=9;game.spirit=300;');
+        for (const id of [first, second]) {
+            if (id === second) {
+                ctx.run(`game.addAdventureRumor('${id}');game.acceptAdventure('${id}');`);
+            }
+            const g = ctx.run('game');
+            assert.equal(g.activeAdventures[0].id, id);
+            g.chooseAdventureOption(0, 0);
+            const index = id === forest ? 1 : 2;
+            const choice = ctx.run(`ADVENTURES.find(a=>a.id==='${id}').steps[1].choices[${index}]`);
+            const preview = choice.description(g.activeAdventures[0].flags, g);
+            assert.match(preview, /\+30%/);
+            assert.equal(preview.includes('Бонусы двух семян не складываются'), id === second);
+            ctx.run('globalThis.seedLog=[]; addLog=text=>seedLog.push(text);');
+            assert.ok(g.chooseAdventureOption(0, index));
+            if (g.activeAdventures.length) finishDelay(ctx);
+            const messages = ctx.run('seedLog.join(" ")');
+            assert.match(messages, /\+30%/);
+            assert.equal(/двух семян|второе семя/i.test(messages), id === second);
+            if (id === first) {
+                if (id === forest) assert.ok(g.plantSpringSeed());
+                ctx.run('saveGame()');
+                ctx = createContext(ctx.saved());
+                ctx.run('applyLoadedState(loadGame());');
+            }
+        }
+        assert.ok(ctx.run('game.flags.ancient_tree_seed && game.flags.dao_tree_seed'));
+        ctx.run('game.beginRebirth(false);game.rebirth("peasant",false);');
+        const preview = ctx.run(`ADVENTURES.find(a=>a.id==='${first}').steps[1].choices[${first === forest ? 1 : 2}].description({}, game)`);
+        assert.doesNotMatch(preview, /двух семян|второе семя/i);
+    }
+});
+
 test('Два семени различимы до выбора, прежние подписи ведут к тем же наградам', () => {
     const ctx = createContext();
     for (const [id, label, previous] of [

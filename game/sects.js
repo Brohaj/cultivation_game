@@ -205,7 +205,6 @@ Object.assign(game, {
         // Старый сейв мог сохранить уже готовое поручение до его автозачёта.
         if (remaining === 0) {
             if (!this.completeSectMission(index)) return false;
-            this.checkMilestones();
             updateUI();
             if (typeof renderSects === "function") renderSects();
             return true;
@@ -483,6 +482,8 @@ Object.assign(game, {
             if (!this.prestige.daoLevels) this.prestige.daoLevels = {};
             const sectId = this.sect.id;
             this.prestige.daoLevels[sectId] = Math.max(this.prestige.daoLevels[sectId] || 0, this.daoLevel);
+            if (this.daoLevel === 3) this.checkMilestonesById("dao_3");
+            if (this.daoLevel === 5) this.checkMilestonesById("dao_level_5");
             const sect = SECTS.find(s => s.id === sectId);
             const daoPath = sect ? sect.daoPath : null;
             const rankNames = daoPath && DAO_RANK_NAMES[daoPath] ? DAO_RANK_NAMES[daoPath] : null;
@@ -744,6 +745,7 @@ Object.assign(game, {
         this.flags.sectMissionsCompleted = (this.flags.sectMissionsCompleted || 0) + 1;
         // Поставить слот на кулдаун (не удалять — раздельный КД)
         this.sectMissions[index] = { cooldown: this.getSectMissionCooldown() };
+        this.checkMilestones();
         // UI обновляет вызывающее действие: ручное выполнение или пожертвование.
         return true;
     },
@@ -795,7 +797,6 @@ Object.assign(game, {
             addLog(`Новые задания секты (${newMissions.length})`, "event");
         }
         if (newMissions.length > 0 || completedDonationMissions > 0) {
-            if (completedDonationMissions > 0) this.checkMilestones();
             updateUI();
         }
     },

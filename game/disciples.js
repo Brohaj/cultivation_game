@@ -409,7 +409,6 @@ Object.assign(game, {
                 }
             }
         }
-        if (completed) this.checkMilestones();
         this._refreshDiscipleUI();
         return { householdIncome: payout, missionsCompleted: completed, deaths, missionAttempts: attempts };
     },

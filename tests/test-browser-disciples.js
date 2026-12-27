@@ -76,13 +76,15 @@ const {chromium} = require('playwright');
             assert.match(await page.locator('.disciples-capacity').innerText(),/0\/6/);
         });
 
-        await check('Внешний ранг даёт подсказку; повышение открывает два, четыре и шесть мест',async () => {
+        await check('Ученики появляются при повышении, вместимость растёт с двух до шести мест',async () => {
             await setup();assert.equal((await view()).capacity,0);
-            assert.match(await page.locator('#disciples-section').innerText(),/Внутреннего ученика.*двух/i);
+            assert.equal(await page.locator('#disciples-section').isVisible(),false);
+            assert.equal(await page.locator('#disciples-section').textContent(),'');
             assert.equal(await page.locator('.disciple-candidate').count(),0);
             for (const [rank,capacity] of [[1,2],[2,4],[3,6],[4,6]]) {
                 await page.evaluate(rank => {game.sect.contribution=getSectRanks(game.sect.id)[rank].contribution;game._syncSectRank(false);renderSects();},rank);
                 assert.equal((await view()).capacity,capacity);
+                assert.equal(await page.locator('#disciples-section').isVisible(),true);
                 assert.match(await page.locator('.disciples-capacity').innerText(),new RegExp(`0/${capacity}`));
             }
             await setup(1);const initial=await view();assert.equal(initial.candidates.length,2);
@@ -256,7 +258,8 @@ const {chromium} = require('playwright');
         await check('Покупка кармического автонайма открывает переключатель, который сохраняется и нанимает на вакансию',async () => {
             await setup(1);
             assert.equal(await page.locator('.disciples-autohire-toggle').count(),0);
-            assert.equal(await page.locator('.disciples-autohire').innerText(),'Автонаём открывается за карму');
+            assert.equal(await page.locator('.disciples-autohire').count(),0);
+            assert.doesNotMatch(await page.locator('#disciples-section').innerText(),/Автонаём/);
             assert.equal(await page.locator('.disciples-budget,.disciple-roster').count(),0);
             await page.evaluate(() => {game.prestige.karma=1000;showRebirthModal(false);});
             const purchase=page.locator('button[onclick="buyKarmaUpgradeUI(\'autoDiscipleHire\')"]');

@@ -13,6 +13,15 @@ function showAdventureCard(id) {
     if (!deferUIRender(reveal)) reveal();
 }
 
+function adventureStepProgress(adventure) {
+    const elapsed = Math.max(0, game.years - adventure.stepStartYear);
+    const duration = adventure.stepDuration;
+    return {
+        pct: duration > 0 ? Math.min(100, elapsed / duration * 100).toFixed(0) : "100",
+        timeLeft: Math.max(0, duration - elapsed)
+    };
+}
+
 function renderAdventures() {
     if (deferUIRender(renderAdventures)) return;
     const container = document.getElementById("adventures-list");
@@ -173,6 +182,7 @@ function renderAdventures() {
                     const successDuration = game.getAdventureChoiceDuration(adv,choice,choice.success);
                     const failDuration = choice.fail ? game.getAdventureChoiceDuration(adv,choice,choice.fail) : successDuration;
                     const duration = failedCheck ? failDuration : successDuration;
+                    const description = failedCheck ? choice.fail?.description ?? choice.description : choice.description;
                     const durationHtml = successDuration !== failDuration
                         ? `<div class="adventure-choice-duration">При успехе: ${durationText(successDuration)} · При неудаче: ${durationText(failDuration)}</div>`
                         : duration > 0 ? `<div class="adventure-choice-duration">${durationText(duration)}</div>` : "";
@@ -180,7 +190,7 @@ function renderAdventures() {
                     return `<button class="btn adventure-choice-btn ${!canChoose ? 'btn-disabled' : ''}" `
                         + `onclick="chooseAdventureUI(${idx}, ${ci})" ${!canChoose ? 'disabled' : ''}>`
                         + `<div class="adventure-choice-text">${choice.text}</div>`
-                        + `<div class="adventure-choice-desc">${typeof choice.description === "function" ? choice.description(adventure.flags) : choice.description}</div>`
+                        + `<div class="adventure-choice-desc">${typeof description === "function" ? description(adventure.flags, game) : description}</div>`
                         + durationHtml
                         + reqHtml
                         + failureHint
@@ -199,9 +209,7 @@ function renderAdventures() {
                 `;
             } else {
                 // В процессе — прогресс-бар (для приключений с duration)
-                const elapsed = game.years - adventure.stepStartYear;
-                const pct = adventure.stepDuration > 0 ? Math.min(100, (elapsed / adventure.stepDuration * 100)).toFixed(0) : 100;
-                const timeLeft = adventure.stepDuration > 0 ? Math.max(0, adventure.stepDuration - elapsed) : 0;
+                const {pct, timeLeft} = adventureStepProgress(adventure);
 
                 card.innerHTML = `
                     <div class="adventure-card-header">

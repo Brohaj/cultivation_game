@@ -22,7 +22,7 @@ data/           — Константы, массивы, без логики. С�
   artifacts.js  — 6 тиров артефактов, 4 слота, заточка BDO-style, слияние PRI→PEN
   formations.js — 10 формаций (уровни на жизнь, разблокировка сохраняется)
   locations.js  — 7 тайных царств (экспедиции)
-  milestones.js — 89 достижений (bronze/silver/gold/jade/secret)
+  milestones.js — 95 достижений (bronze/silver/gold/jade/secret)
 
 game/           — Логика и состояние
   state.js      — Объект `game` (всё состояние в одном глобальном объекте)

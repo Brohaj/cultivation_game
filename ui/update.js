@@ -187,8 +187,10 @@ function updateTickUI() {
         const r3 = game.spiritualPills || 0;
         const r4 = game.heavenlyPills || 0;
         const rc = game.getRefineCount();
-        const amount = [1, 10, 100].includes(Number(window.v2PillAmount)) ? Number(window.v2PillAmount) : 1;
-        window.v2PillAmount = amount;
+        const mode = document.getElementById("v2-pill-amount")?.value;
+        const toBreakthrough = mode === "breakthrough";
+        const amount = Number(mode) || 1;
+        const refineAmount = Number(document.getElementById("v2-refine-amount")?.value) || 1;
 
         // Эффекты одной пилюли. Бонусы и ограничения остаются в подробностях.
         const spiritual = game.getSpiritualPillEffect();
@@ -214,17 +216,28 @@ function updateTickUI() {
         for (const t of tiers) {
             if (t.count <= 0 && t.tier > 1) continue;
             const tip = tips[t.tier] || "";
-            const qiFull = t.tier <= 2 && game.qi >= game.qiNeeded();
+            const dose = toBreakthrough ? game.getPillDose(t.tier) : null;
+            const qiFull = (toBreakthrough || t.tier <= 2) && game.qi >= game.qiNeeded();
             const closedLife = !!(game.gameOver || game.pendingRebirth);
-            const canUse = !closedLife && !qiFull && t.count >= amount && (t.tier !== 3 || spiritual.useful);
+            const canUse = dose ? dose.count > 0
+                : !closedLife && !qiFull && t.count >= amount && (t.tier !== 3 || spiritual.useful);
             const useLimit = closedLife ? "Жизнь завершена. "
+                : toBreakthrough && !Number.isFinite(game.qiNeeded()) ? "Вершина пути. "
                 : qiFull ? "Ци полна. "
                 : t.count < amount ? "Недостаточно пилюль. " : "";
-            const useTip = `${useLimit}${tip}`;
+            const useTip = dose && canUse ? [
+                `+${dose.qi.toLocaleString("ru-RU")} ци`,
+                dose.dao && game.formatDaoGain(dose.dao),
+                dose.breakthroughBonus && `+${Math.round(dose.breakthroughBonus * 100)}% к прорыву`,
+                t.tier === 4 && `+${dose.count} к характеристикам`
+            ].filter(Boolean).join(" · ") : useLimit || tip;
+            const useAction = dose ? `game.usePillsToBreakthrough(${t.tier},${dose.count})`
+                : `game.usePillMulti(${t.tier},${amount})`;
+            const useLabel = dose?.count ? `Принять ×${dose.count}` : "Принять";
 
             const dustHave = game.artifactDust || 0;
-            const dustCost = t.refTier > 0 ? game.getRefineCost(t.refTier) * amount : 0;
-            const neededPills = rc * amount;
+            const dustCost = t.refTier > 0 ? game.getRefineCost(t.refTier) * refineAmount : 0;
+            const neededPills = rc * refineAmount;
             const req = t.refTier > 0 ? game.getRefineRequirement(t.refTier) : null;
             const canRefine = t.refTier > 0 && game.canRefinePill(t.refTier)
                 && t.count >= neededPills && dustHave >= dustCost;
@@ -235,11 +248,11 @@ function updateTickUI() {
                 <span class="pill-name ${t.cls}">${t.name}</span>
                 <span class="pill-count">${t.count} шт.</span>
                 <span class="pill-effect" title="${tip}">${t.extra || `+${t.qi} ци`}</span>
-                <span class="pill-use-btns"><button class="btn btn-tiny btn-pill ${t.cls}" onclick="game.usePillMulti(${t.tier},${amount});" ${canUse ? "" : "disabled"} title="${useTip}">Принять</button></span>
-                <span class="pill-refine"><button class="btn btn-tiny btn-secondary" onclick="game.refinePillMulti(${t.refTier},${amount});" ${canRefine ? "" : "disabled"} title="${refineTip}">Очистить</button></span>
+                <span class="pill-use-btns"><button class="btn btn-tiny btn-pill ${t.cls}" onclick="${useAction}" ${canUse ? "" : "disabled"} title="${useTip}">${useLabel}</button></span>
+                <span class="pill-refine"><button class="btn btn-tiny btn-secondary" onclick="game.refinePillMulti(${t.refTier},${refineAmount});" ${canRefine ? "" : "disabled"} title="${refineTip}">Очистить</button></span>
             </div>`;
         }
-        const pillHtml = `<div class="v2-pill-toolbar"><label for="v2-pill-amount">За раз <select id="v2-pill-amount" onchange="window.v2PillAmount = Number(this.value); updateTickUI();">${[1, 10, 100].map(n => `<option value="${n}" ${amount === n ? "selected" : ""}>${n}</option>`).join("")}</select></label>${autoRefineHtml}</div>` + rows + moonStockHTML() + _moonPillHTML();
+        const pillHtml = rows + autoRefineHtml + moonStockHTML() + _moonPillHTML();
         if (pillTable._renderedPillHTML !== pillHtml) {
             pillTable.innerHTML = pillHtml;
             pillTable._renderedPillHTML = pillHtml;
@@ -306,7 +319,7 @@ function _moonPillHTML() {
         <p>${status} Между срабатываниями — ${stock.interval} лет.</p>
         ${soul ? `<p class="moon-active">Сохранение Души · ${soul.until - game.years} лет. Верните ${REALMS[soul.realm].name}, ур. ${soul.sub}.</p>` : ""}
         ${cards.join("")}
-        <p>За раз получается одна пилюля. При уходе из школы запас и защита пропадут.</p></section>`;
+        <p>При уходе из школы запас и защита пропадут.</p></section>`;
 }
 
 function _updateV2BreakthroughRisk() {
@@ -430,6 +443,7 @@ function updateUI() {
     if (typeof renderPracticePlan === 'function') renderPracticePlan();
     if (deferUIRender(updateUI)) return;
     loreReader?.sync();
+    if (document.getElementById("leave-sect-confirm")?.open) _syncLeaveSectConfirm();
     const realm = REALMS[game.realmIndex];
 
     // Имя культиватора
@@ -649,20 +663,6 @@ function updateUI() {
         }
     }
 
-    // Подсказка на Махаяне — что делать дальше
-    const btGuideEl = document.getElementById("breakthrough-guide");
-    if (btGuideEl) {
-        if (game.realmIndex === 9 && !game.gameOver && !game.pendingRebirth && !game.meetsRealmRequirement(10)) {
-            const req = game.getRealmPrestigeRequirement(10);
-            btGuideEl.style.display = "";
-            btGuideEl.textContent = game.subLevel === SUB_LEVELS
-                ? "Небесный Барьер. Рассеять культивацию можно в сведениях о герое."
-                : `Для бессмертия нужны ${req.rebirths} ${_plural(req.rebirths, "зачётная жизнь", "зачётные жизни", "зачётных жизней")} и ${req.karma} кармы за всё время.`;
-        } else {
-            btGuideEl.style.display = "none";
-        }
-    }
-
     // Кнопка Свитка Озарения (в табе техник)
     _updateInsightButtons();
     const tipInsight = document.getElementById("tip-insight");
@@ -857,13 +857,10 @@ function updateUI() {
     if (expTabBtn) expTabBtn.style.display = r >= 1 || canDepart || game.expedition || game.lastExpeditionReward ? "" : "none";
     const expBadge = document.getElementById("expedition-badge");
     if (expBadge) {
-        if (canDepart) {
-            expBadge.textContent = "!";
-            expBadge.style.display = "";
-            expBadge.style.color = "#6aea8a";
-        } else {
-            expBadge.style.display = "none";
-        }
+        expBadge.classList.toggle("expedition-progress", !!game.expedition);
+        expBadge.style.display = game.expedition || canDepart ? "" : "none";
+        expBadge.style.color = game.expedition ? "" : "#6aea8a";
+        if (!game.expedition) expBadge.textContent = canDepart ? "!" : "";
     }
     const advTabBtn = document.getElementById("tab-btn-adventures");
     const hasAdvContent = game.adventureRumors.length > 0 || game.activeAdventures.length > 0 || !!game.lastAdventureReward;
@@ -875,6 +872,7 @@ function updateUI() {
         const total = rumorCount + awaitingCount;
         advBadge.textContent = total;
         advBadge.style.display = total > 0 ? "" : "none";
+        advBadge.title = [awaitingCount && `Ожидают решения: ${awaitingCount}`, rumorCount && `Слухи: ${rumorCount}`].filter(Boolean).join(" · ");
     }
     const artTabBtn = document.getElementById("tab-btn-artifacts");
     const hasArtifacts = game.artifacts.length > 0;
@@ -1025,32 +1023,48 @@ function _updateSectRankBar() {
 
 function _updateExpeditionProgress() {
     if (!game.expedition) return;
+    const pct = (game.getExpeditionProgress() * 100).toFixed(0) + "%";
+    const badge = document.getElementById("expedition-badge");
+    if (badge && badge.textContent !== pct) badge.textContent = pct;
+
     const bar = document.querySelector(".expedition-bar");
     const text = document.querySelector(".expedition-bar-text");
-    if (!bar && !text) return;
-
-    const progress = game.getExpeditionProgress();
-    const timeLeft = game.getExpeditionTimeLeft();
-    const pct = (progress * 100).toFixed(0);
-
-    if (bar) bar.style.width = pct + "%";
-    if (text) text.textContent = `${pct}% — осталось ${timeLeft} ${_plural(timeLeft, "год", "года", "лет")}`;
+    if (bar) bar.style.width = pct;
+    if (text) {
+        const timeLeft = game.getExpeditionTimeLeft();
+        text.textContent = `${pct} — осталось ${timeLeft} ${_plural(timeLeft, "год", "года", "лет")}`;
+    }
 }
 
 function _updateAdventureProgress() {
+    const badge = document.getElementById("adventure-progress-badge");
+    // У старых сохранений возможны несколько историй. Выбор важнее ожидания.
+    const waiting = game.expedition || game.activeAdventures.some(a => a.awaitingChoice)
+        ? null : game.activeAdventures.find(a => a.stepDuration > 0);
+    if (badge && !waiting && !badge.hidden) {
+        badge.hidden = true;
+        badge.textContent = "";
+        badge.removeAttribute("title");
+    }
     game.activeAdventures.forEach((adventure, idx) => {
-        if (adventure.awaitingChoice) return;
+        if (adventure.awaitingChoice || !adventure.stepDuration) return;
+        const {pct, timeLeft} = adventureStepProgress(adventure);
+        const remaining = `${timeLeft} ${_plural(timeLeft, 'год', 'года', 'лет')}`;
+        if (badge && adventure === waiting) {
+            if (badge.hidden) badge.hidden = false;
+            const rumors = game.adventureRumors.length;
+            const title = `Осталось ${remaining}` + (rumors ? ` · Слухи: ${rumors}` : "");
+            if (badge.textContent !== pct + "%") badge.textContent = pct + "%";
+            if (badge.title !== title) badge.title = title;
+        }
         const container = document.querySelector(`.adventure-progress-container[data-adv-idx="${idx}"]`);
         if (!container) return;
 
         const bar = container.querySelector(".adventure-progress-bar");
         const text = container.querySelector(".adventure-progress-text");
-        const elapsed = game.years - adventure.stepStartYear;
-        const pct = Math.min(100, (elapsed / adventure.stepDuration * 100)).toFixed(0);
-        const timeLeft = Math.max(0, adventure.stepDuration - elapsed);
 
         if (bar) bar.style.width = pct + "%";
-        if (text) text.textContent = `${pct}% — ${timeLeft} ${_plural(timeLeft, 'год', 'года', 'лет')}`;
+        if (text) text.textContent = `${pct}% — ${remaining}`;
     });
 }
 
@@ -1078,7 +1092,7 @@ function updateActivityBars() {
         medBar.style.width = pct + "%";
         const medRow = medBar.closest(".activity-row");
         medInfo.textContent = game.expedition ? "Приостановлена" : `Ци ${pct.toFixed(0)}%`;
-        medInfo.title = game.expedition ? "Медитация в походе не даёт ци. " + expeditionPracticeHint() : `Накоплено ${Math.floor(game.qi)} из ${needed} ци. Скорость медитации +${tipNumber(game.qiPerSec())} ци/сек.`;
+        medInfo.title = game.expedition ? "Медитация приостановлена" : `Накоплено ${Math.floor(game.qi)} из ${needed} ци. Скорость медитации +${tipNumber(game.qiPerSec())} ци/сек.`;
         if (medRow) medRow.title = game.expedition ? medInfo.title : "Накапливает ци для прорыва.";
         if (!game.expedition && game.getJadePreparation().available) {
             medInfo.title += " При полной ци каждые 5 лет медитации дают +1% к шансу ближайшего прорыва, до +10%.";

@@ -14,10 +14,8 @@
             min-width: 0;
             margin: 0;
         }
-        & .sect-lore-prose { margin: 4px 0; line-height: 1.35; }
-        & .sect-training-hint, & .sect-formation-plans, & .sect-rank-info { line-height: 1.35; }
+        & .sect-training-hint, & .sect-rank-info { line-height: 1.35; }
         & .sect-training-hint + .sect-training-hint { margin-top: 3px; }
-        & .sect-formation-plans { gap: 1px 9px; margin: 5px 0; }
         & .sect-rank-bar-container { margin-top: 4px; }
         & .sect-donations {
             grid-column: 2;
@@ -75,12 +73,12 @@
         & .sect-mission-action .btn { white-space: normal; }
 
         /* Длинные списки рекордов и приёмов Зеркала не должны оттеснять поручения. */
-        & .sect-active-bonuses:has(.sect-mirror) {
+        & .sect-active-bonuses:has(.sect-hidden-paths) {
             display: contents;
             & > * { grid-column: 1; }
             & .sect-path-line { margin-top: 5px; }
             & .sect-path-lore { order: 0; margin: 3px 0; }
-            & .sect-hidden-paths, & .sect-hidden-paths ~ * {
+            & .sect-hidden-paths {
                 grid-column: 1 / -1;
                 order: 2;
                 margin: 8px 0 0;
@@ -94,17 +92,8 @@
         }
     }
 
-    /* В узком центре сведения о школе продолжаются под поручениями. */
     @container school (width < 615px) {
         body[data-layout] #sects-list.v2-sect-member {
-            & .sect-active-header { display: contents; }
-            & .sect-active-header > :not(.scenery-frame) { grid-column: 1; }
-            & .sect-active-header > :is(.sect-formation-plans, .sect-training-hint) {
-                grid-column: 1 / -1;
-                order: 2;
-                margin: 8px 0 0;
-            }
-            & .sect-donations { grid-row: 1 / span 5; }
             & .sect-mission-section { gap: 5px; }
             & .sect-mission-card { padding: 7px; }
             & .sect-mission-action .btn { padding-inline: 5px; }

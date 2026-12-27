@@ -1,3 +1,10 @@
+// У Печи и Круга полное описание содержит таблицу будущих уровней.
+function formationPlanTip(formation) {
+    if (formation.id === "alchemyFurnace") return "+5% ци от обычных пилюль за уровень.";
+    if (formation.id === "wardCircle") return "Защита от демона действует в пределах текущего Дао.";
+    return formation.description;
+}
+
 // Карточки формаций V2. Загружается после artifacts.js; игровые обработчики прежние.
 (function () {
     const descriptions = {
@@ -40,7 +47,8 @@
     function card(formation, selected, maxSlots, perks) {
         const closedLife = !!(game.gameOver || game.pendingRebirth || game.flags.abyssDemonChoice === "pending");
         const savedLevel = game.formations[formation.id] || 0;
-        const level = selected ? savedLevel : savedLevel || Math.min(perks.formationBonus || 0, formation.maxLevel);
+        const startLevel = Math.max(perks.formationBonus || 0, game.bodyLegacy?.firstFormation ? 1 : 0);
+        const level = selected ? savedLevel : savedLevel || Math.min(startLevel, formation.maxLevel);
         const maximum = level >= formation.maxLevel;
         const nextLevel = level + 1;
         const daoReady = !formation.sect || (game.daoLevel || 0) >= nextLevel;
@@ -50,39 +58,41 @@
 
         const heading = element("div", "v2-formation-heading");
         heading.appendChild(element("h4", "v2-formation-name", formation.name));
-        heading.appendChild(element("span", "v2-formation-level", `${selected ? "Уровень" : "Старт"} ${level} / ${formation.maxLevel}`));
+        if (selected || level) heading.appendChild(element("span", "v2-formation-level", `${selected ? "Уровень" : "Старт"} ${level} / ${formation.maxLevel}`));
         row.appendChild(heading);
 
-        const progress = element("div", "v2-formation-progress");
-        progress.setAttribute("role", "progressbar");
-        progress.setAttribute("aria-label", `Уровень формации «${formation.name}»${selected ? "" : " после выбора"}`);
-        progress.setAttribute("aria-valuemin", "0");
-        progress.setAttribute("aria-valuemax", String(formation.maxLevel));
-        progress.setAttribute("aria-valuenow", String(level));
-        const fill = element("span", "v2-formation-progress-fill");
-        fill.style.width = `${Math.min(100, level / formation.maxLevel * 100)}%`;
-        progress.appendChild(fill);
-        row.appendChild(progress);
+        if (selected || level) {
+            const progress = element("div", "v2-formation-progress");
+            progress.setAttribute("role", "progressbar");
+            progress.setAttribute("aria-label", `Уровень формации «${formation.name}»${selected ? "" : " после выбора"}`);
+            progress.setAttribute("aria-valuemin", "0");
+            progress.setAttribute("aria-valuemax", String(formation.maxLevel));
+            progress.setAttribute("aria-valuenow", String(level));
+            const fill = element("span", "v2-formation-progress-fill");
+            fill.style.width = `${Math.min(100, level / formation.maxLevel * 100)}%`;
+            progress.appendChild(fill);
+            row.appendChild(progress);
+        }
         row.appendChild(element("p", "v2-formation-lore", descriptions[formation.id] || window.V2_HELP?.formationLore?.[formation.id] || formation.description));
 
         const effect = element("p", "v2-formation-bonus");
         effect.appendChild(element("span", "v2-formation-bonus-label", selected ? level ? "Сейчас: " : "С уровня 1: " : level ? "После выбора: " : "За уровень: "));
         const active = formation.id === "wardCircle" ? Math.min(game.daoLevel, level) : level;
         effect.appendChild(document.createTextNode(level && !active ? "нужно Дао 1" : effectText(formation, active || 1)));
-        effect.title = formation.description;
+        effect.title = formationPlanTip(formation);
         row.appendChild(effect);
         if (formation.id === "wardCircle") {
-            const hint = level > active ? `Дао ограничивает защиту. Действует ${active} из ${level} ур. ` : "";
-            const levels = [8, 12, 16].map(n => (game.getFormationEffect(formation, n) * 100).toLocaleString("ru-RU", {maximumFractionDigits: 2}));
-            row.appendChild(element("p", "v2-formation-lore", hint + (game.isSoulTainted() ? "Скверна вдвое ослабляет Круг. " : "")
-                + `Ур. 8 / 12 / 16 снижают риск на ${levels.join(" / ")} п. п.`));
+            const hints = [];
+            if (level > active) hints.push(`Дао ограничивает защиту. Действует ${active} из ${level} ур.`);
+            if (game.isSoulTainted()) hints.push("Скверна вдвое ослабляет Круг.");
+            if (hints.length) row.appendChild(element("p", "v2-formation-lore", hints.join(" ")));
         }
-        if (formation.id === "alchemyFurnace" && game.sect?.id === "moon_lake") {
-            const bonus = level < 5 ? "С ур. 5 рецепты требуют на 10% меньше пыли."
-                : level < 10 ? "С ур. 10 можно запасти две защиты."
-                : level < 15 ? "С ур. 15 защита восстанавливается за 40 лет."
-                : level < 20 ? "С ур. 20 Полная Луна даёт 50% шкалы ци." : "Все улучшения лунных рецептов открыты.";
-            row.appendChild(element("p", "v2-formation-lore", bonus));
+        if (formation.id === "alchemyFurnace" && selected && game.sect?.id === "moon_lake" && level >= 5) {
+            const bonuses = ["Расход пыли −10%"];
+            if (level >= 10) bonuses.push("две защиты");
+            if (level >= 15) bonuses.push("восстановление за 40 лет");
+            if (level >= 20) bonuses.push("Полная Луна · 50% ци");
+            row.appendChild(element("p", "v2-formation-lore", bonuses.join(" · ")));
         }
         if (formation.id === "wardCircle" && selected) {
             const raw = game.getDemonChance();
@@ -106,7 +116,9 @@
             button.type = "button";
             button.dataset.formationSelect = formation.id;
             button.disabled = !canSelect;
-            button.title = "Выбор сохраняется до новой жизни. Оплаченный «Пересмотр пути» позволяет одну замену с потерей уровней.";
+            button.title = game.prestige.karmaUpgrades.formationRespec && !game.flags.formationRespecUsed
+                ? "«Пересмотр пути» позволяет одну замену с потерей уровней."
+                : "Выбор сохраняется до новой жизни.";
             button.addEventListener("click", () => selectFormationUI(formation.id));
             action.appendChild(button);
         } else if (maximum) {
@@ -162,15 +174,6 @@
         if (count) count.textContent = `· ${game.selectedFormations.length}/${maxSlots}`;
 
         const unlocked = game.prestige.unlockedFormations || [];
-        const sect = game.sect && SECTS.find(s => s.id === game.sect.id);
-        const secondPlan = sect?.formations[1];
-        if (secondPlan && !unlocked.includes(secondPlan)) {
-            const formation = CULT_FORMATIONS.find(f => f.id === secondPlan);
-            const rank = getSectRanks(sect.id)[game.getSectFormationRank()];
-            const hint = element("p", "v2-formations-rule", `Чертёж «${formation.name}» откроется в ранге «${rank.name}».`);
-            hint.title = formation.description;
-            fragment.appendChild(hint);
-        }
         const chosen = game.selectedFormations.map(id => CULT_FORMATIONS.find(f => f.id === id)).filter(Boolean);
         const available = CULT_FORMATIONS.filter(f => !game.isFormationSelected(f.id) && (!f.sect || unlocked.includes(f.id)));
         for (const [title, formations, selected] of [["Действующие", chosen, true], ["Доступные для выбора", available, false]]) {
@@ -183,7 +186,6 @@
             group.appendChild(grid);
             fragment.appendChild(group);
         }
-        if (!chosen.length && !available.length && !sect) fragment.appendChild(element("p", "v2-formations-empty", "Вступите в секту, чтобы получить первый чертёж формации."));
         if (typeof renderFormationRespec === "function") renderFormationRespec(fragment);
         container.replaceChildren(fragment);
     };

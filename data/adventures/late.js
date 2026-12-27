@@ -53,7 +53,9 @@ ADVENTURES.push(
                     },
                     {
                         text: "Впитать тёмную ци Алтаря",
-                        description: "При успехе +4 к силе и «Сутра Кровавой Луны», если ещё не изучена. При провале потеряете до 4 ед. силы и до 3 ед. духа. Скверну с души этот путь не снимает",
+                        description: (_flags, g) => "При успехе +4 к силе" + (g.hasTechnique("blood_moon_sutra") ? "" : " и «Сутра Кровавой Луны»")
+                            + ". При провале потеряете до 4 ед. силы и до 3 ед. духа."
+                            + (g.isSoulTainted() ? " Скверна на душе останется." : ""),
                         check: { strength: 35 },
                         success: { nextStep: 2, flag: "absorbed", effect: (g) => {
                             g.strength += 4;
@@ -393,7 +395,7 @@ ADVENTURES.push(
                     },
                     {
                         text: "Остаться у края. Не всё ценное — в центре",
-                        description: "Безопасно. Золотую таблицу отсюда не прочесть",
+                        description: "Безопасно. Удастся прочитать только ближние таблицы.",
                         success: { nextStep: 2, flag: "read_edge" }
                     },
                     {
@@ -413,7 +415,8 @@ ADVENTURES.push(
                         : "На краю зала вы можете дотянуться до нескольких десятков таблиц. У подножия колонн лежат брошенные дорожные узлы. В глубине за спинами Стражей поблёскивает золото.",
                 choices: [
                     {
-                        text: "Прочитать то, что Небеса запретили. Что бы это ни значило",
+                        text: "Переписать всё, что удастся прочесть",
+                        legacyTexts: ["Прочитать то, что Небеса запретили. Что бы это ни значило"],
                         description: (flags) => flags.reached_center || flags.guardian_enslaved ? "Техника Память Забвения" : "Обрывки знаний. Шанс случайной техники",
                         check: { flag: "reached_center" },
                         altCheck: { flag: "guardian_enslaved" },
@@ -606,7 +609,7 @@ ADVENTURES.push(
                     },
                     {
                         text: "Ничего не делать. Сесть у входа и ждать",
-                        description: "Подождать 15 лет. Сад откроется сам, и получить семя будет легче",
+                        description: "Сад откроется сам. Следующая проверка духа станет легче.",
                         duration: 15,
                         success: { nextStep: 1, flag: "waited_garden" }
                     }
@@ -658,18 +661,19 @@ ADVENTURES.push(
                     {
                         text: "Попросить семя Древа Дао",
                         legacyTexts: ["Попросить семя. Связать эту жизнь со следующей", "Попросить семя. Вырастить своё Древо... когда-нибудь"],
-                        description: "Пыль и эссенция. При успехе +30% к карме этой жизни при перерождении. Второе семя бонуса не добавит",
+                        description: (_flags, g) => "При успехе — пыль и эссенция. " + _seedKarmaText(g.flags.ancient_tree_seed),
                         check: (flags) => ({ spirit: flags.waited_garden ? 30 : flags.respectful ? 40 : 55 }),
                         success: {
                             rewards: { dust: { min: 10, max: 20 }, essence: { min: 10, max: 20 } },
                             effect: (g) => {
                                 g.flags.dao_tree_seed = true;
-                                addLog("Семя Древа Дао усилит карму этой жизни на 30% при перерождении. Второе семя не увеличит бонус.", "reward");
+                                addLog("Вы получили семя Древа Дао. " + _seedKarmaText(g.flags.ancient_tree_seed), "reward");
                             },
                             flag: "took_seed",
                             ending: "В ладонь упало семя. Вы сжали пальцы и на миг увидели, как их разжимает совсем другая рука. На ней остался тот же золотой след."
                         },
                         fail: {
+                            description: "Вы получите только пыль.",
                             rewards: { dust: { min: 5, max: 10 } },
                             flag: "seed_refused",
                             failText: "Вместо семени в ладонь с ветки посыпалась золотая пыль. Древо отвело ветвь."

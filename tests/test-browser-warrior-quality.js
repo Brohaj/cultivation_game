@@ -44,6 +44,8 @@ const { chromium } = require('playwright');
             assert.equal(await cave.locator('.expedition-danger').innerText(), 'Безопасно');
             assert.match(await hint('beast_cave').innerText(), /75% найденных артефактов — духовного качества/);
             assert.match(await hint('immortal_palace').innerText(), /19% найденных артефактов — небесного качества/);
+            assert.equal(await card('sect_secret_realm').count(), 0);
+            await page.evaluate(() => {game.sect.rank=4;game.sect.contribution=100000;renderExpeditions();});
             for (const id of ['spirit_forest', 'heavenly_auction', 'sect_secret_realm']) {
                 assert.equal(await card(id).count(), 1);
                 assert.equal(await hint(id).count(), 0);

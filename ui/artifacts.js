@@ -15,6 +15,11 @@ function _v2ArtifactTypeIcon(slot) {
     return `<span class="v2-artifact-type-icon" aria-hidden="true">${_v2ArtifactSlotIcons[slot] || ""}</span>`;
 }
 
+// В узкой ячейке сокращается только имя, уровень остаётся видимым.
+function _v2ArtifactName(art) {
+    return `<span class="v2-artifact-name-text">${art.name}</span> ${_getGradeBadgeHtml(art)}`;
+}
+
 function _v2ArtifactEffectLabel(effect) {
     const labels = {
         strength: "Сила", spirit: "Дух", combatPower: "Боевая мощь", qi: "Скорость накопления ци",
@@ -32,7 +37,7 @@ function _v2FusionGradeName(level) {
     return level > 0 ? `Слияние ${level}` : "без слияния";
 }
 
-function _v2ArtifactShortEffects(effects, limit = 2) {
+function _v2ArtifactShortEffects(effects) {
     const names = {
         strength: "Сила", spirit: "Дух", combatPower: "Бой", qi: "Ци", lifespan: "Жизнь",
         luck: "Удача", techXpSpeed: "Обучение", daoSpeed: "Путь",
@@ -40,7 +45,7 @@ function _v2ArtifactShortEffects(effects, limit = 2) {
         dangerReward: "Добыча", karmaBonus: "Карма", expeditionSpeed: "Походы",
         timeSpeed: "Время", demonReduction: "Защита", stoneIncome: "Камни"
     };
-    return effects.slice(0, limit).map(effect => {
+    return effects.map(effect => {
         const unit = ["strength", "spirit", "combatPower", "luck"].includes(effect.key) ? "" : "%";
         return `${names[effect.key] || effect.name} +${effect.value}${unit}`;
     }).join(" · ");
@@ -59,8 +64,10 @@ function renderArtifacts() {
     if (closedLife) { cancelDisassembleUI(); closeBulkDisassembleMenu(); }
     const container = document.getElementById("artifacts-list");
     if (!container) return;
+    const workspaceTop = container.querySelector(".v2-artifact-workspace")?.scrollTop || 0;
     const listTop = container.querySelector(".artifact-inv-list")?.scrollTop || 0;
-    const forgeTop = container.querySelector(".artifact-forge-panel")?.scrollTop || 0;
+    const sameSelection = container.querySelector(".artifact-row-selected")?.id === `art-card-${_selectedArtifactId}`;
+    const forgeTop = sameSelection ? container.querySelector(".artifact-forge-panel")?.scrollTop || 0 : 0;
     const focused = container.contains(document.activeElement) ? document.activeElement : null;
     const focusedId = focused?.id;
     const focusedAction = focused?.getAttribute("onclick");
@@ -97,7 +104,7 @@ function renderArtifacts() {
             slotEl.type = "button";
             slotEl.title = `${slotName}: ${art.name}. ${art.secondBreath ? secondBreathDescription() : "Выбрать предмет."}`;
             slotEl.addEventListener("click", () => selectArtifactForForge(art.id));
-            slotEl.innerHTML = `<span class="artifact-slot-label">${_v2ArtifactTypeIcon(slot)} ${slotName}</span><span class="artifact-name">${art.name} ${_getGradeBadgeHtml(art)}</span>`;
+            slotEl.innerHTML = `<span class="artifact-slot-label">${_v2ArtifactTypeIcon(slot)} ${slotName}</span><span class="artifact-name">${_v2ArtifactName(art)}</span>`;
         } else {
             slotEl.innerHTML = `<span class="artifact-slot-label">${_v2ArtifactTypeIcon(slot)} ${slotName}</span><span class="artifact-empty">Пусто</span>`;
         }
@@ -144,10 +151,19 @@ function renderArtifacts() {
                 selectArtifactForForge(art.id);
             }
         });
-        row.innerHTML = `<span class="artrow-name">${_v2ArtifactTypeIcon(art.slot)} ${art.name} ${_getGradeBadgeHtml(art)}</span><span class="artrow-effects"><span class="v2-art-effects-short">${shortEffectsText}</span><span class="v2-art-effects-full">${effectsText}</span></span><span class="artrow-state">${isEquipped ? "Надет" : ""}</span><span class="artrow-tier">${tierData.name}</span>`;
+        row.innerHTML = `
+            <span class="artrow-name">${_v2ArtifactTypeIcon(art.slot)} ${_v2ArtifactName(art)}</span>
+            <span class="artrow-effects">
+                <span class="v2-art-effects-short">${shortEffectsText}</span>
+                <span class="v2-art-effects-full">${art.secondBreath ? shortEffectsText : effectsText}</span>
+            </span>
+            <span class="artrow-meta">
+                <span class="artrow-state">${isEquipped ? "Надет" : ""}</span>
+                <span class="artrow-tier">${tierData.name}</span>
+            </span>`;
         list.appendChild(row);
     }
-    if (!sorted.length) list.innerHTML = '<p class="empty-msg">Артефакты появятся в событиях и походах.</p>';
+    if (!sorted.length) list.innerHTML = '<p class="empty-msg">В сумке пусто.</p>';
     inventory.appendChild(list);
     workspace.appendChild(inventory);
     const forge = document.createElement("section");
@@ -162,6 +178,7 @@ function renderArtifacts() {
     });
     workspace.appendChild(forge);
     container.appendChild(workspace);
+    workspace.scrollTop = workspaceTop;
     list.scrollTop = listTop;
     forge.scrollTop = forgeTop;
     if (_pendingDisassembleId) {
@@ -243,7 +260,7 @@ function _buildForgePanel() {
             <span class="forge-tier">${tierData.name} · ${ARTIFACT_SLOT_NAMES[art.slot]}</span>
         </div>
         <div class="forge-effects">${effectsText}</div>
-        ${replacing ? `<div class="v2-artifact-replacement">Заменит: <span class="art-tier-${replacing.tier}">${_v2ArtifactTypeIcon(replacing.slot)} ${replacing.name} ${_getGradeBadgeHtml(replacing)}</span></div>` : ""}
+        ${replacing ? `<div class="v2-artifact-replacement" title="${replacing.name}">Заменит: <span class="art-tier-${replacing.tier}">${_v2ArtifactTypeIcon(replacing.slot)} ${_v2ArtifactName(replacing)}</span></div>` : ""}
         <div class="forge-actions">
             ${isEquipped
                 ? `<button class="btn btn-small btn-unequip" onclick="unequipArtifactUI('${art.slot}')" ${disabled}>Снять</button>`
@@ -298,7 +315,7 @@ function _buildForgePanel() {
                         </div>
                     ` : ""}
                 </div>
-                <p class="v2-artifact-preview">После заточки: ${_v2ArtifactShortEffects(nextEffects, nextEffects.length)}</p>
+                <p class="v2-artifact-preview">После заточки: ${_v2ArtifactShortEffects(nextEffects)}</p>
             </div>
         `;
     } else {
@@ -321,7 +338,7 @@ function _buildForgePanel() {
             <div class="fusion-section">
                 <div class="fusion-header">Слияние \u2192 ${nextName}</div>
                 <div class="fusion-cost">Цена: <span class="v2-resource-essence">✦ ${cost.essence} эссенции</span> + <span class="v2-resource-dust">◆ ${cost.dust} пыли</span> + ${MOON_BATCHES.extract.name} ×${cost.extract} (в запасе ${extracts})</div>
-                ${extracts || closedLife ? "" : '<p class="v2-action-warning">Для каждого слияния нужен один экстракт. В Лунном Озере можно распечатать партию сразу или передать её в следующую жизнь.</p>'}
+                ${extracts || closedLife ? "" : '<p class="v2-action-warning">Экстракты можно распечатать в мастерской Лунного Озера.</p>'}
         `;
         if (candidates.length > 0) {
             const candidate = candidates.find(item => item.id === _v2FusionChoices.get(art.id)) || candidates[0];
@@ -480,7 +497,7 @@ function _patchV2EnhancePanel(panel) {
     if (row) {
         const effects = game.getArtifactEffectNames(art);
         const name = row.querySelector(".artrow-name");
-        if (name) name.innerHTML = `${_v2ArtifactTypeIcon(art.slot)} ${art.name} ${_getGradeBadgeHtml(art)}`;
+        if (name) name.innerHTML = `${_v2ArtifactTypeIcon(art.slot)} ${_v2ArtifactName(art)}`;
         const short = row.querySelector(".v2-art-effects-short"), full = row.querySelector(".v2-art-effects-full");
         if (short) short.textContent = _v2ArtifactShortEffects(effects);
         if (full) full.textContent = effects.map(_v2ArtifactEffectLabel).join(", ");
@@ -561,7 +578,7 @@ function fuseArtifactUI(keepId, consumeId) {
 
 function _disassembleDaoLabel(reward, compact = false) {
     if (game.sect?.id !== "moon_lake" || game.gameOver || game.pendingRebirth) return "";
-    if (game.realmIndex < 3) return "Дао с Золотого Ядра";
+    if (game.realmIndex < 3) return "";
     if (reward.dao <= 0) return "Предел Дао";
     const amount = reward.dao < 0.01 ? "менее 0,01" : "+" + reward.dao.toLocaleString("ru-RU", {maximumFractionDigits: 2});
     return `${amount} ${compact ? "Дао" : "опыта Дао"}`;
@@ -627,7 +644,7 @@ function disassembleArtifactUI(artifactId, confirmed) {
         overlay.className = "disassemble-overlay";
         overlay.innerHTML = `
             <div class="disassemble-title">Разобрать «${art.name}»?</div>
-            <p class="v2-action-warning">Предмет исчезнет навсегда.${game.sect?.id === "moon_lake" ? " Опыт Дао зависит только от исходного качества." : ""}</p>
+            <p class="v2-action-warning">Предмет исчезнет навсегда.</p>
             <div class="disassemble-rewards">${_disassembleRewards(reward)}</div>
             <div class="disassemble-buttons">
                 <button class="btn btn-small btn-disassemble" onclick="disassembleArtifactUI('${artifactId}', true)">Разобрать</button>

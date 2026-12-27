@@ -174,7 +174,8 @@ test('UI скрывает низшие корни и показывает реа
     assert.match(markup, /selectRootUI\('triple'\)/);
     assert.match(markup, /selectRootUI\('single'\)/);
     assert.doesNotMatch(markup, /root-common|root-uncommon|root-trash/);
-    assert.equal((markup.match(/root-locked/g) || []).length, 1,'Тизер относится только к следующему, эпическому тиру');
+    assert.doesNotMatch(markup, /root-locked|\?{3}/);
+    assert.equal((markup.match(/class="root-card /g) || []).length, rootIds(ctx).length);
 });
 
 test('UI не выбирает закрытый корень и не принимает подменённый предел элементов', () => {

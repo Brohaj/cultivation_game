@@ -276,7 +276,7 @@ function initGame() {
     _ensureLogScrollState();
     // Удерживаем интерактивный DOM до native click, включая касания и клавиатуру.
     document.addEventListener("pointerdown", event => {
-        if (event.target?.closest?.("button, input, select, textarea, [role='button'], [onclick]")) {
+        if (event.target?.closest?.("button, input, select, textarea, [role='button'], [onclick], .tech-card[draggable=true]")) {
             beginUIInteraction(event.pointerId);
         }
     }, true);

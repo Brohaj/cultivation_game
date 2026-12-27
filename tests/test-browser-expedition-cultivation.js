@@ -31,14 +31,15 @@ const {chromium} = require('playwright');
             await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 0)));
         }
         const tab = id => page.evaluate(id => { switchTab(id); updateUI(); }, id);
-        const guide = page.locator('#expeditions-list .v2-section-intro');
+        const checkExpeditionText = async () => {
+            const list = page.locator('#expeditions-list');
+            assert.equal(await list.locator('.v2-section-intro,.expedition-ascend-progress,.expedition-locked').count(), 0);
+            assert.doesNotMatch(await list.innerText(), /Опытный странник|автопрактик|успешных походов|расписание|вручную|в пути —|\d+\/50|откроется на ступени|\?{3}/i);
+        };
         const forest = page.locator('.expedition-card[data-location="spirit_forest"]').getByRole('button', {name: /Отправиться/});
         const traveler = page.locator('#milestones-list .mile-item').filter({hasText: 'Опытный странник'});
         await check('При 49/50 медитация в пути приостановлена, тренировку можно выбрать вручную', async () => {
-            const text = await guide.innerText();
-            assert.match(text, /Опытный странник/);
-            assert.match(text, /49\/50/);
-            assert.match(text, /вручную|ручн[а-я]+ тренировк/i);
+            await checkExpeditionText();
             await tab('milestones');
             assert.match(await traveler.innerText(), /49\/50/);
             assert.match(await traveler.getAttribute('class'), /\blocked\b/);
@@ -48,7 +49,9 @@ const {chromium} = require('playwright');
             await page.reload();
             await tab('cultivation');
             assert.deepEqual(await page.evaluate(() => [game.currentActivity, game.expedition.autoPractice]), ['meditation', false]);
-            assert.match(await page.locator('#v2-activity-help').innerText(), /49\/50/);
+            assert.equal(await page.locator('#v2-activity-help').count(), 0);
+            assert.equal(await page.locator('#activity-info-meditation').innerText(), 'Приостановлена');
+            assert.doesNotMatch(await page.locator('#activity-info-meditation').getAttribute('title') || '', /Опытный странник|автопрактик|49\/50/i);
             assert.equal(await page.locator('#qi-rate').innerText(), '0');
             await click(page.locator('.activity-row[data-activity="body"]'));
             assert.equal(await page.evaluate(() => game.currentActivity), 'body');
@@ -61,13 +64,13 @@ const {chromium} = require('playwright');
             assert.equal(await page.evaluate(() => game.currentActivity), 'meditation');
             await tab('expeditions');
             await click(forest);
-            assert.match(await guide.innerText(), /расписание/i);
+            await checkExpeditionText();
             assert.deepEqual(await page.evaluate(() => [game.currentActivity, game.expedition.autoPractice]), ['dao', false]);
             await page.evaluate(() => game._failExpedition());
             await tab('cultivation');
             await click(page.locator('#practice-plan-stop'));
             await tab('expeditions');
-            assert.match(await guide.innerText(), /49\/50/);
+            await checkExpeditionText();
         });
         await check('Пятидесятая победа открывает «Опытного странника» на вкладке достижений и сохраняет фильтр', async () => {
             await click(forest);
@@ -87,19 +90,19 @@ const {chromium} = require('playwright');
             assert.match(await traveler.innerText(), /50\/50/);
             assert.match(await traveler.getAttribute('class'), /\bachieved\b/);
             await tab('expeditions');
-            assert.match(await guide.innerText(), /развитие духа.*медитация/);
+            await checkExpeditionText();
         });
         const palace = () => page.locator('.expedition-card').filter({has: page.locator('.expedition-name', {hasText: 'Дворец Павшего Бессмертного'})});
         const beforePalace = await page.evaluate(() => ({qi: game.qi, stones: game.stones}));
         const preview = await page.evaluate(() => game.getExpeditionCultivationReward(LOCATIONS.find(l => l.id === 'immortal_palace')));
 
-        await check('Дворец показывает ци, 60 лет, постижение и предел полоски до отправления', async () => {
+        await check('Дворец показывает ци, 60 лет, постижение без пояснения формулы', async () => {
             const text = await palace().innerText();
-            assert.match(await guide.innerText(), /развитие духа.*медитация/);
+            await checkExpeditionText();
             const formatted = await page.evaluate(qi => qi.toLocaleString('ru-RU'), preview.qi);
             assert.ok(text.includes(formatted)); assert.ok(text.includes('60 лет'));
-            assert.ok(text.includes('Дао:')); assert.match(text,/% медитации/);
-            assert.match(await palace().locator('.v2-resource-qi').getAttribute('title'),/только свободное место/);
+            assert.ok(text.includes('Дао:')); assert.doesNotMatch(text,/% медитации/);
+            assert.equal(await palace().locator('.v2-resource-qi').innerText(), `До ${formatted} ци`);
             assert.ok(text.includes('небесный'));
         });
         await check('Один настоящий клик отправляет и сохраняет обещанные ци/Дао', async () => {
@@ -137,13 +140,11 @@ const {chromium} = require('playwright');
         await check('В походе можно закрепить уже выбранную тренировку одним кликом, даже после загрузки', async () => {
             await click(palace().getByRole('button', {name: /Отправиться/}));
             await page.evaluate(() => { switchTab('cultivation'); updateUI(); });
-            const hint = page.locator('#v2-activity-help');
             const spirit = page.locator('.activity-row[data-activity="dao"]');
-            await hint.waitFor({state: 'visible'});
-            assert.match(await hint.innerText(), /развитие духа.*медитация/);
+            assert.equal(await page.evaluate(() => game.expedition.autoPractice), true);
             assert.equal(await spirit.getAttribute('aria-pressed'), 'true');
             await click(spirit);
-            await hint.waitFor({state: 'hidden'});
+            assert.equal(await page.evaluate(() => game.expedition.autoPractice), false);
             await page.reload();
             await page.evaluate(() => { game.stop(); game._failExpedition(); switchTab('cultivation'); updateUI(); });
             assert.equal(await page.evaluate(() => game.currentActivity), 'dao');
@@ -158,7 +159,7 @@ const {chromium} = require('playwright');
             await tab('expeditions');
             assert.deepEqual(await page.evaluate(() => [game.prestige.expeditionsCompleted, game.sect, game.currentActivity]),
                 [51, null, 'meditation']);
-            assert.match(await guide.innerText(), /тренировка силы.*медитация/);
+            await checkExpeditionText();
             await click(forest);
             assert.deepEqual(await page.evaluate(() => [game.expedition.autoPractice, game.currentActivity]), [true, 'body']);
         });

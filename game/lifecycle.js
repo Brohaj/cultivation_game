@@ -227,6 +227,7 @@ Object.assign(game, {
                 addLog("Эта жизнь завершена. Можно выбрать новое рождение.", "system");
                 this.gameOver = true;
                 this.flags.diedNaturally = true;
+                this.checkMilestonesById("natural_death");
                 this.stop();
                 saveGame();
                 if (typeof showRebirthModal === "function") showRebirthModal(true);

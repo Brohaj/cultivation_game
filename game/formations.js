@@ -131,6 +131,8 @@ Object.assign(game, {
             if (!this.flags.formationCredit.remaining) delete this.flags.formationCredit;
         }
         this.formations[formationId] = level + 1;
+        this.checkMilestonesById("first_formation");
+        this.checkPowerMilestones();
 
         // Без лога в хрониках — видно в UI формации
         updateUI();

@@ -153,10 +153,69 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
             await page.waitForFunction(()=>document.querySelector('.sect-mission-card[data-index="0"] .sect-mission-action button')?.disabled);
             assert.equal(await page.locator('.sect-mission-card[data-index="0"] .sect-mission-action button').isEnabled(),false);
         });
-        await check('Чертежи Культа показывают нужный ранг до вступления и сохраняются после выхода при нулевом Дао',async()=>{
-            const altar=page.locator('[data-sect-plan="absorptionAltar"]');
-            const circle=page.locator('[data-sect-plan="wardCircle"]');
+        await check('Пять коротких карточек и действующие бонусы школ помещаются при ширине 1366 и 1920',async()=>{
+            const previous=page.viewportSize();
+            for(const [width,height] of [[1366,768],[1920,1080]]){
+                await page.setViewportSize({width,height});
+                const ids=await page.evaluate(()=>{
+                    game.reset();game.stop();game.selectSpiritualRoot('common');
+                    game.realmIndex=7;game.prestige.totalRebirths=3;
+                    game.milestones.push('win_combat','ten_breakthroughs');
+                    switchTab('sect');updateUI();
+                    return SECTS.map(s=>s.id);
+                });
+                const cards=page.locator('#sects-list .sect-card');
+                assert.equal(await cards.count(),5);
+                assert.ok(await cards.evaluateAll(items=>items.every(c=>c.scrollWidth<=c.clientWidth+1
+                    && c.getBoundingClientRect().bottom<=innerHeight && c.querySelector('button')?.innerText==='Вступить')));
+                assert.doesNotMatch((await cards.allInnerTexts()).join(' '),/Рост Дао|Чертежи|каждые 5 лет|без бонуса|%|→/i);
+                for(const id of ids){
+                    const link=cards.locator(`[href="wiki.html#sects/${id}"]`);
+                    assert.equal(await link.getAttribute('target'),'_blank');
+                    assert.equal(await link.getAttribute('rel'),'noopener');
+                }
+                for(const id of ids){
+                    const practice=await page.evaluate(id=>{
+                        game.sect={id,rank:0,contribution:0};game.daoLevel=0;
+                        updateUI();updateTickUI();
+                        return _v2SectTrainingText(SECTS.find(s=>s.id===id));
+                    },id);
+                    const header=page.locator('.sect-active-header');
+                    assert.equal(await header.locator('.sect-guide').getAttribute('href'),'wiki.html#sects/'+id);
+                    assert.ok((await header.innerText()).includes(practice));
+                    assert.match(await header.innerText(),/Вклад: 0 \/ \d+/);
+                    assert.doesNotMatch(await header.innerText(),/Чертежи|каждые 5 лет|Для повышения/);
+                    const bonuses=page.locator('.sect-active-bonuses');
+                    assert.match(await bonuses.innerText(),/Вклад за поручения ×1/);
+                    if(id==='abyss_cult')assert.match(await bonuses.innerText(),/Шанс прорыва −15 п\. п\./);
+                    assert.ok(await page.locator('#sects-list').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+                }
+            }
+            await page.setViewportSize(previous);
+        });
+        await check('Повышение сразу на два ранга показывает новую технику и не повторяет известный чертёж',async()=>{
+            await page.evaluate(()=>{
+                game.reset();game.stop();game.selectSpiritualRoot('common');game.realmIndex=7;
+                game.milestones.push('ten_breakthroughs');game.prestige.karmaUpgrades.formationRank=1;
+                game.prestige.unlockedFormations.push('wisdomLibrary');
+                switchTab('sect');game.joinSect('moon_lake');updateUI();
+                game.sect.contribution=getSectRanks('moon_lake')[2].contribution;
+                game._syncSectRank();renderSects();updateUI();
+            });
+            const notice=page.locator('.sect-rankup-overlay');
+            assert.equal(await notice.count(),1);
+            assert.match(await notice.innerText(),/Вклад за поручения ×1 → ×1,5/);
+            assert.match(await notice.innerText(),/Места в мастерской 0 → 2/);
+            assert.match(await notice.innerText(),/Техника · /);
+            assert.doesNotMatch(await notice.innerText(),/Чертёж/);
+            await notice.locator('button').click();
+            await page.evaluate(()=>renderSects());
+            assert.equal(await notice.count(),0);
+        });
+        await check('Чертежи Культа появляются при получении и сохраняются после выхода при нулевом Дао',async()=>{
+            const altar=page.locator('[data-formation-card="absorptionAltar"]');
             const selectCircle=page.locator('[data-formation-select="wardCircle"]');
+            const circleCard=page.locator('[data-formation-card="wardCircle"]');
             for(const [discount,rank] of [[0,'Старейшина'],[1,'Ядровой Ученик']]){
                 await page.evaluate(discount=>{
                     game.reset();game.stop();game.selectSpiritualRoot('common');
@@ -164,26 +223,38 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
                     game.stones=10000;game.prestige.karmaUpgrades.formationRank=discount;
                     switchTab('sect');updateUI();
                 },discount);
-                assert.match(await altar.innerText(),/Алтарь Поглощения — при вступлении/);
-                assert.equal(await circle.innerText(),`Круг Подавления Демонов — ранг «${rank}»`);
+                assert.equal(await page.locator('.sect-formation-plans').count(),0);
+                assert.equal(await altar.count(),0);
+                assert.equal(await circleCard.count(),0);
                 assert.ok(await page.evaluate(()=>game.joinSect('abyss_cult')));
-                assert.match(await altar.innerText(),/открыт навсегда/);
-                assert.equal(await circle.innerText(),`Круг Подавления Демонов — ранг «${rank}»`);
+                assert.match(await altar.textContent(),/Алтарь Поглощения/);
+                assert.equal(await circleCard.count(),0);
                 assert.equal(await selectCircle.count(),0);
-                assert.match(await page.locator('#formations-list .v2-formations-rule').textContent(),new RegExp(rank));
+                assert.equal(await page.locator('#formations-list .v2-formations-rule').count(),0);
                 for(let step=0;step<3-discount;step++){
+                    assert.equal(await circleCard.count(),0);
                     assert.equal(await selectCircle.count(),0);
                     assert.ok(await page.evaluate(()=>game.donateStones(game.getSectDonationToRank('stones'))));
                 }
                 assert.equal(await page.evaluate(()=>game.daoLevel),0);
-                assert.match(await circle.innerText(),/открыт навсегда/);
+                assert.equal(await page.evaluate(()=>game.getCurrentSectRank().name),rank);
+                assert.match(await circleCard.textContent(),/Круг Подавления Демонов/);
+                assert.equal(await page.locator('.sect-formation-plans').count(),0);
+                const notice=page.locator('.sect-rankup-overlay');
+                assert.match(await notice.innerText(),new RegExp(rank));
+                assert.match(await notice.innerText(),/Чертёж · Круг Подавления Демонов/);
+                assert.doesNotMatch(await notice.innerText(),/Алтарь Поглощения/);
+                await notice.locator('button').click();
                 assert.equal(await selectCircle.count(),1);
                 assert.equal(await page.locator('#formations-list .v2-formations-rule').count(),0);
                 await page.evaluate(()=>switchTab('cultivation'));
                 assert.equal(await selectCircle.isVisible(),true);
+                assert.doesNotMatch(await circleCard.innerText(),/Старт 0|Ур\. 8 \/ 12 \/ 16/);
+                assert.match(await selectCircle.innerText(),/бесплатно/);
+                assert.doesNotMatch(await selectCircle.getAttribute('title'),/Пересмотр пути/);
                 await page.evaluate(()=>switchTab('sect'));
                 assert.ok(await page.evaluate(()=>game.leaveSect()));
-                assert.match(await circle.innerText(),/открыт навсегда/);
+                assert.match(await circleCard.textContent(),/Круг Подавления Демонов/);
                 assert.equal(await page.evaluate(()=>game.joinSect('abyss_cult')),false);
                 assert.ok(await page.evaluate(()=>game.joinSect('jade_purity')));
                 await page.evaluate(()=>switchTab('cultivation'));
@@ -197,14 +268,36 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
                 switchTab('sect');updateUI();
             });
             const hiddenCard=page.locator('.sect-card').filter({hasText:'Скрытая Секта'});
-            assert.match(await hiddenCard.innerText(),/Любая тренировка, кроме медитации/);
+            assert.match(await hiddenCard.innerText(),/Рекорды других школ/);
             assert.doesNotMatch(await hiddenCard.innerText(),/×0[.,]5/);
             await page.evaluate(()=>{game.sect={id:'hidden_hermit',rank:0,contribution:0};updateUI();});
+            assert.match(await page.locator('.sect-active-header').innerText(),/Любая тренировка, кроме медитации/);
             const daoTip=await page.locator('#tip-dao-bar').innerText();
             assert.match(daoTip,/Любая тренировка: \+3 опыта\/год/);
             assert.doesNotMatch(daoTip,/×0[.,]5/);
+            assert.equal(await page.locator('.sect-mirror').count(),0);
+            assert.doesNotMatch(await page.locator('.sect-active-bonuses').innerText(),/с 12 ур\.|0\/5|Зеркало откроется/);
+            await page.evaluate(()=>{
+                const rank=getSectRanks(game.sect.id)[2];
+                game.realmIndex=rank.realmReq;game.sect.contribution=rank.contribution;
+                game._syncSectRank(false);renderSects();
+            });
+            assert.ok(await page.evaluate(()=>game.hasTechnique(MIRROR_TECHNIQUE)));
+            assert.equal(await page.locator('.sect-mirror').count(),0);
+            const mirror=page.locator('#tech-card-dao_heart_mirror');
+            await page.evaluate(()=>{switchTab('techniques');updateUI();});
+            assert.match(await mirror.innerText(),/Скорость обучения/);
+            assert.doesNotMatch(await mirror.innerText(),/Выбор отражения/);
+            await page.evaluate(()=>{game.prestige.mirrorLessons=['jade_purity'];game.prestige.daoLevels.jade_purity=12;updateUI();});
+            assert.match(await mirror.innerText(),/Выбор отражения во вкладке секты/);
+            await page.evaluate(()=>{switchTab('sect');updateUI();});
+            assert.equal(await page.locator('[data-mirror="jade_purity"]').isVisible(),true);
+            assert.match(await page.locator('.sect-hidden-paths').innerText(),/Вода 12 · накопление ци \+10%/);
+            assert.ok(await page.evaluate(()=>game.chooseMirror('jade_purity')));
+            assert.match(await page.locator('.sect-mirror').innerText(),/Нефритовый Барьер Духа/);
+            assert.equal(await page.locator('.sect-mirror-choice').count(),0);
         });
-        await check('Боевой путь показывает укороченные пороги углубления царств',async()=>{
+        await check('Боевой путь сокращает порог испытания без счётчика на карточке',async()=>{
             await page.evaluate(()=>{
                 game.reset();game.stop();game.selectSpiritualRoot('common');
                 game.realmIndex=7;game.stones=10000;game.daoEssence=1000;game.artifactDust=1000;
@@ -215,10 +308,9 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
             });
             assert.match(await page.locator('.sect-active-bonuses').innerText(),/Походы до углубления −10%/);
             await page.evaluate(()=>switchTab('expeditions'));
-            assert.match(await page.locator('.expedition-card[data-location="spirit_forest"]').innerText(),/4\/8 успешных походов/);
+            assert.deepEqual(await page.evaluate(()=>['spirit_forest','beast_cave','heavenly_auction'].map(id=>game.getLocationAscensionRequirement(id,1))),[8,8,10]);
+            assert.doesNotMatch(await page.locator('#expeditions-list').innerText(),/успешных походов/);
             assert.doesNotMatch(await page.locator('.expedition-card[data-location="spirit_forest"]').innerText(),/Сердце Древнего Леса|Корень Мира|Восстановление Древесной Ци/);
-            assert.match(await page.locator('.expedition-card[data-location="beast_cave"]').innerText(),/4\/8 успешных походов/);
-            assert.match(await page.locator('.expedition-card[data-location="heavenly_auction"]').innerText(),/4\/10 успешных походов/);
             const width=await page.locator('.expedition-card[data-location="spirit_forest"]').evaluate(card=>({
                 card:card.getBoundingClientRect().width,content:card.scrollWidth
             }));
@@ -235,7 +327,7 @@ const makeSyntheticSectPlayer=require('./test-synthetic-player');
                 game.prestige.lastBody='peasant';game.sect.id='jade_purity';
                 renderExpeditions();renderAdventures();
             });
-            assert.match(await page.locator('.expedition-card[data-location="spirit_forest"]').innerText(),/8 успешных походов · Первое испытание доступно/);
+            assert.match(await page.locator('.expedition-card[data-location="spirit_forest"]').innerText(),/Первое испытание доступно/);
             assert.equal(await page.locator('.adventure-rumor button').first().isEnabled(),true);
         });
         assert.deepEqual(errors,[]);console.log(`${passed} current sect UI scenarios passed,0 page errors`);

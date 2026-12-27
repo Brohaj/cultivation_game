@@ -36,6 +36,7 @@ const { chromium } = require('playwright');
 
         await page.evaluate(()=>{game.realmIndex=7;game.subLevel=2;game.qi=0;game.pills=110;game.artifactDust=157;switchTab('cultivation');updateUI();});
         const gain=await page.evaluate(()=>game.getPillQi(1));
+        await page.locator('#v2-pill-amount').selectOption('1');
         await clickAcrossRefresh(page.locator('.pill-row').first().locator('.pill-use-btns button').first(),'updateTickUI');
         assert.deepEqual(await page.evaluate(()=>({pills:game.pills,qi:game.qi})),{pills:109,qi:gain});
         console.log('PASS Пилюля Ци: один настоящий клик через два тика');
@@ -87,6 +88,7 @@ const { chromium } = require('playwright');
         console.log('PASS Пилюли при полной ци не тратятся впустую');
 
         await page.evaluate(()=>{game.pills=100;game.artifactDust=game.getRefineCost(1);updateUI();});
+        await page.locator('#v2-refine-amount').selectOption('10');
         const refineTen=page.locator('.pill-row').first().locator('.pill-refine button');
         assert.equal(await refineTen.isDisabled(),true);
         const recipe=await page.evaluate(()=>({count:game.getRefineCount()*10,dust:game.getRefineCost(1)*10}));
@@ -283,12 +285,13 @@ const { chromium } = require('playwright');
             game.realmIndex=0;game.expedition=null;game.ascendedLocations={};game.expeditionCompletions={spirit_forest:4};
             game.adventureRumors=[];game.activeAdventures=[];switchTab('expeditions');renderExpeditions();
         });
-        const unknown = page.locator('.expedition-card.expedition-locked');
-        assert.equal(await unknown.locator('.expedition-name').innerText(), '???');
-        assert.match(await unknown.innerText(), /Золотое Ядро/);
-        assert.equal(await unknown.locator('img,.expedition-desc').count(),0);
+        const destinations = page.locator('#expeditions-list');
+        assert.equal(await destinations.locator('.expedition-locked').count(),0);
+        assert.doesNotMatch(await destinations.innerText(),/\?{3}|Откроется на ступени|успешных походов/);
+        assert.deepEqual(await destinations.locator('.expedition-card').evaluateAll(cards=>cards.map(card=>card.dataset.location).sort()),
+            await page.evaluate(()=>LOCATIONS.filter(loc=>game.realmIndex>=loc.minRealm).map(loc=>loc.id).sort()));
         const forestCard = page.locator('.expedition-card[data-location="spirit_forest"]');
-        assert.equal(await forestCard.locator('.expedition-ascend-progress').innerText(), '4/10 успешных походов');
+        assert.equal(await forestCard.locator('.expedition-ascend-progress,.expedition-ascend-ready').count(),0);
         assert.doesNotMatch(await forestCard.innerHTML(),/Сердце Древнего Леса|Корень Мира|Восстановление Древесной Ци/);
         await page.evaluate(()=>{
             game.realmIndex=10;game.stones=100000;game.sect={id:'jade_purity',contribution:100000,rank:4};
@@ -303,14 +306,15 @@ const { chromium } = require('playwright');
         for (const id of ['sect_secret_realm','heavenly_auction','spirit_forest']) assert.equal(await realmCard(id).count(),1);
         assert.equal(await realmCard('sect_secret_realm').locator('.expedition-ascend-ready,.expedition-ascend-progress').count(),0);
         assert.equal(await realmCard('heavenly_auction').locator('.expedition-ascend-ready,.expedition-ascend-progress').count(),0);
-        assert.match(await realmCard('spirit_forest').innerText(),/14\/20 успешных походов/);
+        assert.doesNotMatch(await destinations.innerText(),/успешных походов|14\/20/);
         assert.match(await realmCard('spirit_forest').innerText(),/Сердце Древнего Леса/);
         assert.doesNotMatch(await realmCard('spirit_forest').innerHTML(),/Корень Мира|Восстановление Древесной Ци/);
         assert.equal(await realmCard('spirit_forest').locator('.expedition-ascend-ready').count(),0);
         await page.evaluate(()=>{game.expeditionCompletions.spirit_forest=20;game.rememberEarnedDepth('spirit_forest');renderExpeditions();});
         assert.match(await realmCard('spirit_forest').innerText(),/Высшее испытание доступно/);
         assert.doesNotMatch(await realmCard('spirit_forest').innerHTML(),/Опасность значительно вырастет|Корень Мира|Восстановление Древесной Ци/);
-        console.log('PASS Показаны только существующие испытания локаций и 20 успешных походов');
+        assert.doesNotMatch(await destinations.innerText(),/успешных походов|20\/20/);
+        console.log('PASS Открытые царства и заработанные испытания без лишних счётчиков');
 
         await page.evaluate(()=>{
             game.reset();game.stop();game.selectSpiritualRoot('common');game.realmIndex=7;

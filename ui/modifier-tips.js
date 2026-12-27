@@ -25,17 +25,17 @@ function modifierSources(kind, key, topic) {
         if (difference < -1e-8) append("Ослабление бонуса", difference, percent, "artifacts/bonuses");
     } else if (kind === "technique") {
         const techniques = game.equippedTechniques.map(id => TECHNIQUES.find(t => t.id === id))
-            .filter(t => t && game.getTechniqueEffects(t)[key]).map(t => ({ name: t.name, amount: game.getTechniqueEffectBonus(t, key) }))
+            .filter(t => t && game.getTechniqueEffects(t)[key]).map(t => ({ id: t.id, name: t.name, amount: game.getTechniqueEffectBonus(t, key) }))
             .sort((a, b) => b.amount - a.amount);
-        techniques.forEach(({name, amount}, i) => {
+        techniques.forEach(({id, name, amount}, i) => {
             const weight = TECH_STACK_WEIGHTS[Math.min(i, TECH_STACK_WEIGHTS.length - 1)];
-            append(name, amount * weight * (key === "luck" ? 1 : 100), true);
+            append(name, amount * weight * (key === "luck" ? 1 : 100), true, "techniques/skill-" + id);
         });
     } else if (kind === "formation") {
         for (const f of CULT_FORMATIONS) {
             if (f.effectKey !== key || !game.isFormationSelected(f.id)) continue;
             const scale = key === "luck" ? 1 : 100;
-            append(f.name, game.getFormationEffect(f, game.getActiveFormationLevel(f)) * scale, key !== "luck");
+            append(f.name, game.getFormationEffect(f, game.getActiveFormationLevel(f)) * scale, key !== "luck", "formations/drawing-" + f.id);
         }
     }
     return items;
@@ -54,7 +54,7 @@ function heroTipRows(id) {
     const bonus = (key, {formation = true, technique = true, sect = true} = {}) => {
         if (technique && game.getTechBonus(key)) add("Техники", game.getTechBonus(key) * 100,
             "techniques/stack", true, modifierSources("technique", key, "techniques/stack"));
-        if (sect) add("Секта", game.getSectBonus(key) * 100, "dao/growth", true);
+        if (sect && game.sect) add("Секта", game.getSectBonus(key) * 100, "sects/" + game.sect.id, true);
         if (formation && game.getFormationBonus(key)) add("Формации", game.getFormationBonus(key) * 100,
             "formations/schools", true, modifierSources("formation", key, "formations/schools"));
     };
@@ -64,7 +64,7 @@ function heroTipRows(id) {
         case "tip-spirit":
         case "tip-luck": {
             const key = id.slice(4);
-            row("Основа", tipNumber(game[key]), "attributes/training");
+            row("Основа", tipNumber(game[key]), "attributes/" + key);
             artifacts(key, false);
             if (key === "luck") {
                 add("Формации", game.getFormationBonus(key), "formations/schools", false,
@@ -75,7 +75,7 @@ function heroTipRows(id) {
                 const mult = key === "strength" ? game.getStrengthMultiplier() : game.getSpiritMultiplier();
                 add("Медитация", (mult - 1) * 100, "attributes/meditation", true,
                     modifierSources("technique", key, "techniques/stack"));
-                if (key === "spirit") add("Обучение техник", game.spirit * 2, "techniques/practice", true);
+                if (key === "spirit") add("Обучение техник", game.spirit * 2, "techniques/training", true);
             }
             break;
         }
@@ -84,7 +84,7 @@ function heroTipRows(id) {
             artifacts("strength", false, "Сила от снаряжения");
             artifacts("combatPower", false, "Боевая мощь снаряжения");
             bonus("combatPower");
-            if (body.combatMult && body.combatMult !== 1) row("Происхождение", "×" + tipNumber(body.combatMult), "origins/bodies", "good");
+            if (body.combatMult && body.combatMult !== 1) row("Происхождение", "×" + tipNumber(body.combatMult), "origins/body-" + game.prestige.lastBody, "good");
             add("Наследие Сосуда", game.bodyLegacy?.combatPower, "legacy/gift");
             break;
         case "tip-lifespan":
@@ -94,30 +94,30 @@ function heroTipRows(id) {
                 artifacts("lifespan");
                 if (game.getDevourBonus()) row("Поглощение демона · в основе", "−25%", "demon/pact", "bad");
                 if (game.isSoulTainted()) row("Осквернение души · в основе", "−20%", "demon/soul", "bad");
-                if (game.getSpringLevel()) row("Вечная Весна · в основе", "+30%", "origins/bodies", "good");
+                if (game.getSpringLevel()) row("Вечная Весна · в основе", "+30%", "origins/spring", "good");
             }
             break;
         case "tip-danger-reward":
             artifacts("dangerReward");
             bonus("dangerReward", {technique: false});
-            add("Происхождение", body.dangerReward * 100, "origins/bodies", true);
+            add("Происхождение", body.dangerReward * 100, "origins/body-" + game.prestige.lastBody, true);
             if (game.getDangerRewardBonus() >= 3) row("Предел", "300%", "eras/modifiers");
             break;
         case "tip-retention": {
             artifacts("qiRetention");
             bonus("qiRetention", {formation: false});
-            add("Происхождение", body.retention * 100, "origins/bodies", true);
+            add("Происхождение", body.retention * 100, "origins/body-" + game.prestige.lastBody, true);
             const retention = game.getQiRetentionOnFailure();
             const beforeSpring = game.getQiRetentionOnFailure(false);
             const extra = beforeSpring - game.getQiRetention();
             if (extra > 0) {
                 const charge = formatUiPercent(game.getIronBodyCharge() * 100);
-                row(`Железное Тело · заряд ${charge}`, signedTip(extra * 100) + " п. п.", "techniques/practice", "good");
+                row(`Железное Тело · заряд ${charge}`, signedTip(extra * 100) + " п. п.", "techniques/skill-iron_body", "good");
             }
             if (!rows.length) row("Ци и опыт Дао при провале", "−100%", "breakthrough/failure", "bad");
             if (beforeSpring >= .95) row("Предел удержания", "95%", "breakthrough/failure");
             if (retention > beforeSpring) row("Вечная Весна · 35% потерь",
-                signedTip((retention - beforeSpring) * 100) + " п. п.", "origins/bodies", "good");
+                signedTip((retention - beforeSpring) * 100) + " п. п.", "origins/spring", "good");
             break;
         }
         case "tip-karma": {
@@ -137,13 +137,13 @@ function heroTipRows(id) {
             add("Достижения", k.milestones, "karma/earn");
             add("Ранг", k.rank, "sects/rank");
             add("Вклад", k.contribution, "sects/rank");
-            add("Происхождение", k.bodyKarmaBonus * 100, "origins/bodies", true);
+            add("Происхождение", k.bodyKarmaBonus * 100, "origins/body-" + game.prestige.lastBody, true);
             add("Формации", k.formationKarmaBonus * 100, "formations/schools", true,
                 modifierSources("formation", "karmaBonus", "formations/schools"));
             artifacts("karmaBonus");
             if (k.sectKarmaMult) add("Учение секты", (k.sectKarmaMult - 1) * 100, "karma/order", true);
             add("Бонус достижений", k.milestonePercent, "karma/earn", true);
-            if (k.seed) add("Семя Древа", 30, "karma/order", true);
+            if (k.seed) add(seedKarmaSource(game.flags), 30, "karma/order", true);
             if (k.pact) add("Сделка с демоном", -40, "demon/pact", true);
             break;
         }
@@ -155,7 +155,7 @@ function heroTipRows(id) {
             add(ARTIFACT_TIERS[art.tier].name, -ENHANCE_TIER_PENALTY[art.tier] * 100, "forge/cost", true);
             add("Прошлые неудачи", game.enhanceFailstacks * 2, "forge/risk", true);
             add("Свитки Воли Дао", game.scrollFailstacksApplied * 2, "forge/risk", true);
-            add("Дар Кузнеца", body.enhanceBonus * 100, "origins/bodies", true);
+            add("Дар Кузнеца", body.enhanceBonus * 100, "origins/body-" + game.prestige.lastBody, true);
             if (getEnhanceDowngradeChance(art.enhance) > 0 && art.enhance > (body.safeEnhance || 0)) {
                 row("Защита камнями или эликсиром", "Сохраняет уровень", "forge/risk");
             }
@@ -166,8 +166,22 @@ function heroTipRows(id) {
     return rows;
 }
 
+const resourceTips = {
+    "tip-pills-all": ["Пилюли", "Восполняют ци", "pills"],
+    "v2-tip-essence": ["Эссенция", "Техники и кузница", "essence"],
+    "v2-tip-dust": ["Пыль артефактов", "Кузница и алхимия", "dust"],
+    "v2-tip-scrolls": ["Свитки заточки", "+2 п. п. к шансу заточки", "scrolls"],
+    "v2-tip-refined": ["Очищенные пилюли", "Ци и рецепты", "refined"],
+    "v2-tip-spiritual": ["Духовные пилюли", "Ци, Дао и шанс прорыва", "spiritual"],
+    "v2-tip-heavenly": ["Небесные пилюли", "Ци и характеристики", "heavenly"]
+};
+
 function tipRowsFor(source) {
     const id = source.classList.contains("tech-speed-tip") ? "tech-speed-tip" : source.id;
+    if (resourceTips[id]) {
+        const [label, value, key] = resourceTips[id];
+        return [{label, value, tone: "base", topic: "resources/" + key}];
+    }
     if (id === "tip-demon" || id === "tip-bt-chance" || id === "tip-failure") return breakthroughTipRows(id);
     if (["tip-qi-rate", "tip-tech-speed", "tech-speed-tip", "tip-dao-speed", "tip-dao-bar", "tip-stones"].includes(id)) {
         return practiceTipRows(id, source);

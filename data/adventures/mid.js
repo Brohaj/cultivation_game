@@ -123,12 +123,16 @@ ADVENTURES.push(
                         }
                     },
                     {
-                        text: "Взять всё. Он сам разрешил",
-                        description: (flags) => "Только если дух Патриарха покорён. " + (flags.force_pass || flags.force_fail
-                            ? "Часть записей разрушена: шанс техники 50%" : flags.spirit_pass
-                                ? "Сохранено больше эссенции" : flags.luck_pass
-                                    ? "Целая печать: артефакт не ниже эпического" : flags.luck_fail
-                                        ? "Повреждённая печать: шанс артефакта снижен вдвое" : "Полное наследие"),
+                        text: "Попробовать забрать всё наследие",
+                        legacyTexts: ["Взять всё. Он сам разрешил"],
+                        description: (flags) => {
+                            if (!flags.guardian_calmed && !flags.guardian_defeated) return "Печати удержат часть наследия. Достанутся только эссенция и пыль.";
+                            if (flags.force_pass || flags.force_fail) return "Часть записей разрушена. Шанс получить технику — 50%.";
+                            if (flags.spirit_pass) return "Сохранено больше эссенции.";
+                            if (flags.luck_pass) return "Печать цела. Вы получите артефакт не ниже эпического качества.";
+                            if (flags.luck_fail) return "Печать повреждена. Шанс получить артефакт снижен вдвое.";
+                            return "Полное наследие Патриарха.";
+                        },
                         duration: 0,
                         check: { flag: "guardian_calmed" },
                         altCheck: { flag: "guardian_defeated" },

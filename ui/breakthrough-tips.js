@@ -54,7 +54,7 @@ function breakthroughTipRows(id) {
         if (base && game.bodyLegacy?.combatPower) parts.push(row("Дар Сосуда", "+5 п. п.", "legacy/gift", "bad"));
         if (base === 0.8) parts.push(row("Предел риска", "80%", "demon/threshold"));
         rows.push(row("Базовый риск", pct(base), "demon/threshold", base ? "bad" : "base", parts));
-        if (body.demonReduction) rows.push(row(bodyLabel, points(-body.demonReduction), "origins/bodies", "good"));
+        if (body.demonReduction) rows.push(row(bodyLabel, points(-body.demonReduction), "origins/body-" + game.prestige.lastBody, "good"));
         const hidden = game.getSectBonus("demonReduction");
         if (hidden) rows.push(row("Путь Свободы · опыт Культа", signed(-hidden), "sects/hidden_hermit", "good"));
         addSource(rows, "formation", "demonReduction", -game.getFormationBonus("demonReduction"));
@@ -77,7 +77,7 @@ function breakthroughTipRows(id) {
         const qiRetention = game.getQiRetentionOnFailure();
         if (qiRetention) rows.push(row("Удержание ци", pct(qiRetention, 2), "breakthrough/failure", "good",
             heroTipRows("tip-retention")));
-        if (game.getSpringLevel() >= 3) rows.push(row("Вечная Весна · опыт Дао", "100%", "origins/bodies", "good"));
+        if (game.getSpringLevel() >= 3) rows.push(row("Вечная Весна · опыт Дао", "100%", "origins/body-" + game.prestige.lastBody, "good"));
         else if (qiRetention > retention) rows.push(row("Сохранение опыта Дао", pct(retention, 2), "breakthrough/failure", "good"));
         if (statLoss) {
             for (const [key, name] of [["strength", "Сила"], ["spirit", "Дух"]]) {
@@ -102,7 +102,7 @@ function breakthroughTipRows(id) {
         }
         if (!spent || !overall) return rows;
         if (game.getJadeSeal().ready) {
-            rows.push(row("Нефритовая печать", "Сгорит ци и опыт Дао", "sects/jade_purity", "good"));
+            rows.push(row("Нефритовая печать", "Сохранит подуровень и уровни Дао", "sects/jade_purity", "good"));
             return rows;
         }
         const battle = game.getFlameBattle();
@@ -151,28 +151,28 @@ function breakthroughTipRows(id) {
     const base = (70 - realmPenalty - levelPenalty) / 100;
     const baseParts = [];
     if (realmPenalty || levelPenalty) baseParts.push(row("Исходный шанс", "70%", "breakthrough/chance"));
-    if (realmPenalty) baseParts.push(row(REALMS[game.realmIndex].name, signed(-realmPenalty / 100), "cultivation/realms", "bad"));
-    if (levelPenalty) baseParts.push(row(SUB_LEVEL_NAMES[game.subLevel - 1], signed(-levelPenalty / 100), "cultivation/realms", "bad"));
+    if (realmPenalty) baseParts.push(row(REALMS[game.realmIndex].name, signed(-realmPenalty / 100), "breakthrough/chance", "bad"));
+    if (levelPenalty) baseParts.push(row(SUB_LEVEL_NAMES[game.subLevel - 1], signed(-levelPenalty / 100), "breakthrough/chance", "bad"));
     rows.push(row("Основа", base < 0 ? signed(base) : pct(base), "breakthrough/chance", base < 0 ? "bad" : "base", baseParts));
     const luck = game.getTotalLuck();
     if (luck) {
-        const luckParts = [row("Удача героя", game.luck.toLocaleString("ru-RU"), "attributes/training")];
+        const luckParts = [row("Удача героя", game.luck.toLocaleString("ru-RU"), "attributes/luck")];
         addSource(luckParts, "formation", "luck", game.getFormationBonus("luck"));
         addSource(luckParts, "artifact", "luck", game.getArtifactBonus("luck"));
-        rows.push(row("Удача", signed(Math.sqrt(luck) * 0.006), "attributes/training", "good", luckParts));
+        rows.push(row("Удача", signed(Math.sqrt(luck) * 0.006), "attributes/luck", "good", luckParts));
     }
     addSource(rows, "technique", "breakthroughBonus", game.getTechBonus("breakthroughBonus"));
     addSource(rows, "artifact", "breakthroughBonus", game.getArtifactBonus("breakthroughBonus") * 0.01);
     const sectBonus = game.getSectPathBonus("breakthroughBonus");
-    if (sectBonus) rows.push(row(sect.name, signed(sectBonus), "dao/growth", sectBonus < 0 ? "bad" : "good"));
+    if (sectBonus) rows.push(row(sect.name, signed(sectBonus), "sects/" + sect.id, sectBonus < 0 ? "bad" : "good"));
     addSource(rows, "technique", "luck", game.getTechBonus("luck") * 0.01);
     addSource(rows, "formation", "breakthroughBonus", game.getFormationBonus("breakthroughBonus"));
-    if (body.breakthroughBonus) rows.push(row(bodyLabel, points(body.breakthroughBonus), "origins/bodies", "good"));
+    if (body.breakthroughBonus) rows.push(row(bodyLabel, points(body.breakthroughBonus), "origins/body-" + game.prestige.lastBody, "good"));
     const mastery = game.getGeniusMasteryBonus();
     if (mastery) {
         const skills = game.getMasteredSectTechniques()
-            .map(t => row(t.name, points(body.masteryBonus), "origins/stars", "good"));
-        rows.push(row(bodyLabel, points(mastery), "origins/stars", "good", skills));
+            .map(t => row(t.name, points(body.masteryBonus), "origins/genius", "good"));
+        rows.push(row(bodyLabel, points(mastery), "origins/genius", "good", skills));
     }
     if (game.flags.prophetic_dream) rows.push(row("Пророческий сон", "+5%", "breakthrough/chance", "good"));
     if (game.flags._pillBreakthroughBonus) rows.push(row("Духовная пилюля", signed(game.flags._pillBreakthroughBonus), "alchemy/pills", "good"));
@@ -180,6 +180,6 @@ function breakthroughTipRows(id) {
     if (chance === 0.01 + jade) rows.push(row("Минимум до подготовки", "1%", "breakthrough/chance"));
     if (jade) rows.push(row("Подготовка Нефрита", signed(jade), "sects/jade_purity", "good"));
     if (game.flags.flameVictory) rows.push(row("Победа над демоном", "+5%", "sects/crimson_flame", "good"));
-    if (chance === game.getEraBreakthroughCap()) rows.push(row("Предел эпохи", pct(chance), "eras/calendar"));
+    if (chance === game.getEraBreakthroughCap()) rows.push(row("Предел эпохи", pct(chance), "eras/cap"));
     return rows;
 }

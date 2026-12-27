@@ -79,8 +79,9 @@ const loreReader = (() => {
         history.replaceChildren();
         let life;
         const kind = { letter: "Письмо", parting: "Прощание", memorial: "Память", student: "Ученики",
-            spring: "Вечная Весна", demon: "Внутренний демон", adventure: "Приключение",
+            demon: "Внутренний демон", adventure: "Приключение",
             death: "Конец жизни", ascension: "Бессмертие", trace: "Прошлая жизнь", sect: "Секта" };
+        if (game.getSpringLevel(true)) kind.spring = "Вечная Весна";
         for (const row of game.prestige.personalHistory.slice().reverse()) {
             if (life !== row.life) {
                 life = row.life;

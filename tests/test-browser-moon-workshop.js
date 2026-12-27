@@ -38,15 +38,37 @@ const { chromium } = require('playwright');
                 switchTab('cultivation');
                 updateUI();
             });
-            await click(workshop.locator('summary'));
-            assert.equal(await batch('ascend').isDisabled(), true);
-            assert.match(await workshop.innerText(), /Вознести технику в Озере/);
+            assert.equal(await workshop.isVisible(), false);
+            assert.equal(await workshop.locator('[data-moon-order]').count(), 0);
             await page.evaluate(() => {
+                game.flags.moonAscended = true;
+                updateUI();
+            });
+            assert.equal(await workshop.isVisible(), false, 'Нет мест у Внешнего Ученика');
+            await page.evaluate(() => {
+                game.flags.moonAscended = false;
                 game.sect.contribution = 100000;
                 game._syncSectRank(false);
+                updateUI();
+            });
+            assert.equal(await workshop.isVisible(), false, 'Места есть, но нет изученных рецептов');
+            await page.evaluate(() => {
+                game.flags.moonAscended = true;
+                game.artifactDust = 0;
+                updateUI();
+            });
+            await click(workshop.locator('summary'));
+            assert.equal(await workshop.locator('[data-moon-order]').count(), 1);
+            assert.equal(await batch('ascend').isDisabled(), true);
+            assert.match(await workshop.innerText(), /Не хватает ресурсов/);
+            assert.match(await workshop.locator('.moon-shortage').innerText(), /пыли/);
+            assert.doesNotMatch(await workshop.innerHTML(), /Второе Дыхание|Бездну Демонов|Эликсир Постижения|Вознести технику в Озере/);
+            await page.evaluate(() => {
+                game.artifactDust = 10000;
                 Object.assign(game.flags, { moonAscended: true, moonTempered: true, moonSalvaged: 3, moonRuins: 3, moonAbyss: 3 });
                 updateUI();
             });
+            assert.equal(await batch('breath').isVisible(), true);
             assert.equal(await workshop.evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
         }
 
@@ -66,9 +88,21 @@ const { chromium } = require('playwright');
         console.log('PASS Два заказа на одну технику, цена с очисткой, выбор сохраняется при перерисовке');
 
         await click(batch('extract'));
+        await page.evaluate(() => {
+            game.sect.contribution = 0;
+            game._syncSectRank(false);
+            updateUI();
+        });
+        assert.match(await orders.innerText(), /Запечатано.*Экстракт Слияния/);
+        assert.equal(await workshop.locator('[data-moon-order]').count(), 0);
         await click(workshop.locator('#moon-open-extracts'));
         assert.match(await stock.innerText(), /Экстракт Слияния/);
         assert.doesNotMatch(await orders.innerText(), /Экстракт Слияния/);
+        await page.evaluate(() => {
+            game.sect.contribution = 100000;
+            game._syncSectRank(false);
+            updateUI();
+        });
         await click(batch('extract'));
         assert.equal(await workshop.locator('#moon-open-extracts').isDisabled(), true);
         await page.evaluate(() => switchTab('sect'));

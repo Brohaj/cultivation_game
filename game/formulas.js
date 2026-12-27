@@ -112,7 +112,7 @@ Object.assign(game, {
         // Нефритовые +2%, секретные +5%
         let milestoneBonus = 0;
         for (const mid of this.milestones) {
-            const m = MILESTONES.find(x => x.id === mid);
+            const m = MILESTONE_BY_ID.get(mid);
             if (!m) continue;
             if (m.tier === "jade") milestoneBonus += 0.02;
             else if (m.tier === "secret") milestoneBonus += 0.05;

@@ -85,6 +85,13 @@ h1 { font-weight: 500; font-size: clamp(32px, 3.1vw, 44px); color: #fff3da; }
 .copy h2 a:hover::after { content: "  #"; color: var(--dim); }
 section + section { margin-top: 24px; border-top: 1px solid var(--line); padding-top: 21px; }
 .copy p + p { margin-top: 10px; }
+.overline a { color: inherit; text-decoration: none; }
+.overline a:hover, aside a[aria-current] { color: var(--jade); }
+.copy details { margin-top: 12px; border-top: 1px solid var(--line); }
+.copy summary { padding: 10px 0 2px; color: var(--jade); cursor: pointer; font-weight: 500; }
+.copy summary:hover, .copy details[open] > summary { color: var(--gold); }
+.copy summary + p { margin-top: 9px; }
+.copy section > a { display: inline-block; margin-top: 12px; }
 aside { align-self: start; position: sticky; top: calc(var(--mast) + 22px); border-left: 1px solid #39504b; padding: 2px 0 0 19px; }
 aside nav + nav { margin-top: 26px; }
 aside a { color: #aebfb9; font-size: 13px; margin-top: 10px; }

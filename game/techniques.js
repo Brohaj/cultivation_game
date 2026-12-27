@@ -187,15 +187,16 @@ Object.assign(game, {
         return this.isSoulTainted() ? Math.max(1, slots - 1) : slots;
     },
 
-    equipTechnique(techId) {
+    equipTechnique(techId, slot = this.equippedTechniques.length) {
         if (this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return false;
         if (!this.hasTechnique(techId)) return false;
         if (this.isTechEquipped(techId)) return false;
         if (this.equippedTechniques.length >= this.getMaxTechSlots()) return false;
-        this.equippedTechniques.push(techId);
+        this.equippedTechniques.splice(slot, 0, techId);
         if (this.flags.secondBreath) this.syncSecondBreath();
         const tech = TECHNIQUES.find(t => t.id === techId);
         if (tech && tech.effects.timeSpeed) this.refreshTimers();
+        this.checkPowerMilestones();
         return true;
     },
 
@@ -211,6 +212,25 @@ Object.assign(game, {
         const tech = TECHNIQUES.find(t => t.id === techId);
         if (tech && tech.effects.timeSpeed) this.refreshTimers();
         return true;
+    },
+
+    // Перестановка внутри практики не прерывает обучение. При замене
+    // проверяем обе техники до снятия, чтобы отмена не затрагивала опыт.
+    moveTechnique(id, toPractice, target = null) {
+        if (this.gameOver || this.pendingRebirth || this.flags.abyssDemonChoice === "pending") return false;
+        if (!this.hasTechnique(id) || id === target) return false;
+        const equipped = this.equippedTechniques;
+        const from = equipped.indexOf(id);
+        if (!toPractice) return from !== -1 && this.unequipTechnique(id);
+        if (!target) return from === -1 && this.equipTechnique(id);
+        const to = equipped.indexOf(target);
+        if (to < 0 || !this.hasTechnique(target)) return false;
+        if (from >= 0) {
+            [equipped[from], equipped[to]] = [target, id];
+            return true;
+        }
+        if (equipped.length > this.getMaxTechSlots()) return false;
+        return this.unequipTechnique(target) && this.equipTechnique(id, to);
     },
 
     learnTechnique(techId) {
@@ -230,6 +250,7 @@ Object.assign(game, {
             if (this.flags.secondBreath) this.syncSecondBreath();
         }
         if (tech.effects.timeSpeed && this.isTechEquipped(techId)) this.refreshTimers();
+        this.checkMilestonesById("first_technique", "three_techniques", "five_techniques", "ten_techniques");
         return true;
     },
 

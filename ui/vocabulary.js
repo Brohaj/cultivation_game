@@ -48,8 +48,6 @@ window.V2_HELP = {
         V2_HELP.techniqueLore[technique.id] = technique.description;
         const effects = Object.keys(technique.effects || {}).map(key => descriptions[key]).filter(Boolean);
         if (effects.length) technique.description = `${effects.join(". ")}.`;
-        const condition = V2_HELP.techniqueConditions[technique.id];
-        if (condition) technique.description += ` С Золотого Ядра открывается дополнительный эффект. ${condition.effect}`;
         V2_HELP.techniqueDescriptions[technique.id] = technique.description;
     }
 

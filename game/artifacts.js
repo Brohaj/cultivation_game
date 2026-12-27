@@ -114,6 +114,7 @@ Object.assign(game, {
         const tierData = ARTIFACT_TIERS[artifact.tier];
         const important = forHuntTrophy || ARTIFACT_TIER_ORDER.indexOf(artifact.tier) >= ARTIFACT_TIER_ORDER.indexOf("rare");
         addLog(`Получен артефакт: ${artifact.name} (${tierData.name})`, "reward", { important });
+        this.checkMilestonesById("first_artifact", "artifact_rare", "artifact_epic", "artifact_legendary", "artifact_divine");
         return true;
     },
 
@@ -142,6 +143,8 @@ Object.assign(game, {
         this.equippedArtifacts[artifact.slot] = artifact;
         if (this.flags.secondBreath) this.syncSecondBreath();
         addLog(`Экипирован: ${artifact.name}`, "system");
+        this.checkMilestonesById("full_equipment", "four_tri");
+        this.checkPowerMilestones();
         if (artifact.effects.timeSpeed || (current && current.effects.timeSpeed)) this.refreshTimers();
         return true;
     },
@@ -220,6 +223,8 @@ Object.assign(game, {
             this.enhanceFailstacks = 0;
             this.scrollFailstacksApplied = 0;
             addLog(`\u2728 Заточка успешна! ${artifact.name} +${artifact.enhance}`, "breakthrough");
+            this.checkMilestonesById("artifact_enhance_5", "artifact_enhance_10");
+            this.checkPowerMilestones();
             if (artifact.effects.timeSpeed) this.refreshTimers();
             saveGame();
             return { success: true, level: artifact.enhance };
@@ -227,6 +232,7 @@ Object.assign(game, {
             // ПРОВАЛ — свитки НЕ пропадают, только обычные фейлстаки растут
             this.enhanceFailstacks++;
             addLog(`Заточка провалилась! Воля Дао: ${this.enhanceFailstacks}`, "danger");
+            this.checkMilestonesById("failstacks_30");
 
             // Даунгрейд (если не защищён кронкой)
             if (!useCrone || row.croneStones === 0) {
@@ -332,6 +338,8 @@ Object.assign(game, {
 
         const newName = TRANSCEND_NAMES[keep.transcend];
         addLog(`\u2728 Слияние успешно! ${keep.name} → ${newName}!`, "breakthrough");
+        this.checkMilestonesById("artifact_transcend", "artifact_tri", "four_tri");
+        this.checkPowerMilestones();
         this.refreshTimers();
         saveGame();
         updateUI();
@@ -593,6 +601,7 @@ Object.assign(game, {
         } else {
             addLog(`\u2728 Техника «${tech.name}» вознесена! [${tierLabel}]`, "breakthrough");
         }
+        this.checkMilestonesById("tech_divine");
         saveGame();
         return true;
     },

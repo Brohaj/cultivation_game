@@ -41,6 +41,10 @@ test('У пяти школ разные улики, свидетели и пос
             const text = ctx.run(`log.length = 0; game.executeEvent(crisis(${step}));
                 log.slice(1).find(e => e.type === '${step === 3 ? 'danger' : 'reward'}').text`);
             scenes[step - 1].add(text);
+            const scene = ctx.run("log.map(e => e.text).join(' ')");
+            if (step < 3) assert.doesNotMatch(scene, /(?<!\p{L})Лю(?!\p{L})/u, school);
+            if (step === 3) assert.match(scene, /старейшина Лю/, school);
+            if (school === 'crimson_flame' && step === 2) assert.match(text, /места для засад.*дни выхода/);
             if (school === 'abyss_cult' && step === 2) assert.match(text, /имена учеников.*крал ци/);
         }
         assert.equal(ctx.run('game.flags.sect_crisis_step'), 99);

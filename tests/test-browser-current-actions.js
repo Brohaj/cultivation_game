@@ -42,10 +42,38 @@ const {chromium} = require('playwright');
         const row = () => page.locator('.pill-row').first();
         const action = code => page.locator(`button[onclick="${code}"]`);
 
-        await check('Количество 10: приём и очистка списывают ровно выбранное число рецептов',async () => {
+        await check('До прорыва берёт только выбранный вид и пересчитывает количество при нажатии',async () => {
+            await fresh();
+            await page.evaluate(() => {
+                game.pills=3; game.refinedPills=12; game.spiritualPills=20; game.heavenlyPills=5;
+                game.qi=game.qiNeeded()-15500; updateUI();
+            });
+            const use = page.locator('#pill-table .btn-pill');
+            assert.equal(await page.locator('#v2-pill-amount').inputValue(), 'breakthrough');
+            assert.deepEqual(await use.allInnerTexts(), ['Принять ×3','Принять ×4','Принять ×1','Принять ×1']);
+            await clickAcrossRefresh(use.first(),'updateTickUI');
+            assert.deepEqual(await page.evaluate(()=>[game.pills,game.refinedPills,game.qiNeeded()-game.qi]),[0,12,14000]);
+            assert.equal(await use.nth(1).innerText(),'Принять ×3');
+            await page.evaluate(()=>{game.addQi(4000);updateTickUI();});
+            assert.equal(await use.nth(1).innerText(),'Принять ×2');
+            const box = await use.nth(1).boundingBox();
+            await page.mouse.move(box.x+8,box.y+8);
+            await page.mouse.down();
+            await page.evaluate(()=>{game.addQi(5000);updateTickUI();});
+            await page.mouse.up();
+            await page.waitForFunction(()=>game.qi===game.qiNeeded() && !document.querySelector('#pill-table .btn-pill:enabled'));
+            assert.deepEqual(await page.evaluate(()=>[game.refinedPills,game.spiritualPills,game.heavenlyPills]),[11,20,5]);
+            assert.equal(await page.locator('#pill-table .btn-pill:enabled').count(),0);
+            await page.locator('#v2-pill-amount').selectOption('1');
+            assert.ok(await use.nth(2).isEnabled());
+            assert.ok(await use.nth(3).isEnabled());
+        });
+        await check('Количество приёма и очистки меняется независимо',async () => {
             await fresh();
             await page.evaluate(() => {game.pills=110; game.refinedPills=0; updateUI();});
             await page.locator('#v2-pill-amount').selectOption('10');
+            assert.equal(await page.locator('#v2-refine-amount').inputValue(),'1');
+            await page.locator('#v2-refine-amount').selectOption('10');
             assert.equal(await row().locator('.pill-count').innerText(),'110 шт.');
             const before=await page.evaluate(() => ({gain:game.getPillQi(1),dust:game.artifactDust,
                 count:game.getRefineCount(),cost:game.getRefineCost(1)}));
@@ -67,7 +95,8 @@ const {chromium} = require('playwright');
 
         await check('Запас пилюль виден рядом с действиями на ПК и телефоне, в том числе после последней пилюли',async () => {
             await fresh();
-            await page.evaluate(() => { game.pills=1; window.v2PillAmount=1; updateUI(); });
+            await page.locator('#v2-pill-amount').selectOption('1');
+            await page.evaluate(() => { game.pills=1; updateUI(); });
             const stock=page.getByRole('group',{name:'Пилюля ци'}).locator('.pill-count');
             await clickAcrossRefresh(row().getByRole('button',{name:'Принять',exact:true}));
             assert.equal(await stock.isVisible(),true);
@@ -76,9 +105,10 @@ const {chromium} = require('playwright');
             await page.evaluate(() => {
                 game.pills=123456; game.refinedPills=12; game.spiritualPills=4; game.heavenlyPills=1;
                 game.prestige.lastBody='alchemist_heir'; game.prestige.bodyAscensions.alchemist_heir=3;
-                game._autoRefineEnabled=false; window.v2PillAmount=100;
+                game._autoRefineEnabled=false;
                 updateTickUI();
             });
+            await page.locator('#v2-pill-amount').selectOption('100');
             assert.deepEqual(await page.locator('#pill-table .pill-count').allInnerTexts(),
                 ['123456 шт.', '12 шт.', '4 шт.', '1 шт.']);
             assert.equal(await row().getByRole('button',{name:'Принять',exact:true}).isEnabled(),true);
@@ -185,10 +215,13 @@ const {chromium} = require('playwright');
             });
             await clickAcrossRefresh(action("acceptAdventureUI('lost_caravan')"));
             await page.evaluate(() => switchTab('expeditions'));
-            assert.match(await page.locator('#expeditions-list').innerText(),/завершите приключение/i);
+            const back = page.locator('#expeditions-list').getByRole('button',{name:/Вернуться к приключению/});
+            assert.ok(await back.isVisible());
             assert.equal(await page.locator('button[onclick^="startExpeditionUI"]').count(),0);
             assert.equal(await page.locator('#expedition-badge').isVisible(),false);
-            await page.evaluate(() => {game.abandonAdventure(0); updateUI();});
+            await clickAcrossRefresh(back);
+            assert.ok(await page.locator('#adventure-card-lost_caravan').isVisible());
+            await page.evaluate(() => {game.abandonAdventure(0); switchTab('expeditions'); updateUI();});
             assert.ok(await action("startExpeditionUI('spirit_forest')").isEnabled());
         });
 

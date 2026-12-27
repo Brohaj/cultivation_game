@@ -1,7 +1,18 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Путь Культиватора · 0.8</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui/theme.css"><link rel="stylesheet" href="ui/sect.css"><link rel="stylesheet" href="ui/expeditions.css"><link rel="stylesheet" href="ui/artifacts.css"><link rel="stylesheet" href="ui/pills.css"><link rel="stylesheet" href="ui/formations.css"><link rel="stylesheet" href="ui/scenery-base.css"><link rel="stylesheet" href="ui/scenery.css"><link rel="stylesheet" href="ui/disciples.css"><link rel="stylesheet" href="ui/lore.css">
-<link rel="stylesheet" href="ui/layouts.css"><link rel="stylesheet" href="ui/layout-sect.css"></head>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Путь Культиватора · 0.81</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="ui/theme.css"><link rel="stylesheet" href="ui/sect.css"><link rel="stylesheet" href="ui/expeditions.css"><link rel="stylesheet" href="ui/artifacts.css"><link rel="stylesheet" href="ui/pills.css"><link rel="stylesheet" href="ui/formations.css"><link rel="stylesheet" href="ui/scenery-base.css"><link rel="stylesheet" href="ui/scenery.css"><link rel="stylesheet" href="ui/disciples.css"><link rel="stylesheet" href="ui/lore.css">
+<link rel="stylesheet" href="ui/layouts.css"><link rel="stylesheet" href="ui/layout-sect.css"><link rel="stylesheet" href="ui/techniques.css"></head>
 <body class="ui-v2">
+    <dialog id="leave-sect-confirm" class="modal" aria-labelledby="leave-sect-title" aria-describedby="leave-sect-rule leave-sect-losses" oncancel="cancelLeaveSect()">
+        <span id="leave-sect-school" class="v2-eyebrow"></span>
+        <h2 id="leave-sect-title">Предать секту?</h2>
+        <p id="leave-sect-rule">Сменить школу можно раз за жизнь. Вернуться до перерождения нельзя.</p>
+        <div id="leave-sect-losses"></div>
+        <div class="sect-leave-actions">
+            <a class="pavilion-link" href="wiki.html#sects/leave" target="_blank" rel="noopener">Подробнее</a>
+            <button type="button" class="btn btn-small btn-danger-btn" onclick="confirmLeaveSect()">Предать секту</button>
+            <button type="button" class="btn btn-small btn-secondary" onclick="cancelLeaveSect()" autofocus>Отмена</button>
+        </div>
+    </dialog>
     <dialog id="abyss-choice" class="modal" aria-labelledby="abyss-title" aria-describedby="abyss-context" oncancel="event.preventDefault()">
         <span id="abyss-school" class="v2-eyebrow">Культ Бездны · один выбор за жизнь</span>
         <h2 id="abyss-title" tabindex="-1" autofocus>Внутренний демон</h2>
@@ -68,9 +79,9 @@
 <div id="essence-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Эссенция</span><span id="dao-essence" class="stat-value">—</span><span id="v2-tip-essence" class="stat-tip"></span></div>
 <div id="dust-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Пыль артефактов</span><span id="artifact-dust" class="stat-value">—</span><span id="v2-tip-dust" class="stat-tip"></span></div>
 <div id="scrolls-row" style="display:none" class="stat stat-with-tip"><span class="stat-label">Свитки заточки</span><span id="dao-scrolls" class="stat-value">—</span><span id="v2-tip-scrolls" class="stat-tip"></span></div>
-<div id="v2-refined-stock-row" class="stat" hidden><span class="stat-label">Очищенные пилюли</span><span id="v2-refined-stock" class="stat-value">0</span></div>
-<div id="v2-spiritual-stock-row" class="stat" hidden><span class="stat-label">Духовные пилюли</span><span id="v2-spiritual-stock" class="stat-value">0</span></div>
-<div id="v2-heavenly-stock-row" class="stat" hidden><span class="stat-label">Небесные пилюли</span><span id="v2-heavenly-stock" class="stat-value">0</span></div>
+<div id="v2-refined-stock-row" class="stat stat-with-tip" hidden><span class="stat-label">Очищенные пилюли</span><span id="v2-refined-stock" class="stat-value">0</span><span id="v2-tip-refined" class="stat-tip"></span></div>
+<div id="v2-spiritual-stock-row" class="stat stat-with-tip" hidden><span class="stat-label">Духовные пилюли</span><span id="v2-spiritual-stock" class="stat-value">0</span><span id="v2-tip-spiritual" class="stat-tip"></span></div>
+<div id="v2-heavenly-stock-row" class="stat stat-with-tip" hidden><span class="stat-label">Небесные пилюли</span><span id="v2-heavenly-stock" class="stat-value">0</span><span id="v2-tip-heavenly" class="stat-tip"></span></div>
 </section>
 <details class="v2-details v2-profile-details"><summary>Сведения о герое</summary><div class="v2-details-body"><div class="stat stat-with-tip"><span class="stat-label">Тело</span><span id="body-name" class="stat-value">—</span><span id="tip-body" class="stat-tip"></span></div>
 <div class="stat stat-with-tip"><span class="stat-label">Духовный корень</span><span id="spiritual-root" class="stat-value">—</span><span id="tip-root" class="stat-tip"></span></div>
@@ -106,7 +117,7 @@
 <main class="panel center-panel"><nav class="tabs" aria-label="Игровые занятия"><button class="tab-btn active" data-tab="cultivation" id="tab-btn-cultivation" aria-current="page">Культивация <span id="breakthrough-badge" class="tab-badge" style="display:none">Готово</span></button>
 <button class="tab-btn" data-tab="sect" id="tab-btn-sect" style="display:none">Секта <span id="sect-mission-badge" class="tab-badge" style="display:none"></span></button>
 <button class="tab-btn" data-tab="expeditions" id="tab-btn-expeditions" style="display:none">Походы <span id="expedition-badge" class="tab-badge" style="display:none"></span></button>
-<button class="tab-btn" data-tab="adventures" id="tab-btn-adventures" style="display:none">Приключения <span id="adv-badge" class="badge" style="display:none">0</span></button>
+<button class="tab-btn" data-tab="adventures" id="tab-btn-adventures" style="display:none">Приключения <span id="adventure-progress-badge" class="tab-badge" hidden></span><span id="adv-badge" class="badge" style="display:none">0</span></button>
 <button class="tab-btn" data-tab="artifacts" id="tab-btn-artifacts" style="display:none">Артефакты <span id="art-count" class="badge">0/4</span></button>
 <button class="tab-btn" data-tab="techniques" id="tab-btn-techniques" style="display:none">Техники <span id="tech-count" class="badge">0</span></button></nav>
 <div id="tab-cultivation" class="tab-content active"><div id="practice-plan-panel" class="karma-path-tool" style="display:none"></div>
@@ -125,6 +136,10 @@
                                 <div class="stat-progress-speed" id="stat-progress-speed"></div>
                                 <div class="stat-progress-breakdown" id="stat-progress-breakdown"></div>
                             </div>
+                            <div id="v2-qi-overview" class="v2-qi-overview" hidden>
+                                <span id="v2-qi-overview-text">Запас ци<span class="v2-qi-purpose"> для прорыва</span>: <span id="v2-qi-amount"></span></span>
+                                <span class="v2-qi-track"><span id="v2-qi-overview-bar"></span></span>
+                            </div>
                         </div>
                         <div id="dao-bar-section" class="dao-bar-section stat-with-tip" style="display:none" tabindex="0" role="group" aria-labelledby="dao-level dao-requirement">
                             <span id="tip-dao-bar" class="stat-tip dao-bar-tip"></span>
@@ -136,7 +151,6 @@
                             <div id="dao-desc" class="dao-desc"></div>
                         </div>
 
-                        <div id="breakthrough-guide" class="breakthrough-guide" style="display:none"></div>
                     </div>
 
                     <div class="actions">
@@ -173,15 +187,25 @@
 </dialog>
 <p id="v2-breakthrough-risk" class="v2-action-warning stat-with-tip" tabindex="0" data-tip-source="tip-failure" style="display:none"></p>
 <span class="stat-tip" id="tip-failure"></span>
-<div id="v2-qi-overview" class="v2-qi-overview" hidden><span id="v2-qi-overview-text"></span><span class="v2-qi-track"><span id="v2-qi-overview-bar"></span></span></div>
 </section>
 <section class="activities-section"><div class="v2-section-heading"><h3>Чем заняться</h3><span id="v2-current-activity" class="v2-muted"></span></div><div id="activities-list" class="activities-list"><button type="button" class="activity-row active" data-activity="meditation" onclick="game.setActivity('meditation')" title="Накапливает ци." aria-pressed="true"><span class="activity-header"><span class="activity-name">Медитация</span><span class="activity-info" id="activity-info-meditation">Накопление ци</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-meditation"></span></span></button>
 <button type="button" class="activity-row" data-activity="body" onclick="game.setActivity('body')" title="Сила повышает боевую мощь и ускоряет медитацию." aria-pressed="false"><span class="activity-header"><span class="activity-name">Тренировка силы</span><span class="activity-info" id="activity-info-body">Сила</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-body"></span></span></button>
 <button type="button" class="activity-row" data-activity="dao" onclick="game.setActivity('dao')" title="Ускоряет медитацию и обучение техник." aria-pressed="false"><span class="activity-header"><span class="activity-name">Развитие духа</span><span class="activity-info" id="activity-info-dao">Дух</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-dao"></span></span></button>
 <button type="button" class="activity-row" data-activity="fate" id="activity-fate" style="display:none" onclick="game.setActivity('fate')" title="Удача повышает шанс прорыва и улучшает добычу." aria-pressed="false"><span class="activity-header"><span class="activity-name">Испытание судьбы</span><span class="activity-info" id="activity-info-fate">Удача</span></span><span class="activity-bar-container"><span class="activity-bar" id="activity-bar-fate"></span></span></button>
-</div><p id="v2-activity-help" class="v2-inline-help" hidden></p></section>
+</div></section>
 <section id="v2-supplies" class="v2-supplies" hidden>
-  <div class="v2-section-heading"><h3>Пилюли</h3><span class="v2-muted">Быстрый запас ци</span></div>
+  <div class="v2-section-heading v2-pill-toolbar">
+    <h3>Пилюли</h3>
+    <select id="v2-pill-amount" aria-label="Приём пилюль" onchange="updateTickUI()">
+      <option value="breakthrough" selected>До прорыва</option>
+      <option value="1">По одной</option>
+      <option value="10">По 10</option>
+      <option value="100">По 100</option>
+    </select>
+    <label>Очистка <select id="v2-refine-amount" aria-label="Количество очисток" onchange="updateTickUI()">
+      <option value="1">×1</option><option value="10">×10</option><option value="100">×100</option>
+    </select></label>
+  </div>
   <div class="pill-table" id="pill-table"></div>
   <details id="moon-workshop" class="moon-recipes" hidden>
     <summary></summary>
@@ -307,7 +331,7 @@
 </aside>
 </div>
 
-<footer class="v2-footer"><span>Путь Культиватора · v0.8</span></footer>
+<footer class="v2-footer"><span>Путь Культиватора · v0.81</span></footer>
 </div>
 <dialog id="lore-book" aria-labelledby="lore-title">
     <nav aria-label="Разделы Летописи">
@@ -409,6 +433,7 @@
     <script src="ui/moon.js"></script>
     <script src="ui/update.js"></script>
     <script src="ui/tabs.js"></script>
+    <script src="ui/technique-cards.js"></script>
     <script src="ui/karma-paths.js"></script>
     <script src="ui/artifacts.js"></script>
     <script src="ui/formations.js"></script>

@@ -264,7 +264,7 @@ test('UI показывает зачёт и блокировку следующ�
     const ready = render();
     assert.match(ready, /Всего перерождений: 2/);
     assert.match(ready, /Зачётных жизней: 3/);
-    assert.match(ready, /при старте на Ядре или выше нужен хотя бы один успешный прорыв/i);
+    assert.doesNotMatch(ready, /для зачёта достигните|при старте на Ядре|требования к ступени/i);
     assert.doesNotMatch(button(ready), /disabled/);
     assert.equal(ctx.run("game.ascendBody('alchemist_heir')"), true);
     const locked = render();

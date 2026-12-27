@@ -1,5 +1,6 @@
 /* Оба варианта включаются только на ПК. В узком окне остаётся обычная игра. */
 .layout-mark { display: none; }
+body:not([data-layout]) :is(#expedition-badge.expedition-progress, #adventure-progress-badge) { display: none; }
 .ui-v2 .layout-picker {
     display: inline-flex; gap: 7px; align-items: center; margin-right: 6px;
     color: var(--v2-muted); font-size: 12px;
@@ -78,6 +79,10 @@ body[data-layout] {
         font-variant-numeric: tabular-nums; margin-left: auto;
         white-space: normal; text-align: center; font-size: 11px; line-height: 1.25;
         color: #d4dfdc; background: #ffffff10;
+    }
+    & .tabs #adventure-progress-badge:not([hidden]) + #adv-badge { display: none; }
+    & .tabs :is(#expedition-badge.expedition-progress, #adventure-progress-badge) {
+        color: var(--v2-gold); font-size: 12px; font-weight: 600; white-space: nowrap;
     }
     & .tab-btn:focus-visible, & .activity-row:focus-visible { outline-offset: -2px; }
     & .center-panel {
@@ -282,11 +287,6 @@ body[data-layout] {
     }
     & #formations-section h3 { padding-top: 8px; margin-bottom: 6px; }
     & .v2-supplies, & .formations-section { margin: 0; }
-    & .tech-card { margin-bottom: 0; min-width: 0; }
-    & .tech-unequipped { opacity: 1; }
-    & .tech-row-meta { max-width: 100%; }
-    & .tech-card.tech-unequipped .tech-name { color: #d7dddb; }
-    & .techniques-list { gap: 8px; }
     & .v2-tech-lore { color: #b6c8c0; }
     & .ascend-locked, & .adventure-step { color: var(--v2-muted); }
     & .adventure-choice-btn { font-size: 13px; padding: 9px 11px; }
@@ -295,9 +295,7 @@ body[data-layout] {
     }
     & .adventure-choice-duration { color: var(--v2-gold); }
     & #expeditions-list .expedition-duration { color: #e6d3ac; }
-    & #expeditions-list .expedition-ascend-progress { color: #becbc6; }
     & #expeditions-list .v2-expedition-lore { color: #d7dfd1; }
-    & #expeditions-list .expedition-card.expedition-locked { opacity: .8; }
     & .tab-content.active :focus-visible { outline-offset: -2px; }
     & .stats-panel :focus-visible { outline: 2px solid var(--v2-jade); outline-offset: 0; }
     & .stats-panel #realm { filter: brightness(1.25); }
@@ -312,9 +310,6 @@ body[data-layout] {
 }
 @container play (min-width: 792px) {
     body[data-layout] {
-        & #techniques-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        & #techniques-list > :not(.tech-card) { grid-column: 1 / -1; }
-        & #techniques-list .tech-row-meta { flex-wrap: wrap; justify-content: flex-start; }
         & .activity-row { padding: 12px; }
         & .activity-name { font-size: 13px; }
         & .activity-info { font-size: 12px; }
@@ -362,7 +357,6 @@ body[data-layout] {
             & .v2-expedition-lore { margin: 0 0 5px; }
             & .v2-expedition-main-rewards { margin: 4px 0; line-height: 1.35; row-gap: 2px; }
             & .v2-expedition-artifact-preview { margin: 0; }
-            & .expedition-ascend-progress { margin: 0; }
             & .v2-expedition-footer { padding-top: 5px; }
         }
     }

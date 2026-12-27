@@ -185,6 +185,16 @@ Object.assign(game, {
         for (const m of MILESTONES) this._checkMilestone(m);
     },
 
+    // Условие может исчезнуть до следующего тика, например при заточке
+    // на паузе. Сразу проверяем затронутые цели без обхода всего каталога.
+    checkMilestonesById(...ids) {
+        for (const id of ids) this._checkMilestone(MILESTONE_BY_ID.get(id));
+    },
+
+    checkPowerMilestones() {
+        this.checkMilestonesById("combat_power_50", "combat_power_200", "combat_power_500");
+    },
+
     _checkMilestone(m) {
         if (this.milestones.includes(m.id) || !m.check(this)) return;
         this.milestones.push(m.id);

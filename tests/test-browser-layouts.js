@@ -68,6 +68,11 @@ const mobile = { width: 390, height: 844 };
             assert.equal(await page.locator('.tab-content.active').getAttribute('id'), 'tab-' + id);
             assert.ok(await page.locator('#tab-' + id).isVisible());
             await widthFits(id);
+            if (id === 'expeditions') {
+                const list = page.locator('#expeditions-list');
+                assert.doesNotMatch(await list.innerText(), /\?{3}|откроется на ступени|успешных походов|автопрактик|Опытный странник|в пути тренировку/i);
+                assert.equal(await list.locator('.expedition-locked,.expedition-ascend-progress,.v2-section-intro').count(), 0);
+            }
             if (await page.locator('body').getAttribute('data-layout')) {
                 const pane = page.locator('#tab-' + id);
                 assert.ok(await pane.evaluate(el => el.scrollWidth <= el.clientWidth + 1), id + ' шире панели');
@@ -240,6 +245,82 @@ const mobile = { width: 390, height: 844 };
             }
         }
         console.log('PASS Практика, пилюли и формации при открытом расписании');
+        const tripBadge = page.locator('#tab-btn-expeditions #expedition-badge');
+        await page.evaluate(() => {
+            game.activeAdventures = [];
+            game.stones = 5000;
+            game._autoExpeditionEnabled = false;
+            updateUI();
+        });
+        assert.equal(await tripBadge.innerText(), '!');
+        assert.ok(await page.evaluate(() => game.startExpedition('spirit_forest')));
+        assert.ok(await tripBadge.isVisible());
+        assert.equal(await tripBadge.innerText(), '0%');
+        const halfway = await page.evaluate(() => {
+            game.years += Math.floor(game.getAdjustedExpeditionDuration() / 2);
+            updateTickUI();
+            return (game.getExpeditionProgress() * 100).toFixed(0) + '%';
+        });
+        assert.notEqual(halfway, '0%');
+        assert.equal(await tripBadge.innerText(), halfway);
+        for (const style of ['classic', 'jade', 'moon']) {
+            await header.selectOption(style);
+            await layout(style);
+            assert.equal(await tripBadge.isVisible(), style !== 'classic');
+            if (style !== 'classic') {
+                assert.equal(await tripBadge.innerText(), halfway);
+                assert.ok(await tripBadge.evaluate(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth));
+            }
+        }
+        await openTab('expeditions', false);
+        assert.ok((await page.locator('.expedition-bar-text').innerText()).startsWith(halfway));
+        await page.evaluate(() => {
+            game.years = game.expedition.startYear + game.getAdjustedExpeditionDuration();
+            game._paused = false;
+            game.tickExpedition();
+        });
+        assert.equal(await tripBadge.innerText(), '!');
+        console.log('PASS Процент похода виден в Нефрите и Луне до возвращения героя');
+        const adventureProgress = page.locator('#tab-btn-adventures #adventure-progress-badge');
+        const adventureCount = page.locator('#tab-btn-adventures #adv-badge');
+        await page.evaluate(() => {
+            game.stop();
+            game.completedAdventures = game.completedAdventures.filter(id => id !== 'crane_peak');
+            game.adventureRumors = [{ id: 'crane_peak', appearedYear: game.years }];
+            game.activeAdventures = [{
+                id: 'root_eater', currentStep: 0, flags: {}, awaitingChoice: true,
+                completedSteps: [], stepStartYear: game.years, stepDuration: 0
+            }];
+            updateUI();
+        });
+        assert.equal(await adventureCount.innerText(), '2');
+        assert.equal(await adventureProgress.isVisible(), false);
+        assert.ok(await page.evaluate(() => game.chooseAdventureOption(0, 2)));
+        assert.equal(await adventureProgress.innerText(), '0%');
+        assert.equal(await adventureCount.isVisible(), false);
+        await page.evaluate(() => { game.years += 4; updateTickUI(); });
+        for (const style of ['classic', 'jade', 'moon']) {
+            await header.selectOption(style);
+            await layout(style);
+            assert.equal(await adventureCount.isVisible(), style === 'classic');
+            assert.equal(await adventureProgress.isVisible(), style !== 'classic');
+            const badge = style === 'classic' ? adventureCount : adventureProgress;
+            assert.equal(await badge.innerText(), style === 'classic' ? '1' : '40%');
+            assert.match(await badge.getAttribute('title'), /Слухи: 1/);
+            assert.ok(await badge.evaluate(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth));
+        }
+        await openTab('adventures', false);
+        const progressText = page.locator('.adventure-progress-text');
+        assert.match(await progressText.innerText(), /^40%/);
+        await page.evaluate(() => { game.years += 5; updateTickUI(); });
+        assert.equal(await adventureProgress.innerText(), '90%');
+        assert.match(await progressText.innerText(), /^90%/);
+        await page.evaluate(() => { game.years++; game.tickAdventures(); });
+        assert.equal(await adventureProgress.isVisible(), false);
+        assert.equal(await adventureCount.isVisible(), true);
+        assert.equal(await adventureCount.innerText(), '2');
+        assert.match(await page.locator('#v2-event-attention-text').innerText(), /Ожидают решения: 1/);
+        console.log('PASS Процент ожидания в приключении совпадает со шкалой и сменяется уведомлением о выборе');
         await header.selectOption('classic');
         await page.goto(index);
         await layout('classic');

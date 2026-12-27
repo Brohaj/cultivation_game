@@ -7,6 +7,7 @@
     min-height: 0;
     height: 100%;
     container-type: inline-size;
+    font-variant-numeric: tabular-nums;
 }
 .ui-v2 .art-tier-common { --artifact-tier: #888; }
 .ui-v2 .art-tier-uncommon { --artifact-tier: #4acc6a; }
@@ -25,11 +26,26 @@
     background: transparent;
     font-size: 12px;
 }
-.v2-artifact-currencies .currency-row { gap: 5px 13px; }
+.v2-artifact-currencies .currency-row { min-height: 28px; justify-content: center; gap: 5px 13px; }
+/* Без свитков первая неудача добавляет только строку состояния под сумкой. */
+.ui-v2 #artifacts-list .v2-artifact-currencies:not(:has(.btn-scroll, #v2-artifact-scroll-bonus:not([hidden]))) {
+    order: 1;
+    padding: 0;
+    border-bottom: 0;
+    border-top: 1px solid var(--v2-line);
+}
 .v2-artifact-currencies .currency-item { gap: 5px; }
 .v2-artifact-currencies .currency-icon { font-size: 16px; line-height: 1; font-weight: 600; }
-.v2-artifact-type-icon { display: inline-block; min-width: 17px; font-size: 16px; line-height: 1; vertical-align: -1px; }
-.v2-artifact-currencies .btn { min-height: 28px; padding: 3px 8px; }
+.v2-artifact-type-icon { display: inline-block; width: 20px; flex: none; text-align: center; font-size: 16px; line-height: 1; vertical-align: -1px; }
+.v2-artifact-currencies .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; padding: 3px 8px; }
+@container (min-width: 430px) {
+    .v2-artifact-currencies .currency-row:has(.btn-scroll) {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+    }
+    .v2-artifact-currencies .currency-item { justify-self: end; }
+    .v2-artifact-currencies .btn-scroll { grid-column: 2; }
+}
 .v2-artifact-scroll-count, .v2-artifact-ring { color: var(--v2-muted); font-size: 11px; }
 .ui-v2 #artifacts-list .v2-artifact-loadout {
     flex: 0 0 auto;
@@ -56,15 +72,21 @@
 button.v2-artifact-slot { cursor: pointer; }
 .ui-v2 #artifacts-list .v2-artifact-slot .artifact-slot-label { font-size: 10px; color: var(--v2-muted); }
 .ui-v2 #artifacts-list .v2-artifact-slot .artifact-name {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
     margin: 0;
     color: var(--artifact-tier);
     font-size: 12px;
     line-height: 1.5;
 }
-.ui-v2 #artifacts-list .v2-artifact-slot .artifact-empty { padding: 0; font-size: 11px; text-align: left; }
+.ui-v2 #artifacts-list :is(.v2-artifact-slot .artifact-name, .artrow-name, .v2-artifact-replacement > span) {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+    white-space: nowrap;
+}
+.v2-artifact-name-text { overflow: hidden; text-overflow: ellipsis; }
+.ui-v2 #artifacts-list :is(.enhance-badge, .transcend-badge) { margin: 0; white-space: nowrap; }
+.ui-v2 #artifacts-list .v2-artifact-slot .artifact-empty { padding: 0; font-size: 11px; line-height: 18px; text-align: left; }
 .v2-artifact-workspace {
     flex: 1;
     display: grid;
@@ -93,12 +115,13 @@ button.v2-artifact-slot { cursor: pointer; }
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+    scrollbar-gutter: stable;
     gap: 2px;
     padding-right: 3px;
 }
 .ui-v2 #artifacts-list .artifact-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     flex-shrink: 0;
     min-width: 0;
     min-height: 44px;
@@ -114,31 +137,59 @@ button.v2-artifact-slot { cursor: pointer; }
 }
 .ui-v2 #artifacts-list .artifact-row:hover { background: #223438; }
 .ui-v2 #artifacts-list .artifact-row-selected { background: #253c35; border-color: #81ad96; border-left-color: var(--artifact-tier); box-shadow: none; }
-.ui-v2 #artifacts-list .artrow-name { grid-column: 1; grid-row: 1; flex: 1; min-width: 0; color: var(--artifact-tier); font-weight: 600; }
-.ui-v2 #artifacts-list .artrow-effects { display: block; grid-column: 1 / -1; grid-row: 2; color: #b9dac8; text-align: left; font-size: 11px; line-height: 1.4; }
-.ui-v2 #artifacts-list .artrow-tier { grid-column: 3; grid-row: 1; color: var(--artifact-tier); opacity: 1; font-size: 11px; }
-.artrow-state { grid-column: 2; grid-row: 1; flex-shrink: 0; font-size: 10px; color: #a4d1b5; }
+.ui-v2 #artifacts-list .artrow-name { grid-column: 1; grid-row: 1; min-width: 0; color: var(--artifact-tier); font-weight: 600; }
+.ui-v2 #artifacts-list .artrow-effects {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    text-align: center;
+    white-space: normal;
+    color: #b9dac8;
+    font-size: 11px;
+    line-height: 1.4;
+}
+.artrow-meta { display: grid; grid-column: -2; grid-row: 1; grid-template-columns: 34px 80px; gap: 4px; align-items: center; }
+.ui-v2 #artifacts-list .artrow-tier { grid-column: 2; text-align: right; color: var(--artifact-tier); opacity: 1; font-size: 11px; }
+.artrow-state { text-align: center; font-size: 10px; color: #a4d1b5; }
 .artrow-state:empty { display: none; }
 .v2-art-effects-full { display: none; }
 .ui-v2 #artifacts-list .v2-artifact-forge {
     min-width: 0;
     min-height: 0;
     margin: 0;
-    padding: 11px;
+    padding: 11px 5px;
     border-color: var(--v2-line);
     background: #182629;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+    scrollbar-gutter: stable both-edges;
 }
-.ui-v2 #artifacts-list .forge-top { display: block; margin-bottom: 9px; }
-.ui-v2 #artifacts-list .forge-title { display: block; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-.v2-artifact-selected-name { color: var(--artifact-tier); }
-.ui-v2 #artifacts-list .forge-tier { display: block; color: var(--artifact-tier); font-size: 11px; margin-top: 3px; opacity: 1; }
-.ui-v2 #artifacts-list .forge-effects { margin: 7px 0; gap: 3px 8px; }
-.v2-artifact-replacement { margin: 4px 0 7px; color: var(--v2-muted); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
-.ui-v2 #artifacts-list .forge-effect { color: #b9dac8; font-size: 11px; line-height: 1.5; }
-.ui-v2 #artifacts-list .forge-actions { flex-wrap: wrap; gap: 6px; }
+/* Название и свойства занимают по одной или две строки. Положение кнопок
+   сохраняется при выборе другого предмета, длинный текст может вырасти. */
+.ui-v2 #artifacts-list .forge-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(36px, auto) minmax(18px, auto) auto;
+    gap: 4px;
+    text-align: center;
+    margin-bottom: 9px;
+}
+.ui-v2 #artifacts-list .forge-title { display: block; font-size: 13px; line-height: 19px; overflow-wrap: anywhere; }
+.v2-artifact-selected-name { display: block; min-height: 40px; align-content: center; color: var(--artifact-tier); text-wrap: balance; }
+.ui-v2 #artifacts-list .forge-tier { display: block; color: var(--artifact-tier); font-size: 11px; opacity: 1; }
+.ui-v2 #artifacts-list .forge-effects { display: grid; justify-items: center; gap: 3px; color: #b9dac8; font-size: 11px; line-height: 1.5; }
+.v2-artifact-replacement {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    color: var(--v2-muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+.forge-top:not(:has(.v2-artifact-replacement)) .forge-effects { grid-row: 2 / 4; }
+.ui-v2 #artifacts-list .forge-effect { color: inherit; font-size: inherit; text-wrap: balance; }
+.ui-v2 #artifacts-list .forge-actions { grid-row: 4; justify-content: center; flex-wrap: wrap; gap: 6px; }
 .ui-v2 #artifacts-list .forge-actions .btn { font-size: 11px; min-height: 30px; padding: 5px 9px; }
 .ui-v2 #artifacts-list .enhance-section { display: flex; flex-direction: column; align-items: stretch; gap: 9px; padding: 9px 0 0; background: transparent; border-top: 1px solid var(--v2-line); border-radius: 0; }
 .ui-v2 #artifacts-list .enhance-info { flex-direction: column; align-items: stretch; gap: 5px; font-size: 12px; line-height: 1.5; }
@@ -151,7 +202,7 @@ button.v2-artifact-slot { cursor: pointer; }
     .ui-v2 .enhance-buttons .btn:disabled { pointer-events: none; }
 }
 .ui-v2 #artifacts-list .enhance-max { font-size: 12px; text-align: left; color: var(--v2-muted); }
-.ui-v2 #artifacts-list .v2-artifact-preview { padding: 0; margin: 0; border: 0; font-size: 11px; line-height: 1.5; color: var(--v2-muted); }
+.ui-v2 #artifacts-list .v2-artifact-preview { padding: 0; margin: 0; border: 0; text-align: center; text-wrap: balance; font-size: 11px; line-height: 1.5; color: var(--v2-muted); }
 .ui-v2 #artifacts-list .fusion-section { padding: 9px 0 0; margin-top: 10px; background: transparent; border: 0; border-top: 1px solid var(--v2-line); border-radius: 0; }
 .ui-v2 #artifacts-list .fusion-header { font-size: 12px; color: #c7d9cc; margin-bottom: 5px; }
 .v2-fusion-choice { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--v2-muted); margin-top: 8px; }
@@ -179,18 +230,30 @@ button.v2-artifact-slot { cursor: pointer; }
     .ui-v2 #tab-artifacts.active { overflow: hidden; }
 }
 @container (min-width: 900px) {
-    .ui-v2 #artifacts-list .artifact-row { display: flex; min-height: 33px; padding: 6px 7px; gap: 6px; }
-    .ui-v2 #artifacts-list .artrow-effects { display: block; flex: 1; color: #b9dac8; font-size: 11px; }
+    .ui-v2 #artifacts-list .artifact-row {
+        grid-template-columns: minmax(0, 1fr) 40% minmax(0, 1fr);
+        min-height: 33px;
+        padding: 6px 7px;
+    }
+    .ui-v2 #artifacts-list .artrow-effects { grid-column: 2; grid-row: 1; }
+    .artrow-meta { justify-self: end; }
+}
+@container (min-width: 1080px) {
     .v2-art-effects-short { display: none; }
     .v2-art-effects-full { display: inline; }
 }
+@container (510px < width < 635px) or (width < 325px) {
+    .ui-v2 #artifacts-list .artifact-row { grid-template-columns: minmax(0, 1fr); }
+    .artrow-meta { grid-row: 2; grid-template-columns: auto auto; justify-content: space-between; }
+    .ui-v2 #artifacts-list .artrow-effects { grid-row: 3; }
+    .ui-v2 #artifacts-list .artrow-tier { grid-column: 1; grid-row: 1; }
+}
 @container (max-width: 510px) {
     .v2-artifact-workspace { display: flex; flex-direction: column; gap: 9px; overflow-y: auto; }
-    .v2-artifact-forge { order: -1; flex: 0 0 auto; max-height: 46dvh; }
+    .v2-artifact-forge { order: -1; flex: 0 0 46dvh; }
     .v2-artifact-inventory { flex: 1 0 200px; }
     .ui-v2 #artifacts-list .artifact-inv-list { max-height: 46dvh; }
     .ui-v2 #artifacts-list .v2-artifact-loadout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .ui-v2 #artifacts-list .artrow-tier { font-size: 11px; }
 }
 @media (max-width: 859px) {
     .ui-v2 #artifacts-list { height: auto; }

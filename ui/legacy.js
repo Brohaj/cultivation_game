@@ -45,7 +45,7 @@ function renderLegacyPreview(bodyId) {
         parts.push(`<p id="legacy-moon">Лунное Озеро · ${t.moon.map(batch => escape(moonBatchName(batch))).join(", ")}.
             Только на следующую жизнь.${breath ? " Второе Дыхание займёт ячейку сокровища." : ""}</p>`);
     } else if (game.sect?.id === "moon_lake" && game.getMoonWorkshop().sealed.length) {
-        parts.push("<p>Запечатанные партии Озера пропадут. Для передачи припасов нужно достичь Золотого Ядра. При старте с Ядра или выше нужен хотя бы один прорыв.</p>");
+        parts.push("<p>Запечатанные партии Озера пропадут.</p>");
     }
     if (t.options.length) {
         const id = t.legacy.trainingId || t.legacy.familiarId;
@@ -83,7 +83,6 @@ function renderLegacyPreview(bodyId) {
             <span>Сначала сохранить броню с долголетием «${names([gear.armor])}». Она займёт одно место в Памяти.</span></label>`);
     }
     if (gear.ring.length) parts.push(`<details data-rebirth-detail="legacy-ring"><summary>В сумку из кольца Воина · ${gear.ring.length}</summary><p>${names(gear.ring)}</p></details>`);
-    if (!t.qualified) parts.push("<p>Для нового дара тела нужно достичь Золотого Ядра и продвинуться хотя бы на одну подступень за жизнь.</p>");
-    if (!parts.length) parts.push("<p>Условия передачи не выполнены. " + BODY_LEGACY_HINTS[t.from] + "</p>");
+    if (!parts.length) return "";
     return `<section class="v2-rebirth-summary" id="legacy-preview"><strong>Наследство · ${bodyName(t.from)} → ${bodyName(bodyId)}</strong>${parts.join("")}</section>`;
 }

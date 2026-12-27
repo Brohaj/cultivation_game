@@ -30,7 +30,7 @@ cultivation_game/
 │   ├── core.js             — Реалмы, подуровни, элементы, дух. корни, тир-константы
 │   ├── world.js            — Эпохи, мировые события, вступление
 │   ├── techniques.js       — 19 базовых техник. Техники сект регистрируются при вступлении
-│   ├── milestones.js       — 90 достижений в 5 тирах (bronze/silver/gold/jade/secret), 7 категорий
+│   ├── milestones.js       — 95 достижений в 5 тирах (bronze/silver/gold/jade/secret), 7 категорий
 │   ├── events/             — События (разбиты по тирам)
 │   │   ├── _base.js        — Массивы EVENTS/EVENT_CHAINS/MANHUA_ENCOUNTERS + хелперы _eventCheck(), _rname()
 │   │   ├── early.js        — ~48 ранних событий (реалм 0-7) + follow-up цепочки
@@ -150,7 +150,7 @@ data/core.js → data/world.js → data/techniques.js → data/milestones.js
 ### milestones.js
 | Константа | Описание |
 |-----------|----------|
-| `MILESTONES` | 90 достижений в 5 тирах. Основные поля `id, name, description, check(game), tier, category`. Для «Опытного странника» поля `progress` и `target` задают прогресс, `unlock` описывает постоянную награду и исключает её из обеих частей бонуса кармы. |
+| `MILESTONES`, `MILESTONE_BY_ID` | 95 достижений в 5 тирах. Основные поля `id, name, description, check(game), tier, category`. Для «Опытного странника» поля `progress` и `target` задают прогресс, `unlock` описывает постоянную награду и исключает её из обеих частей бонуса кармы. |
 
 ### events/ (папка)
 Массивы объявляются в `_base.js`, остальные файлы добавляют через `.push()`.
@@ -327,7 +327,7 @@ game._showDeathTimer                         — опциональный пер
 | | `getTechniqueEffectBonus(techOrId, key, level)` | Общий эффект с уровнем, семейством тира и совпадением элемента для логики и UI |
 | world.js | `getCurrentEra()` | Текущая эпоха |
 | | `checkWorldEvent()` | Проверка/запуск мировых событий |
-| | `checkMilestones()` | Проверка достижений |
+| | `checkMilestones()`, `checkMilestonesById(...ids)` | Полная проверка и немедленный зачёт отдельных целей между тиками |
 | | `triggerEvent()` | Запуск случайных событий |
 | prestige.js | `getMinRootTier()` / `getAvailableRoots()` / `selectSpiritualRoot(id)` | Гарантированный минимум тела, доступные корни и однократное подтверждение; ручные элементы только открытые/уникальные |
 | | `calculateKarma(naturalDeath)` | Расчёт кармы (+50% за естественную смерть) |

@@ -54,7 +54,7 @@ Object.assign(game, {
             altar: status(closed || (altarPassed ? "В этой жизни вы уже сделали выбор у Алтаря." :
                 this.realmIndex < lair.challengeRealm && !trip ? "Достигните Слияния Тела." :
                 !atAltar ? "Найдите Алтарь в приключении «Бездна Кровавой Луны»." :
-                spirit < requiredSpirit ? "Увеличьте дух перед очищением Алтаря." : ""), {spirit, requiredSpirit})
+                spirit < requiredSpirit ? "Увеличьте дух перед очищением Алтаря." : ""), {spirit, requiredSpirit, atAltar: !!atAltar})
         };
     },
 

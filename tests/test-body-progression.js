@@ -102,7 +102,7 @@ test('Духовная пилюля и хроника учитывают тол�
     assert.equal(ctx.run('game.spiritualPills'), 9);
     assert.equal(ctx.run('game.daoProgress'), ctx.run('game.daoNeeded()-1'));
     assert.equal(ctx.run('game.qi'), ctx.run('game.qiNeeded()'));
-    assert.equal(ctx.run('messages.join("")'), 'Духовная пилюля: +7 ци, +2 Дао');
+    assert.deepEqual([...ctx.run('messages')], ['★ "Первая Пилюля"', 'Духовная пилюля: +7 ци, +2 Дао']);
     assert.equal(ctx.run('game.getSpiritualPillEffect().useful'), false);
     assert.equal(ctx.run('game.useSpiritualPill()'), false);
     assert.equal(ctx.run('game.spiritualPills'), 9);
@@ -115,6 +115,48 @@ test('При полных ци и недоступном Дао духовные
     assert.equal(ctx.run('game.spiritualPills'), 5);
     assert.equal(ctx.run('game.flags._pillBreakthroughBonus'), .25);
     assert.equal(ctx.run('game.daoProgress'), 0);
+});
+
+test('До прорыва совпадает с поштучным приёмом при росте Дао и изменении силы пилюль', () => {
+    for (const [index, field] of ['pills','refinedPills','spiritualPills','heavenlyPills'].entries()) {
+        const tier = index + 1;
+        const hero = () => createContext().run(`
+            game.realmIndex=7;game.subLevel=3;game.qi=127.5;
+            game.sect={id:'moon_lake',rank:0,contribution:0};game.daoLevel=0;game.daoProgress=79;
+            game.strength=2;game.spirit=4;game.luck=2;game.${field}=50000;
+            game.flags._pillBreakthroughBonus=.1;game;`);
+        const expected = hero(), actual = hero();
+        const state = g => [g[field],g.qi,g.daoLevel,g.daoProgress,g.flags._pillBreakthroughBonus,
+            g.strength,g.spirit,g.luck,g.flags.pillsUsedTotal,g.prestige.daoLevels?.moon_lake];
+        const before = state(actual);
+        const dose = actual.getPillDose(tier);
+        assert.deepEqual(state(actual),before);
+        expected.usePillMulti(tier,dose.count-1);
+        assert.ok(expected.qi<expected.qiNeeded());
+        expected.usePillMulti(tier,1);
+        assert.equal(expected.qi,expected.qiNeeded());
+        assert.equal(actual.usePillsToBreakthrough(tier),dose.count);
+        assert.deepEqual(state(actual),state(expected),field);
+        assert.equal(actual.usePillsToBreakthrough(tier),0);
+    }
+});
+
+test('До прорыва ограничивает расход запасом и показанным количеством, учитывает вершину пути', () => {
+    const ctx = createContext();
+    const g = ctx.run('game.realmIndex=7;game.pills=150;game.qi=0;game;');
+    assert.equal(g.getPillDose(1).count,150);
+    assert.equal(g.usePillsToBreakthrough(1,4),4);
+    assert.equal(g.pills,146);
+    g.qi=g.qiNeeded()-0.25;
+    assert.equal(g.usePillsToBreakthrough(1,146),1);
+    assert.equal(g.qi,g.qiNeeded());
+    g.qi=0;
+    g.gameOver=true;
+    assert.equal(g.usePillsToBreakthrough(1),0);
+    g.gameOver=false;
+    g.realmIndex=ctx.run('REALMS.length-1');
+    assert.equal(g.usePillsToBreakthrough(1),0);
+    assert.equal(g.pills,145);
 });
 
 test('Для достижения «Первая Пилюля» подходит любой из четырёх видов', () => {

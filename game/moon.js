@@ -166,6 +166,7 @@ Object.assign(game, {
             const gain = this.addQi(recipe.gain);
             this.flags.fullMoonUses = Math.min(2, (this.flags.fullMoonUses || 0) + 1);
             this.flags.pillsUsedTotal = (this.flags.pillsUsedTotal || 0) + 1;
+            this.checkMilestonesById("first_pill");
             addLog(`«Полная Луна» вернула ${gain.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ци.`, "reward");
         } else {
             this.flags.moonReserve = [...this.getMoonReserve().queue, id];
@@ -190,6 +191,7 @@ Object.assign(game, {
         this.flags.moonReadyYear = this.years + interval;
         this.flags.moonReserve = queue.slice(1);
         this.flags.pillsUsedTotal = (this.flags.pillsUsedTotal || 0) + 1;
+        this.checkMilestonesById("first_pill");
     },
 
     // Проверяется только после бесплатного отражения. Обычная цена провала остаётся.

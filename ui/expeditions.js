@@ -42,49 +42,14 @@ function _v2ExpeditionLastRewardHtml(reward) {
     return `<span class="v2-expedition-result${type ? ` v2-resource-${type}` : ""}">${escaped}</span>`;
 }
 
-function _v2ExpeditionAscensionProgress(loc, ascTier) {
-    if (!ADVENTURES.some(adventure => adventure.id === `ascend_${loc.id}`)) return "";
-
-    const completions = Math.max(0, Math.floor(Number(game.expeditionCompletions?.[loc.id]) || 0));
-    const hasFinalAscension = ADVENTURES.some(adventure => adventure.id === `ascend2_${loc.id}`);
-
-    if (ascTier >= 2 || (ascTier >= 1 && !hasFinalAscension)) {
-        return '<div class="expedition-ascended">Вознесение завершено</div>';
-    }
-
-    const destinationTier = ascTier + 1;
-    const required = game.getLocationAscensionRequirement(loc.id, destinationTier);
-    const adventureId = destinationTier === 2 ? `ascend2_${loc.id}` : `ascend_${loc.id}`;
+function _v2ExpeditionTrial(loc, ascTier) {
+    if (ascTier >= 2) return "";
+    const adventureId = ascTier === 1 ? `ascend2_${loc.id}` : `ascend_${loc.id}`;
     const inProgress = game.activeAdventures.some(adventure => adventure.id === adventureId);
-    const earned = inProgress || game.adventureRumors.some(rumor => rumor.id === adventureId);
-    const progress = earned && completions < required
-        ? `${completions} успешных походов`
-        : `${Math.min(completions, required)}/${required} успешных походов`;
+    if (!inProgress && !game.adventureRumors.some(rumor => rumor.id === adventureId)) return "";
     const status = inProgress ? "Испытание начато"
-        : destinationTier === 2 ? "Высшее испытание доступно" : "Первое испытание доступно";
-    const summary = earned
-        ? `<button type="button" class="btn btn-tiny btn-secondary" onclick="showAdventureCard('${adventureId}')">${progress} · ${status} →</button>`
-        : progress;
-    return `<div class="expedition-ascend-${earned ? "ready" : "progress"}">${summary}</div>`;
-}
-
-function expeditionPracticeHint() {
-    if (game.practicePlan?.enabled) return "В пути действует расписание.";
-    if (!game.hasExpeditionPractice()) {
-        const m = SEASONED_TRAVELER;
-        const hint = game.currentActivity === "meditation"
-            ? "В пути тренировку выбирают вручную."
-            : "Тренировка продолжится в пути.";
-        return `${hint} Автопрактика · «${m.name}» ${m.progress(game)}/${m.target}`;
-    }
-    const automatic = game.expedition ? game.expedition.autoPractice : game.currentActivity === "meditation";
-    if (automatic) {
-        const labels = { body: "тренировка силы", dao: "развитие духа", fate: "испытание судьбы" };
-        return `В пути — ${labels[game.getSectPracticeActivity()]}, по возвращении — медитация.`;
-    }
-    return game.currentActivity === "meditation"
-        ? "Медитация возобновится после похода."
-        : "В походе продолжится выбранная тренировка.";
+        : ascTier === 1 ? "Высшее испытание доступно" : "Первое испытание доступно";
+    return `<div class="expedition-ascend-ready"><button type="button" class="btn btn-tiny btn-secondary" onclick="showAdventureCard('${adventureId}')">${status} →</button></div>`;
 }
 
 // Обе дороги в Пещеру используют общую цену и одинаковую награду за культивацию.
@@ -117,11 +82,15 @@ function renderExpeditions() {
     const springOpen = container.querySelector("details.spring-card")?.open;
     container.innerHTML = "";
 
-    const guide = document.createElement("p");
-    guide.className = "v2-section-intro";
     const inAdventure = !game.expedition && game.activeAdventures.length > 0;
-    guide.textContent = inAdventure ? "Сначала завершите приключение или откажитесь от него." : expeditionPracticeHint();
-    container.appendChild(guide);
+    if (inAdventure) {
+        const adventure = game.activeAdventures[0];
+        const back = document.createElement("button");
+        back.className = "btn btn-small btn-secondary";
+        back.textContent = "Вернуться к приключению →";
+        back.onclick = () => showAdventureCard(adventure.id);
+        container.appendChild(back);
+    }
     renderSpringCard(container, springOpen);
 
     if (game.expedition) {
@@ -152,7 +121,7 @@ function renderExpeditions() {
     }
 
     const header = document.createElement("h3");
-    header.textContent = game.expedition ? "Другие походы" : "Куда отправиться";
+    header.textContent = game.expedition ? "Другие походы" : inAdventure ? "Царства" : "Куда отправиться";
     container.appendChild(header);
 
     if (game.getActiveBodyPerks().autoExpedition) {
@@ -173,27 +142,19 @@ function renderExpeditions() {
     }
 
     const sorted = [...LOCATIONS].sort((a, b) => a.minRealm - b.minRealm);
-    let shownNextLocked = false;
     const grid = document.createElement("div");
     grid.className = "v2-expedition-grid";
     container.appendChild(grid);
 
     for (const loc of sorted) {
         const isActive = game.expedition?.locationId === loc.id;
+        if (!isActive) {
+            if (game.realmIndex < loc.minRealm) continue;
+            if (loc.requiresSectRank && (!game.sect || game.getSectRankIndex() < SECT_RANKS.findIndex(r => r.id === loc.requiresSectRank))) continue;
+        }
         const isHunt = isActive && game.expedition.mode === "hunt";
         const chooseRoute = !game.isTravelBusy() && game.hasHuntRoute(loc.id);
         const ascTier = game.getExpeditionDepth(loc.id);
-        if (game.realmIndex < loc.minRealm) {
-            if (shownNextLocked) continue;
-            shownNextLocked = true;
-            const card = document.createElement("div");
-            card.className = "expedition-card expedition-locked";
-            const known = isActive || ascTier > 0 || game.expeditionCompletions?.[loc.id] > 0;
-            const name = known ? game.getLocationName(loc.id, ascTier) : "???";
-            card.innerHTML = `<div class="expedition-header"><span class="expedition-name">${name}</span></div><div class="expedition-req">Откроется на ступени «${REALMS[loc.minRealm]?.name || loc.minRealm}»</div>`;
-            grid.appendChild(card);
-            continue;
-        }
 
         const locName = game.getExpeditionName(loc.id, isHunt ? "hunt" : "regular");
         const locDesc = game.getLocationDescription(loc.id, ascTier);
@@ -202,11 +163,8 @@ function renderExpeditions() {
         const entry = isActive && game.expedition.entry || game.getExpeditionEntry(loc);
         const entryCost = entry.cost;
         const power = game.getCombatPower();
-        const rankName = loc.requiresSectRank ? SECT_RANKS.find(rank => rank.id === loc.requiresSectRank)?.name || loc.requiresSectRank : "";
-        const meetsSect = !loc.requiresSectRank || (game.sect && game.getSectRankIndex() >= SECT_RANKS.findIndex(rank => rank.id === loc.requiresSectRank));
         const unmet = [];
         if (loc.combatCheck && power < loc.combatCheck) unmet.push(`Нужно ${loc.combatCheck} боевой мощи`);
-        if (!meetsSect) unmet.push(`Нужен ранг «${rankName}»`);
         if (!isActive && game.stones < entryCost) unmet.push("Не хватает камней");
 
         const r = loc.rewards;
@@ -221,10 +179,7 @@ function renderExpeditions() {
         const daoReward = game.getExpeditionDaoReward(loc);
         const cultivationReward = game.getExpeditionCultivationReward(loc);
         if (cultivationReward.qi > 0) {
-            const meditationQi = cultivationReward.meditationQi * duration / cultivationReward.duration;
-            const share = !chooseRoute && meditationQi > 0
-                ? ` · ${(100 * cultivationReward.qi / meditationQi).toLocaleString("ru-RU", {maximumFractionDigits: 2})}% медитации` : "";
-            mainRewards.push(`<span class="reward-item v2-resource-qi" title="При победе ци заполнит только свободное место на шкале.">До ${Math.floor(cultivationReward.qi).toLocaleString("ru-RU")} ци${share}</span>`);
+            mainRewards.push(`<span class="reward-item v2-resource-qi">До ${Math.floor(cultivationReward.qi).toLocaleString("ru-RU")} ци</span>`);
         } else {
             mainRewards.push('<span class="reward-item">Без возврата ци</span>');
         }
@@ -257,12 +212,12 @@ function renderExpeditions() {
         if (scrollReward.guaranteed || scrollReward.chance) mainRewards.push('<span class="reward-item v2-resource-scrolls">Свитки заточки</span>');
         if (r.techniqueChance && game.getRewardTechniquePool().length) mainRewards.push('<span class="reward-item">Техники</span>');
 
-        const ascensionProgress = _v2ExpeditionAscensionProgress(loc, game.ascendedLocations[loc.id] || 0);
+        const trial = _v2ExpeditionTrial(loc, game.ascendedLocations[loc.id] || 0);
         const actions = inAdventure ? ""
             : chooseRoute ? _crimsonRouteChoices(loc, duration)
             : isActive ? '<span class="expedition-in-progress">В пути…</span>'
             : canStart ? `<button class="btn btn-small btn-primary" onclick="startExpeditionUI('${loc.id}')">Отправиться</button>`
-            : game.expedition ? '<span class="expedition-busy">Уже в походе</span>' : '<span class="expedition-unavailable">Недоступно</span>';
+            : game.expedition ? "" : '<span class="expedition-unavailable">Недоступно</span>';
 
         const card = document.createElement("div");
         card.className = `expedition-card${isActive ? " expedition-current" : ""}`;
@@ -278,11 +233,11 @@ function renderExpeditions() {
             </div>
             <div class="expedition-rewards v2-expedition-main-rewards">${mainRewards.join("")}</div>
             ${artifactPreview}
-            ${ascensionProgress}
+            ${trial}
             ${unmet.length ? `<div class="expedition-req">${unmet.join(" · ")}</div>` : ""}
-            <div class="v2-expedition-footer">
+            ${actions ? `<div class="v2-expedition-footer">
                 ${chooseRoute ? actions : `<div class="expedition-actions">${actions}</div>`}
-            </div>`;
+            </div>` : ""}`;
         grid.appendChild(card);
     }
 }

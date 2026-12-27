@@ -13,11 +13,10 @@ function renderInheritedTechniqueChoice() {
         ? `До ступени «${REALMS[target.required].name}» действует временное Дыхание. Затем его заменит выбранная техника.`
         : selected === breath ? 'Вы начнёте с Дыхания.' : 'Техника заменит Дыхание с начала жизни.';
     const training = familiar ? 'При изучении — второй уровень благодаря Отшельнику.' : 'При изучении — первый уровень.';
-    const worldRoot = game.hasWorldRootPage() ? '«Корень Мира» навсегда открыл страницу Восстановления Древесной Ци.' : '';
     // У Дыхания тоже можно сохранить качество, выбрав его явно, даже если это единственная техника.
     const offerBreath = options[0].tier !== TECHNIQUES_ORIGINAL_TIERS[breath] && !game.pendingRebirth.pastLifeTechniqueId;
     return `<div class="karma-path-tool"><b><label for="inherited-technique-choice">Книга прошлых жизней</label></b>
-        <p class="empty-msg">${timing} ${training} ${worldRoot}</p>
+        <p class="empty-msg">${timing} ${training}</p>
         <select id="inherited-technique-choice" onchange="game.chooseInheritedTechnique(this.value, selectedRebirthBody); renderRebirthContent();">
             ${offerBreath ? '<option value="" selected disabled>Без выбора — обычное Дыхание</option>' : ''}
             ${options.map(t => {
@@ -46,7 +45,6 @@ function renderPracticePlan() {
         if (typeof deferUIRender === 'function' && deferUIRender(renderPracticePlan)) return;
         _practicePanelKey = key;
         panel.innerHTML = `<b>Расписание практики</b>
-            <p class="empty-msg">Ци → Дао → выбранная характеристика.</p>
             <div class="karma-path-controls"><select id="practice-target-stat" ${closedLife ? 'disabled' : ''}>
                 ${[['strength','Сила'],['spirit','Дух'],['luck','Удача']].map(([id, name]) => `<option value="${id}" ${plan.stat === id ? 'selected' : ''}>${name}</option>`).join('')}
             </select><input id="practice-target-level" type="number" min="1" max="10000" value="${plan.target}" aria-label="Цель характеристики" ${closedLife ? 'disabled' : ''}>

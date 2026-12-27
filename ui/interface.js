@@ -227,7 +227,7 @@
                 : top ? "Вы достигли последней ступени."
                 : game.flags.abyssDemonChoice === "pending" ? "Сначала решите судьбу внутреннего демона."
                 : missing.length ? missing.join(" | ")
-                : requiredDao ? "Ци и Дао достаточно для попытки прорыва." : "До Золотого Ядра прорыв всегда успешен.");
+                : requiredDao ? "Ци и Дао достаточно для попытки прорыва." : "Прорыв гарантирован.");
             const badge = byId("breakthrough-badge");
             if (badge) badge.style.display = btBtn.disabled ? "none" : "";
         }
@@ -244,7 +244,7 @@
         const overview = byId("v2-qi-overview");
         if (overview) {
             overview.hidden = game.currentActivity === "meditation" || top;
-            setText("v2-qi-overview-text", `Запас ци для прорыва: ${Math.floor(game.qi)} / ${qiNeeded}`);
+            setText("v2-qi-amount", `${Math.floor(game.qi)} / ${qiNeeded}`);
             byId("v2-qi-overview-bar").style.width = Math.min(100, game.qi / qiNeeded * 100) + "%";
         }
         setText("v2-current-activity", lifeEnded ? "Эта жизнь завершена" : game._paused ? "Игра на паузе" : "");
@@ -253,12 +253,6 @@
         if (byId("btn-pause")) {
             byId("btn-pause").classList.toggle("btn-pause-active", !!game._paused);
             byId("btn-pause").disabled = !!(game.gameOver || game.pendingRebirth);
-        }
-        const activityHelp = byId("v2-activity-help");
-        if (activityHelp) {
-            activityHelp.hidden = !game.expedition || lifeEnded ||
-                (!game.expedition.autoPractice && game.currentActivity !== "meditation");
-            if (!activityHelp.hidden) setText("v2-activity-help", expeditionPracticeHint());
         }
         const purposes = { meditation: "Накапливает ци", body: "Повышает силу", dao: "Повышает дух", fate: "Повышает удачу" };
         const sectActivities = sect?.id === "hidden_hermit" ? ["body", "dao", "fate"]
@@ -272,7 +266,7 @@
                 row.classList.toggle('active', game.currentActivity === key);
                 row.disabled = lifeEnded;
                 row.classList.toggle("activity-sect-path", developsSect);
-                if (matchesPath) row.title = `${purpose}. ${developsSect ? "Развивает путь секты." : game.realmIndex < 3 ? "Развивает путь секты с Золотого Ядра." : "Достигнут предел Дао этой ступени."}`;
+                if (matchesPath && game.realmIndex >= 3) row.title = `${purpose}. ${developsSect ? "Развивает путь секты." : "Достигнут предел Дао этой ступени."}`;
                 else if (key !== "meditation") row.title = purpose;
             }
             const meditation = key === "meditation";
@@ -285,10 +279,6 @@
             game.pills || game.refinedPills || game.spiritualPills || game.heavenlyPills);
         const maxAge = game.maxAge(), age = game.characterAge();
         document.querySelector(".v2-age")?.classList.toggle("v2-age-warning", Number.isFinite(maxAge) && maxAge - age <= 15);
-        setText("v2-tip-essence", "Для техник, заточки и слияния.");
-        setText("v2-tip-dust", "Для заточки, слияния и очистки пилюль.");
-        setText("v2-tip-scrolls", "Свиток Воли Дао · +2% к шансу заточки до первого успеха.");
-        setText("tip-pills-all", "Мгновенно восполняют ци.");
         for (const [kind, amount] of [["refined", game.refinedPills], ["spiritual", game.spiritualPills], ["heavenly", game.heavenlyPills]]) {
             setText(`v2-${kind}-stock`, amount || 0);
             if (byId(`v2-${kind}-stock-row`)) byId(`v2-${kind}-stock-row`).hidden = !amount;
@@ -304,6 +294,7 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
+        for (const id of Object.keys(resourceTips)) syncTipText(byId(id));
         byId("ascension-toggle")?.addEventListener("click", () => showAscensionStory(byId("ascension-story").hidden));
         byId("read-ascension")?.addEventListener("click", () => {
             showAscensionStory(true);

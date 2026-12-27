@@ -1,6 +1,7 @@
 // Все проверки логики используют отдельные VM и не меняют пользовательский save.
 const suites = [
     './test-regression',
+    './test-milestones',
     './test-balance-check',
     './test-mortal-pace',
     './test-balance-expeditions',

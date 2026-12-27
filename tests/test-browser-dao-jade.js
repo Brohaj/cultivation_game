@@ -108,14 +108,14 @@ const {chromium} = require('playwright');
             }
             await page.setViewportSize({width:1280,height:720});
         });
-        await check('При выборе школы виден прежний путь. На границе памяти ускорение исчезает', async () => {
+        await check('После вступления видна действующая память. На границе памяти ускорение исчезает', async () => {
             await prepare({join:false,level:0,record:4});
             const jade = page.locator('.sect-card').filter({hasText:'Секта Нефритовой Чистоты'}).first();
-            assert.match(await jade.innerText(), /Память Дао.*до уровня 2/);
-            assert.match(await jade.innerText(), /каждые 5 лет/i);
+            assert.match(await jade.innerText(), /быстрее копите ци/);
+            assert.doesNotMatch(await jade.innerText(), /Память Дао|каждые 5 лет/i);
             await click(jade.locator('button').first());
             assert.equal(await page.evaluate(()=>game.sect.id),'jade_purity');
-            assert.match(await page.locator('.sect-active-header').innerText(),/Память Дао/);
+            assert.match(await page.locator('.sect-active-header').innerText(),/Память Дао.*до уровня 2/);
             await page.evaluate(()=>{game.daoLevel=1; game.daoProgress=game.daoNeeded()-.001;switchTab('cultivation');updateUI()});
             assert.match(await page.locator('#dao-text').innerText(),/×1,5/);
             assert.match(await page.locator('#tip-dao-bar').textContent(),/Память Дао: \+50% до ур\. 2/);
@@ -191,6 +191,47 @@ const {chromium} = require('playwright');
                     game.start();
                 }), speed);
                 assert.deepEqual(result, [speed, 125, 1]);
+            }
+        });
+        await check('Запас ци при тренировке не сдвигает прорыв, занятия, пилюли и формации', async () => {
+            const report = require('../test-fixtures/player-report-v14.json');
+            for (const save of [null, report]) {
+                const view = await browser.newPage();
+                view.on('pageerror', e => errors.push(e.message));
+                if (save) await view.addInitScript(data =>
+                    localStorage.setItem('cultivation_game_prototype_save', JSON.stringify(data)), save);
+                await view.goto(pathToFileURL(path.resolve(__dirname, '../index.html')).href);
+                if (!save) await view.locator('#btn-accept-root').click();
+                await view.evaluate(async () => { game.stop(); updateUI(); await document.fonts.ready; });
+                for (const [width, height] of [[1280,720], [1440,900], [390,844], [320,700]]) {
+                    await view.setViewportSize({width, height});
+                    for (const layout of width >= 1024 ? ['classic', 'jade', 'moon'] : ['classic']) {
+                        if (width >= 1024) await view.selectOption('#layout-switch', layout);
+                        const positions = await view.evaluate(async () => {
+                            // Дождаться смены размеров кнопок при переходе между оформлениями.
+                            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                            await Promise.allSettled(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+                            const buttons = [...document.querySelectorAll('.activity-row')].filter(el => el.offsetWidth);
+                            const rows = [...document.querySelectorAll('.qi-bar-container, #dao-bar-section, #btn-breakthrough, .activity-row, .v2-supplies, .formations-section')].filter(el => el.offsetWidth);
+                            return [...buttons, buttons[0]].map(button => {
+                                button.click();
+                                const active = button.dataset.activity;
+                                const reserve = document.getElementById('v2-qi-overview');
+                                return {
+                                    active, selected: game.currentActivity, visible: !!reserve.offsetHeight,
+                                    tops: rows.map(el => el.getBoundingClientRect().top + scrollY)
+                                };
+                            });
+                        });
+                        for (const state of positions) {
+                            const label = `${save ? '7.2' : 'Старт'}, ${layout}, ${width}px, ${state.active}`;
+                            assert.equal(state.selected, state.active, label);
+                            assert.equal(state.visible, state.active !== 'meditation', label);
+                            assert.deepEqual(state.tops, positions[0].tops, label);
+                        }
+                    }
+                }
+                await view.close();
             }
         });
         assert.deepEqual(errors,[]);

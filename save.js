@@ -550,6 +550,7 @@ function applyLoadedState(data) {
     game.equippedTechniques = [...new Set(active)].slice(0, game.getMaxTechSlots());
     _restoreLogEntries(data.logEntries || []);
     game._checkMilestone(SEASONED_TRAVELER);
+    if (game.flags.diedNaturally) game.checkMilestonesById("natural_death");
     game.ensureExpeditionRewardSnapshot();
     if (game.expedition) {
         // Сохранения до автопрактики оставляли в походе медитацию на паузе.
