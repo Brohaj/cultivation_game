@@ -561,14 +561,13 @@ function updateUI() {
     const bodyNameEl = document.getElementById("body-name");
     const tipBody = document.getElementById("tip-body");
     if (bodyNameEl) {
-        const body = REBIRTH_BODIES.find(b => b.id === (game.prestige.lastBody || "peasant"));
+        const body = game.getBodyProfile(game.prestige.lastBody || "peasant");
         const ascLevel = game.getBodyAscensionLevel(game.prestige.lastBody || "peasant");
         const ascensions = BODY_ASCENSIONS[game.prestige.lastBody];
         const displayName = ascLevel > 0 && ascensions && ascensions[ascLevel - 1].name ? ascensions[ascLevel - 1].name : (body ? body.name : "Крестьянин");
-        const spring = game.getSpringLevel();
-        bodyNameEl.textContent = spring ? `★ Вечная Весна ${SPRING_STAGES[spring - 1].name}`
+        bodyNameEl.textContent = body?.springLevel ? "★ " + body.name
             : displayName + (ascLevel > 0 ? ` ★${ascLevel}` : "");
-        bodyNameEl.style.color = spring ? "#d2adff" : body ? body.color : "#888";
+        bodyNameEl.style.color = body?.color || "#888";
         if (tipBody && body) {
             const ascension = ascLevel > 0 ? ascensions?.[ascLevel - 1] : null;
             const basePerk = body.perkDesc ? ` | Базовые особенности: ${_v2UpdateCopy(body.perkDesc)}` : "";
@@ -578,7 +577,6 @@ function updateUI() {
             const gift = game.bodyLegacy?.trainingId && game.getLegacyTrainingMultiplier(game.bodyLegacy.trainingId) === 1
                 ? "" : describeBodyLegacy(game.bodyLegacy);
             tipBody.textContent = `${_v2UpdateCopy(body.description)}${basePerk}${ascendedPerk}${gift ? ` Наследство. ${gift}` : ""}`;
-            if (spring) tipBody.textContent += " " + SPRING_STAGES.slice(0, spring).map(s => s.effect).join(" ");
         }
     }
 

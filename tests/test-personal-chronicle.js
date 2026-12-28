@@ -153,14 +153,20 @@ test('Отклик и дар Весны отмечены в ленте. В жу�
         game.findSpringWillow();
         game.recordSpringTrial({id:'ascend2_spirit_forest', flags:{gifted_qi:true}});
         game.refundSpringQi(100);
+    `);
+    assert.equal(ctx.run('game.qi'), 0);
+    assert.ok(ctx.run("game.rebirth('peasant', false)"));
+    ctx.run(`
+        game.selectSpiritualRoot('common');
+        game.refundSpringQi(100);
         saveGame();
     `);
     const entries = ctx.saved().prestige.personalHistory.filter(e => e.kind === 'spring');
     assert.ok(entries.some(e => e.life === 1 && e.text.includes('оставили семя')));
     assert.ok(entries.some(e => e.life === 1 && e.text.includes('жилка на запястье дрогнула')));
     assert.ok(entries.some(e => e.life === 2 && e.text.includes('Число колец')));
-    assert.equal(entries.filter(e => e.text.includes('Вечная Весна I · Земля')).length, 1);
-    assert.equal(entries.filter(e => e.text.includes('Вечная Весна II · Огонь')).length, 1);
+    assert.deepEqual(entries.filter(e => e.text.includes('Вечная Весна I · Земля')).map(e => e.life), [2]);
+    assert.deepEqual(entries.filter(e => e.text.includes('Вечная Весна II · Огонь')).map(e => e.life), [2]);
     assert.equal(entries.some(e => e.text.includes('вернула 35 ци')), false);
     assert.equal(ctx.run('game.qi'), 35);
     for (const fragment of ['жилка на запястье дрогнула', 'Вечная Весна I · Земля', 'Вечная Весна II · Огонь', 'вернула 35 ци']) {

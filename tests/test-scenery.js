@@ -241,7 +241,10 @@ async function screenshot(page, filename) {
 
         for (const id of sects) for (const tier of [0, 1]) {
             await page.evaluate(({ id, tier }) => {
-                game.sect = { id, rank: 4, contribution: 100000 };
+                // Царство видно только Главе. У каждой школы свой порог ступени.
+                const hall = getSectRanks(id).find(rank => rank.id === 'hall');
+                game.realmIndex = Math.max(7, hall.realmReq);
+                game.sect = { id, rank: 4, contribution: hall.contribution };
                 game.ascendedLocations.sect_secret_realm = tier;
                 renderExpeditions();
             }, { id, tier });
@@ -253,6 +256,7 @@ async function screenshot(page, filename) {
 
         await page.evaluate(() => {
             game.expedition = null; game.ascendedLocations = {};
+            game.realmIndex = 7;
             game.sect = { id: 'jade_purity', rank: 4, contribution: 100000 };
             game.stones = 100000; renderExpeditions();
         });

@@ -32,7 +32,8 @@ function describeBodyLegacy(legacy) {
 function renderLegacyPreview(bodyId) {
     const t = game.getRebirthInheritance(bodyId);
     const gear = t.equipment;
-    const bodyName = id => REBIRTH_BODIES.find(b => b.id === id)?.name || "";
+    const from = game.getBodyProfile(t.from)?.name || "";
+    const next = game.getBodyProfile(bodyId, true)?.name || "";
     const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     const names = items => items.map(a => escape(a.name) + (a.enhance ? ` +${a.enhance}` : "")).join(", ");
     const amounts = [[t.stones, "Камни"], [t.pills, "Пилюли ци"], [t.dust, "Пыль"], [t.essence, "Эссенция"],
@@ -84,5 +85,5 @@ function renderLegacyPreview(bodyId) {
     }
     if (gear.ring.length) parts.push(`<details data-rebirth-detail="legacy-ring"><summary>В сумку из кольца Воина · ${gear.ring.length}</summary><p>${names(gear.ring)}</p></details>`);
     if (!parts.length) return "";
-    return `<section class="v2-rebirth-summary" id="legacy-preview"><strong>Наследство · ${bodyName(t.from)} → ${bodyName(bodyId)}</strong>${parts.join("")}</section>`;
+    return `<section class="v2-rebirth-summary" id="legacy-preview"><strong>Наследство · ${from} → ${next}</strong>${parts.join("")}</section>`;
 }

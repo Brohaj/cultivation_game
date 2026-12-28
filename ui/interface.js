@@ -194,7 +194,7 @@
         const title = lifeEnded ? "Следующая жизнь" : top ? "Золотой Бессмертный · вершина пути" : `${REALMS[game.realmIndex].name} · ${SUB_LEVEL_NAMES[game.subLevel - 1].toLowerCase()}`;
         setText("v2-goal-title", title);
         const scene = window.v2GetBreakthroughLore?.(game.realmIndex, game.subLevel);
-        const origin = REBIRTH_BODIES.find(body => body.id === game.prestige.lastBody);
+        const origin = game.getBodyProfile(game.prestige.lastBody);
         const story = game.totalBreakthroughs === 0 && game.prestige.totalRebirths && origin
             ? origin.opening : scene?.text;
         const description = story ? story.match(/^.*?[.!?](?:\s|$)/)?.[0].trim() || story

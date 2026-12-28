@@ -26,7 +26,6 @@ function renderAdventures() {
     if (deferUIRender(renderAdventures)) return;
     const container = document.getElementById("adventures-list");
     if (!container) return;
-    const springOpen = container.querySelector("details.spring-card")?.open;
     container.innerHTML = "";
 
     const hasRumors = game.adventureRumors.length > 0;
@@ -34,7 +33,7 @@ function renderAdventures() {
 
     const hasLastReward = game.lastAdventureReward && !hasActive;
 
-    renderSpringCard(container, springOpen);
+    renderSpringSeed(container);
     if (!hasRumors && !hasActive && !hasLastReward) {
         const empty = document.createElement("div");
         empty.className = "adventure-empty";
@@ -303,13 +302,11 @@ function springRetryHints(level) {
 }
 
 // Доступ к семени остаётся и после того, как его сменила другая награда.
-function renderSpringCard(container, open) {
+function renderSpringSeed(container) {
     const spring = game.prestige.spring;
-    const level = game.getSpringLevel(true);
+    if (game.getSpringLevel(true)) return;
     if (!spring?.marks.seed && !game.canPlantSpringSeed()) return;
-    const retry = springRetryHints(level);
-    const betrayed = game.flags.betrayedSect && level < 4;
-    const card = document.createElement(level ? "details" : "section");
+    const card = document.createElement("section");
     card.className = "spring-card";
     if (!spring?.marks.seed) {
         card.innerHTML = '<strong>Семя Жизни</strong><p>В деревне Сотни Весен для таких семян держат свободные грядки. Если посадите семя, после перерождения сможете найти своё дерево. Бонус к карме за эту жизнь сохранится (+30%).</p>';
@@ -318,39 +315,13 @@ function renderSpringCard(container, open) {
         button.textContent = "Оставить семя в Роще Ожидания";
         button.onclick = () => game.plantSpringSeed();
         card.appendChild(button);
-    } else if (!level) {
-        const warning = betrayed && spring.interval
+    } else {
+        const retry = springRetryHints(0);
+        const warning = game.flags.betrayedSect && spring.interval
             ? "<p>Вы предали секту. До перерождения дар ивы недоступен.</p>" : "";
         const hint = spring.interval ? "Вернитесь с добычей из Леса Духовных Трав. У своего дерева ищите дощечку с прежним именем."
             : "Семя посажено. После перерождения вернитесь в Лес Духовных Трав.";
         card.innerHTML = `<strong>Роща Ожидания</strong>${warning}${retry || `<p>${hint}</p>`}`;
-    } else {
-        const stages = SPRING_STAGES.slice(0, level);
-        const current = stages[level - 1];
-        const active = game.getSpringLevel() ? "Крестьянин" : "Дары действуют только у Крестьянина";
-        const { end, birth } = spring.interval;
-        const warning = betrayed ? "<p><strong>Вы предали секту.</strong> Открытые свойства и отметки сохраняются.</p>" : "";
-        const hint = retry || (current.hint ? `<p><em>${current.hint}</em></p>` : "");
-        const found = !retry && SPRING_STAGES[level]?.marks.find(key => spring.marks[key]);
-        const trace = found ? {
-            lake: "Вы уже поделились ци с озером.",
-            gift: "Ладонь помнит тепло искры Праотца.",
-            herd: "Вы уже провели десять лет у водопоя.",
-            memory: "В кристалле памяти журчит ручей.",
-            open: "Вы уже открыли дверь узнице.",
-            breath: "Вы уже сидели в медитации у Сердца Бездны."
-        }[found] : "";
-        let year = 0;
-        const history = stages.map(stage => {
-            year = Math.max(year, ...stage.marks.map(key => spring.marks[key].year));
-            return `<p><strong>${stage.name} · год ${year}</strong> · ${stage.effect}<br><em>${stage.story}</em></p>`;
-        }).join("");
-        const carry = level === 3 && (!spring.marks.breath || game.isSpringStageBlocked(4))
-            ? "<p>Каждые два успешных похода в Бездну за прошлую жизнь сокращают путь Крестьянина к испытанию на один поход, максимум на пять.</p>" : "";
-        const status = betrayed ? " · Новые ступени закрыты до перерождения" : retry ? " · Повторите испытание" : "";
-        card.innerHTML = `<summary>★ Вечная Весна ${current.name} · ${active}${status}</summary>
-            ${warning}${hint}${trace ? `<p>${trace}</p>` : ""}${carry}<p>Из книги смотрителей. «Год ${end}. Показался росток. Год ${birth}. Ива перестала расти». Число колец — ${birth - end}.</p>${history}`;
-        card.open = !!open;
     }
     container.appendChild(card);
 }

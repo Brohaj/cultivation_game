@@ -64,10 +64,47 @@ function prepared(level = 4) {
     assert.equal(g.getSpringLevel(true), 0);
     assert.ok(g.rebirth("peasant"));
     assert.equal(g.getSpringLevel(true), 0);
+    const lifespan = g.maxAge(0);
     returnToForest(ctx);
+    assert.equal(g.getSpringLevel(true), level);
+    assert.equal(g.getSpringLevel(), 0);
+    assert.equal(g.maxAge(0), lifespan);
+    assert.ok(g.rebirth("peasant"));
+    assert.equal(g.flags.springBody, true);
     assert.equal(g.getSpringLevel(), level);
     return ctx;
 }
+
+test('Открытая Весна меняет предложение при перерождении. В старой жизни из 0.81 сохраняется активный дар', () => {
+    let ctx = player();
+    trial(ctx, "ascend_spirit_forest", 0, 1);
+    assert.ok(ctx.run("game.plantSpringSeed() && game.rebirth('peasant')"));
+    const peasant = "Обычный Крестьянин";
+    const spring = "Вечная Весна I · Земля";
+    assert.equal(ctx.run("game.getBodyProfile('peasant', true).name"), peasant);
+    returnToForest(ctx);
+    ctx = reload(ctx);
+    assert.equal(ctx.run("game.getBodyProfile('peasant').name"), peasant);
+    assert.equal(ctx.run("game.getBodyProfile('peasant', true).name"), spring);
+    assert.equal(ctx.run("game.flags.springBody"), false);
+    const lifetime = ctx.run("game.maxAge()");
+    ctx.run("saveGame()");
+    const old = ctx.saved();
+    delete old.flags.springBody;
+    const migrated = createContext(old);
+    migrated.run("applyLoadedState(loadGame())");
+    assert.equal(migrated.run("game.getBodyProfile('peasant').name"), spring);
+    assert.ok(migrated.run("game.maxAge()") > lifetime);
+    assert.equal(reload(migrated).run("game.getSpringLevel()"), 1);
+    ctx.run("game.beginRebirth(false)");
+    ctx = reload(ctx);
+    assert.equal(ctx.run("game.getSpringLevel()"), 0);
+    assert.equal(ctx.run("game.rebirth('peasant')"), true);
+    assert.equal(ctx.run("game.getActiveBodyPerks().karmaBonus"), .25);
+    assert.equal(ctx.run("game.getBodyProfile('peasant').name"), spring);
+    assert.match(ctx.run("lifeOpeningLines(game).join(' ')"), /Вечная Весна I · Земля.*Ветка ивы/);
+    assert.equal(reload(ctx).run("game.getSpringLevel()"), 1);
+});
 
 test('Предательство мешает получить Воздух, но не стирает Воду. Повтор медитации возможен в новой жизни', () => {
     let ctx=prepared(3);
@@ -117,7 +154,8 @@ test('Ива после предательства не выдаёт сразу 
     assert.equal(g.getSpringLevel(),0);
     returnToForest(ctx);
     assert.equal(g.prestige.spring.interval.birth,birth);
-    assert.equal(g.getSpringLevel(),1);
+    assert.equal(g.getSpringLevel(true),1);
+    assert.equal(g.getSpringLevel(),0);
     assert.ok(g.rebirth('peasant'));
     assert.equal(g.getSpringLevel(),1);
     g._markSpring('open');
@@ -177,7 +215,9 @@ test('Примета на запястье зависит от лесного с
     assert.equal(ctx.run("game.getSpringLevel(true)"), 0);
     assert.ok(ctx.run("game.plantSpringSeed() && game.rebirth('peasant')"));
     returnToForest(ctx);
-    assert.equal(ctx.run("game.getSpringLevel()"), 2);
+    assert.equal(ctx.run("game.getSpringLevel(true)"), 2);
+    assert.equal(ctx.run("game.getSpringLevel()"), 0);
+    assert.equal(reload(ctx).run("game.getSpringLevel()"), 0);
 });
 
 test('Семя требует завершения и посадки. Возврат в другой жизни даёт ровно одну дощечку', () => {
@@ -196,6 +236,7 @@ test('Семя требует завершения и посадки. Возвр
     assert.equal(g.plantSpringSeed(), false);
     assert.equal(g.calculateKarma(), karma);
     returnToForest(ctx);
+    assert.equal(g.getSpringLevel(true), 0);
     assert.equal(g.getSpringLevel(), 0);
     const end = g.years;
     g.beginRebirth(false);
@@ -205,7 +246,8 @@ test('Семя требует завершения и посадки. Возвр
     const birth = g.birthYear;
     assert.ok(g.rebirth('peasant'));
     returnToForest(ctx);
-    assert.equal(g.getSpringLevel(), 1);
+    assert.equal(g.getSpringLevel(true), 1);
+    assert.equal(g.getSpringLevel(), 0);
     assert.equal(g.prestige.spring.marks.home.life, 3);
     assert.equal(g.prestige.spring.interval.end, end);
     assert.equal(g.prestige.spring.interval.birth, birth);
@@ -224,16 +266,18 @@ test('Медитация в Лесу, пропущенная посадка, п�
     assert.equal(ctx.run('game.prestige.spring?.marks.gift'), undefined);
     assert.ok(ctx.run("game.rebirth('peasant')"));
     returnToForest(ctx);
+    assert.equal(ctx.run("game.getSpringLevel(true)"), 0);
     assert.equal(ctx.run("game.getSpringLevel()"), 0);
     const missed = player();
     trial(missed, "ascend_spirit_forest", 0, 1);
     missed.run("game.rebirth('peasant')");
     assert.equal(missed.run("game.plantSpringSeed()"), false);
     returnToForest(missed);
+    assert.equal(missed.run("game.getSpringLevel(true)"), 0);
     assert.equal(missed.run("game.getSpringLevel()"), 0);
 });
 
-test('Порядок пар свободный. Все четыре ступени включаются вместе и только у Крестьянина', () => {
+test('Порядок пар свободный. Все четыре дара действуют только после рождения в Вечной Весне', () => {
     const ctx = reload(prepared());
     const g = ctx.run('game');
     assert.equal(g.getSpringLevel(), 4);
@@ -241,7 +285,10 @@ test('Порядок пар свободный. Все четыре ступен
     g.subLevel = 4;
     const speed = g.getDaoSpeedMultiplier();
     const duration = g.maxAge(0);
-    g.prestige.lastBody = 'merchant_son';
+    g.milestones.push('stones_100');
+    assert.ok(g.rebirth('merchant_son'));
+    g.realmIndex = 9;
+    g.subLevel = 4;
     assert.equal(g.getSpringLevel(true), 4);
     assert.equal(g.getSpringLevel(), 0);
     assert.equal(duration, Math.floor(g.maxAge(0) * 1.30));
@@ -255,6 +302,13 @@ test('Порядок пар свободный. Все четыре ступен
 test('Даже неудачная проверка духа сохраняет поступок, а перенос не подменяет испытание Бездны', () => {
     const ctx = prepared(3);
     const g = ctx.run('game');
+    g.realmIndex = 7;
+    g.milestones.push('stones_100');
+    g.expeditionCompletions.demon_abyss = 9;
+    assert.ok(g.rebirth('merchant_son'));
+    assert.equal(g.getSpringLevel(), 0);
+    assert.equal(g.flags.springAbyssCarry, undefined);
+    assert.equal(g.getLocationAscensionRequirement('demon_abyss'), 10);
     g.expeditionCompletions.demon_abyss = 9;
     assert.ok(g.rebirth('peasant'));
     assert.equal(g.flags.springAbyssCarry, 4);
@@ -331,6 +385,7 @@ test('Память Весны не восстанавливается из от�
     ctx.run('saveGame()');
     const snapshot = ctx.saved();
     delete snapshot.prestige.spring;
+    delete snapshot.flags.springBody;
     const old = createContext(snapshot);
     old.run("applyLoadedState(loadGame())");
     assert.equal(old.run('game.getSpringLevel(true)'), 0);

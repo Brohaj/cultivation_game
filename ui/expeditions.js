@@ -79,7 +79,6 @@ function renderExpeditions() {
     if (deferUIRender(renderExpeditions)) return;
     const container = document.getElementById("expeditions-list");
     if (!container) return;
-    const springOpen = container.querySelector("details.spring-card")?.open;
     container.innerHTML = "";
 
     const inAdventure = !game.expedition && game.activeAdventures.length > 0;
@@ -91,7 +90,6 @@ function renderExpeditions() {
         back.onclick = () => showAdventureCard(adventure.id);
         container.appendChild(back);
     }
-    renderSpringCard(container, springOpen);
 
     if (game.expedition) {
         const loc = LOCATIONS.find(l => l.id === game.expedition.locationId);

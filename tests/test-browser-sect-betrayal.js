@@ -22,7 +22,12 @@ const { chromium } = require('playwright');
         const yes = panel.locator('[onclick="confirmLeaveSect()"]');
         const jade = page.locator('.sect-card[data-sect-id="jade_purity"]');
         const lake = page.locator('.sect-card[data-sect-id="moon_lake"]');
-        const spring = page.locator('#adventures-list details.spring-card');
+        const spring = page.locator('#lore-personal .willow-notes');
+        async function openNotes() {
+            await click(page.locator('#btn-findings'));
+            await click(page.locator('#lore-book [data-region="personal"]'));
+            await spring.waitFor();
+        }
         await page.evaluate(() => {
             game.reset();
             game.selectSpiritualRoot('common');
@@ -95,7 +100,7 @@ const { chromium } = require('playwright');
             updateUI();
             saveGame();
         });
-        await click(spring.locator('summary'));
+        await openNotes();
         assert.match(await spring.innerText(), /Весна III.*Новые ступени закрыты/);
         assert.match(await spring.innerText(), /дверь узнице или медитируйте в Бездне/);
         assert.doesNotMatch(await spring.innerText(), /Из журнала караула/);
@@ -109,7 +114,7 @@ const { chromium } = require('playwright');
             switchTab('adventures');
             updateUI();
         });
-        if (!await spring.evaluate(el => el.open)) await click(spring.locator('summary'));
+        await openNotes();
         assert.match(await spring.innerText(), /Повторите испытание/);
         assert.doesNotMatch(await spring.innerText(), /Вы предали секту/);
         await page.evaluate(() => {
@@ -117,6 +122,7 @@ const { chromium } = require('playwright');
             updateUI();
         });
         assert.match(await spring.innerText(), /IV · Воздух/);
+        await click(page.locator('#lore-close'));
         await page.evaluate(() => {
             game.realmIndex = 4;
             game.joinSect('jade_purity');
@@ -160,7 +166,7 @@ const { chromium } = require('playwright');
         });
         await forest();
         const grove = page.locator('#adventures-list section.spring-card');
-        const retries = () => page.locator('#adventures-list [data-spring-retry]').evaluateAll(
+        const retries = () => page.locator('#adventures-list [data-spring-retry], #lore-book[open] [data-spring-retry]').evaluateAll(
             rows => rows.map(row => Number(row.dataset.springRetry)));
         assert.match(await grove.innerText(), /Роща Ожидания/);
         assert.match(await grove.innerText(), /Сажать семя заново не нужно/);
@@ -180,7 +186,7 @@ const { chromium } = require('playwright');
         assert.match(await grove.innerText(), /с добычей из Леса Духовных Трав/);
         assert.equal(await grove.getByRole('button').count(), 0);
         await forest();
-        await click(spring.locator('summary'));
+        await openNotes();
         assert.deepEqual(await retries(), [2, 3, 4]);
         assert.match(await spring.innerText(), /Весна I · Земля/);
         assert.match(await spring.innerText(), /Поделитесь ци с озером или оставьте Праотцу подношение/);

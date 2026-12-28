@@ -77,7 +77,7 @@ function breakthroughTipRows(id) {
         const qiRetention = game.getQiRetentionOnFailure();
         if (qiRetention) rows.push(row("Удержание ци", pct(qiRetention, 2), "breakthrough/failure", "good",
             heroTipRows("tip-retention")));
-        if (game.getSpringLevel() >= 3) rows.push(row("Вечная Весна · опыт Дао", "100%", "origins/body-" + game.prestige.lastBody, "good"));
+        if (game.getSpringLevel() >= 3) rows.push(row("Вечная Весна · опыт Дао", "100%", "origins/spring", "good"));
         else if (qiRetention > retention) rows.push(row("Сохранение опыта Дао", pct(retention, 2), "breakthrough/failure", "good"));
         if (statLoss) {
             for (const [key, name] of [["strength", "Сила"], ["spirit", "Дух"]]) {

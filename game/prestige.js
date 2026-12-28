@@ -496,6 +496,7 @@ Object.assign(game, {
 
         // Сброс
         this.reset(true, transfer.equipment.worn);
+        if (bodyId === "peasant" && this.getSpringLevel(true)) this.flags.springBody = true;
         this.flags.karmaChoices = choices;
         this.recordPersonalEvent("trace", LIFE_TRACES[this.prestige.previousLife.trace]);
         if (springCarry) this.flags.springAbyssCarry = springCarry;

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {createContext} = require('./test-support');
+const {createContext, activateSpringIV} = require('./test-support');
 
 function player(count = 4) {
     const ctx = createContext();
@@ -176,7 +176,7 @@ test('Уход из Скрытой снимает удержание, а пер�
 test('Весна IV сохраняет собственную защиту при повторном откате с четырьмя и пятью техниками', () => {
     const ctx = player();
     const g = ctx.run('game');
-    ctx.run("for (const id of ['home','lake','gift','herd','memory','open','breath']) game._markSpring(id)");
+    activateSpringIV(g);
     assert.equal(g.getSpringLevel(), 4);
     for (const count of [4, 4, 5]) {
         if (count === 5) assert.ok(g.equipTechnique('thunder_fist'));

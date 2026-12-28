@@ -28,7 +28,7 @@ function lifeTrace(flags) {
 
 function lifeOpeningLines(g) {
     if (!g.prestige.totalRebirths) return INTRO_LINES;
-    const body = REBIRTH_BODIES.find(b => b.id === g.prestige.lastBody) || REBIRTH_BODIES[0];
+    const body = g.getBodyProfile(g.prestige.lastBody) || REBIRTH_BODIES[0];
     const previous = g.prestige.previousLife;
     const gap = previous && g.birthYear - previous.year;
     const lines = [gap > 0

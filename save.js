@@ -401,6 +401,11 @@ function applyLoadedState(data) {
         sum + (game.expeditionCompletions[loc.id] || 0), 0);
     game.prestige.karma ??= 0;
     game.prestige.totalRebirths ??= 0;
+    // До 0.81a Весна уже действовала в жизни открытия. Сохраняем её дары
+    // и срок жизни. В новых сохранениях момент открытия явно отмечен false.
+    if (game.flags.springBody === undefined && game.prestige.lastBody === "peasant" && game.getSpringLevel(true)) {
+        game.flags.springBody = true;
+    }
     _restoreLore();
     game.prestige.karmaUpgrades ||= {};
     // Учитываем купленные уровни однократно, сохраняя реальные списания с учётом скидок.
@@ -641,7 +646,7 @@ function exportDetailedSave() {
     const sect = game.sect ? SECTS.find(s => s.id === game.sect.id) : null;
     const era = game.getCurrentEra();
     const bodyPerks = game.getActiveBodyPerks();
-    const body = REBIRTH_BODIES.find(b => b.id === (game.prestige.lastBody || "peasant"));
+    const body = game.getBodyProfile(game.prestige.lastBody || "peasant");
     // Прогноз в игровых секундах при непрерывной обычной медитации.
     // Ускорение меняет длительность секунды на часах игрока, но не число тиков за год.
     const qiNeeded = game.qiNeeded();
@@ -1351,6 +1356,9 @@ function _validateImportedSave(data) {
         && prestige.personalHistory.length <= 200, "prestige.personalHistory");
     if ("personalAges" in flags) check(record(flags.personalAges)
         && list(flags.personalAges.ages, count) && list(flags.personalAges.memories, id), "flags.personalAges");
+    if ("springBody" in flags) check(typeof flags.springBody === "boolean" && (!flags.springBody ||
+        (prestige.lastBody === "peasant" && completedSpringStages(prestige.spring?.marks) > 0
+            && !prestige.spring.blockedStages?.includes(1))), "flags.springBody");
     if ("springAbyssCarry" in flags) check(count(flags.springAbyssCarry)
         && flags.springAbyssCarry <= 5, "flags.springAbyssCarry");
     if ("springMemory" in flags) check(record(flags.springMemory)

@@ -96,6 +96,8 @@
 #lore-personal h4 { position: sticky; top: 0; background: #131f22; font-size: 24px; padding-block: 14px; }
 #lore-personal section { border-left: 1px solid #766344; padding: 6px 18px 16px; }
 #lore-personal p { white-space: pre-line; font: 18px/1.5 Georgia,serif; margin-top: 5px; }
+#lore-personal .willow-notes { margin-top: 16px; padding: 12px 16px; border: 1px solid #735589; border-radius: 6px; background: #281e354d; }
+#lore-personal .willow-notes strong { color: #d2adff; font: 18px/1.5 Georgia,serif; }
 #lore-notes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; padding: 22px; }
 #lore-notes div { background: #19292a; border: 1px solid var(--line); border-radius: 7px; padding: 14px; }
 #lore-book small { font-size: 13px; color: var(--amber); font-variant-numeric: tabular-nums; }

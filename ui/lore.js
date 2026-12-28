@@ -75,13 +75,46 @@ const loreReader = (() => {
         for (const b of cards.children) if (b.dataset.id) badge(b, unread(region, b.dataset.id).length);
     }
 
+    // В книге остаются следы поступков. Свойства тела видны при его выборе.
+    function appendWillowNotes(level) {
+        const spring = game.prestige.spring;
+        const current = SPRING_STAGES[level - 1];
+        const retry = springRetryHints(level);
+        const betrayed = game.flags.betrayedSect && level < 4;
+        const status = betrayed ? " · Новые ступени закрыты до перерождения" : retry ? " · Повторите испытание" : "";
+        const details = loreElement("aside", "", "willow-notes");
+        details.append(loreElement("strong", `Вечная Весна ${current.name} · Записи об иве${status}`));
+        if (retry) details.insertAdjacentHTML("beforeend", retry);
+        else if (current.hint) {
+            details.append(loreElement("p", current.hint));
+            const found = SPRING_STAGES[level].marks.find(key => spring.marks[key]);
+            if (found) details.append(loreElement("p", {
+                lake: "Вы уже поделились ци с озером.",
+                gift: "Ладонь помнит тепло искры Праотца.",
+                herd: "Вы уже провели десять лет у водопоя.",
+                memory: "В кристалле памяти журчит ручей.",
+                open: "Вы уже открыли дверь узнице.",
+                breath: "Вы уже сидели в медитации у Сердца Бездны."
+            }[found]));
+        }
+        if (spring.interval) {
+            const { end, birth } = spring.interval;
+            details.append(loreElement("p", `Из книги смотрителей. «Год ${end}. Показался росток. Год ${birth}. Ива перестала расти». Число колец — ${birth - end}.`));
+        }
+        history.append(details);
+    }
+
     function renderHistory() {
         history.replaceChildren();
         let life;
         const kind = { letter: "Письмо", parting: "Прощание", memorial: "Память", student: "Ученики",
             demon: "Внутренний демон", adventure: "Приключение",
             death: "Конец жизни", ascension: "Бессмертие", trace: "Прошлая жизнь", sect: "Секта" };
-        if (game.getSpringLevel(true)) kind.spring = "Вечная Весна";
+        const spring = game.getSpringLevel(true);
+        if (spring) {
+            kind.spring = "Вечная Весна";
+            appendWillowNotes(spring);
+        }
         for (const row of game.prestige.personalHistory.slice().reverse()) {
             if (life !== row.life) {
                 life = row.life;
@@ -169,7 +202,7 @@ const loreReader = (() => {
         lastEvent = game.prestige.personalHistory.at(-1);
         for (const b of regions) {
             const section = b.dataset.region;
-            b.hidden = section === "personal" ? !lastEvent : !hasItems(owner[section]);
+            b.hidden = section === "personal" ? !lastEvent && !game.getSpringLevel(true) : !hasItems(owner[section]);
             press(b, section === region);
         }
         const personal = region === "personal";
@@ -241,7 +274,8 @@ const loreReader = (() => {
     // прокрутку при каждом тике, если содержание осталось прежним.
     function version() {
         return Object.values(owner).map(s => Object.keys(s.found).length + "/" +
-            Object.keys(s.additions).length + "/" + Object.keys(s.seen).length).join(":") + game.canPlantSpringSeed();
+            Object.keys(s.additions).length + "/" + Object.keys(s.seen).length).join(":")
+            + game.canPlantSpringSeed() + "/" + game.getSpringLevel(true) + "/" + !!game.flags.betrayedSect;
     }
 
     function sync() {
@@ -258,7 +292,7 @@ const loreReader = (() => {
             for (const key of Object.keys(selected)) delete selected[key];
         }
         const hasFindings = owner && Object.values(owner).some(hasItems);
-        const hasHistory = game.prestige.personalHistory.length > 0;
+        const hasHistory = game.prestige.personalHistory.length > 0 || game.getSpringLevel(true) > 0;
         launch.hidden = !hasFindings && !hasHistory;
         const label = hasHistory ? "Летопись" : "Находки";
         if (launch.textContent !== label) launch.textContent = label;
@@ -280,7 +314,7 @@ const loreReader = (() => {
         sync();
         if (!owner) return;
         region = section || unread().at(-1)?.region || region || Object.keys(owner).find(k => hasItems(owner[k])) || "personal";
-        if (region === "personal" ? !game.prestige.personalHistory.length : !hasItems(owner[region])) return;
+        if (region === "personal" ? !game.prestige.personalHistory.length && !game.getSpringLevel(true) : !hasItems(owner[region])) return;
         if (id) selected[region] = id;
         mode = "findings";
         opener = document.activeElement;

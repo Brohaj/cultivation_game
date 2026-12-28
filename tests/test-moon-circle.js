@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {createContext} = require('./test-support');
+const {createContext, activateSpringIV} = require('./test-support');
 
 function lake(furnace = 0) {
     const ctx = createContext();
@@ -270,7 +270,8 @@ test('Зеркалу доступно только Возвращение, и о
 
 test('Нельзя потратить Душу впустую с Весной IV и нельзя варить после конца жизни', () => {
     const ctx = lake();
-    ctx.run("game.flags.demonFailsafeUsed=true;game.craftMoonPill('soul');game.getSpringLevel=()=>4");
+    assert.ok(ctx.run("game.flags.demonFailsafeUsed=true;game.craftMoonPill('soul')"));
+    activateSpringIV(ctx.run('game'));
     assert.equal(ctx.run('game.getReadyMoonDefense()'),null);
     assert.equal(ctx.run('game.craftMoonPill("soul")'),false);
     assert.ok(ctx.run('game.craftMoonPill("return")'));

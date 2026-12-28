@@ -60,4 +60,12 @@ function createContext(saved) {
     };
 }
 
-module.exports = { createContext, scripts };
+// В проверках взаимодействия с защитой школ герой уже родился в Весне.
+// Само открытие и выбор при перерождении проходят в test-eternal-spring.js.
+function activateSpringIV(g) {
+    g.prestige.lastBody = 'peasant';
+    for (const mark of ['home', 'lake', 'gift', 'herd', 'memory', 'open', 'breath']) g._markSpring(mark);
+    g.flags.springBody = true;
+}
+
+module.exports = { createContext, scripts, activateSpringIV };

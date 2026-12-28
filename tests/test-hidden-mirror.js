@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {createContext} = require('./test-support');
+const {createContext, activateSpringIV} = require('./test-support');
 
 const ageAt71 = 5425 + (9625 - 5425) / 4;
 const ageAt94 = 34125;
@@ -220,7 +220,8 @@ test('Четыре техники смягчают потери, Весна IV �
     assert.equal(fall.daoLoss,0);
     assert.equal(fall.strength,20);
     assert.ok(fall.maxAge<g.maxAge());
-    run(`game.equipTechnique('thunder_fist');for(const id of ['home','lake','gift','herd','memory','open','breath']) game._markSpring(id)`);
+    assert.ok(g.equipTechnique('thunder_fist'));
+    activateSpringIV(g);
     const oldAge=g.maxAge();
     g._applyDemonSetback();
     assert.equal(g.flags.hiddenGuardUsed,undefined);

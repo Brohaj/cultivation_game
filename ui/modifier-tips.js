@@ -137,7 +137,7 @@ function heroTipRows(id) {
             add("Достижения", k.milestones, "karma/earn");
             add("Ранг", k.rank, "sects/rank");
             add("Вклад", k.contribution, "sects/rank");
-            add("Происхождение", k.bodyKarmaBonus * 100, "origins/body-" + game.prestige.lastBody, true);
+            add("Происхождение", k.bodyKarmaBonus * 100, game.getSpringLevel() ? "origins/spring" : "origins/body-" + game.prestige.lastBody, true);
             add("Формации", k.formationKarmaBonus * 100, "formations/schools", true,
                 modifierSources("formation", "karmaBonus", "formations/schools"));
             artifacts("karmaBonus");

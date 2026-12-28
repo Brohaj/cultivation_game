@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const {createContext} = require('./test-support');
+const {createContext, activateSpringIV} = require('./test-support');
 
 // Естественные пределы после отката на 6.1 и при восстановлении до 8.1.
 const AGE_AT_6_1 = 3325;
@@ -122,7 +122,7 @@ test('Бесплатное отражение, Лунное Возвращени
     assert.ok(g.getMoonSoulProtection() && g.equippedArtifacts.treasure);
     for (const mode of ['spring','hidden']) {
         const other = hero();
-        if (mode === 'spring') other.g.getSpringLevel=()=>4;
+        if (mode === 'spring') activateSpringIV(other.g);
         else {
             assert.ok(other.g.leaveSect() && other.g.joinSect('hidden_hermit'));
             other.g.daoLevel=28;

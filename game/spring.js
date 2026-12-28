@@ -1,5 +1,5 @@
-// Вечная Весна — одна постоянная форма Крестьянина. Запоминаем поступки
-// в любом теле, но свойства действуют только у Крестьянина.
+// Вечная Весна занимает место Крестьянина при выборе следующей жизни.
+// Происхождение, его освоение и наследство по-прежнему хранятся под id peasant.
 const SPRING_TRIALS = {
     ascend2_spirit_forest: ["lake", "gifted_qi"],
     ascend_beast_cave: ["gift", "offered"],
@@ -13,12 +13,15 @@ const SPRING_STAGES = [
         story: "Вы поворачиваете дощечку на красном шнуре и прикладываете запястье к рисунку смотрительницы. Рука теперь другая. У золотой жилки на конце всё тот же крючок.",
         hint: "В книге смотрителей детской рукой выведено «Озеро под корнями тоже хочет пить». Рядом нарисован огромный зверь. Его с ладони кормят пылью." },
     { name: "II · Огонь", marks: ["lake", "gift"], effect: "При обычном провале возвращается 35% потерянной ци после удержания и Железного Тела.",
+        bonus: "При обычном провале возвращает 35% потерянной ци.",
         story: "Вы помните, как грела ладонь искра Праотца. Теперь это тепло разливается от запястья до локтя. Следом тянется золотая жилка.",
         hint: "Из письма хранителя Архива охотникам Ордена. «Мне нужен кристалл памяти с записью водопоя в Угодьях. Хочу увидеть, как пасётся стадо. На этот раз оставьте лук дома»." },
     { name: "III · Вода", marks: ["herd", "memory"], effect: "+30% к скорости постижения Дао. При обычном провале весь опыт Дао сохраняется.",
+        bonus: "Скорость Дао +30%. Обычный провал сохраняет опыт Дао.",
         story: "Золотая жилка добралась до ключицы. Теперь между ударами сердца вы слышите, как стадо переходит ручей.",
         hint: "Из журнала караула Запретного Архива. «Сегодня дверь камеры открылась от сквозняка. Опять наставник медитирует на краю Бездны. Передайте ему, что засов у нас последний»." },
     { name: "IV · Воздух", marks: ["open", "breath"], effect: "Откат от демона сохраняет ступень, её предел жизни и уровни Дао. Первый откат оставит I подуровень, следующие удержат до II, III и IV. Счёт отдельный для каждой ступени и жизни. Ци, опыт текущего уровня Дао и часть характеристик теряются.",
+        bonus: "При откате от демона сохраняет ступень, её предел жизни и уровни Дао.",
         story: "Вы набрали воздуха на четыре счёта. Под рёбрами одна за другой отозвались четыре точки. Когда-то вы видели их на свитке из дупла." }
 ];
 
@@ -36,10 +39,24 @@ Object.assign(game, {
     },
 
     getSpringLevel(permanent = false) {
-        if (!permanent && (this.prestige.lastBody || "peasant") !== "peasant") return 0;
+        if (!permanent && (this.prestige.lastBody !== "peasant" || !this.flags.springBody)) return 0;
         const spring = this.prestige.spring;
         const firstBlocked = spring?.blockedStages?.[0];
         return firstBlocked ? firstBlocked - 1 : completedSpringStages(spring?.marks);
+    },
+
+    // У родившегося Крестьянина и его следующего воплощения могут быть разные имена.
+    getBodyProfile(bodyId, forRebirth = false) {
+        const body = REBIRTH_BODIES.find(b => b.id === bodyId);
+        const level = bodyId === "peasant" ? this.getSpringLevel(forRebirth) : 0;
+        if (!level) return body;
+        return {
+            ...body, springLevel: level, color: "#d2adff",
+            name: "Вечная Весна " + SPRING_STAGES[level - 1].name,
+            perkDesc: [body.perkDesc, ...SPRING_STAGES.slice(0, level).map(s => s.bonus || s.effect)].join(" "),
+            description: "На дощечке у ивы вы узнаёте своё прежнее имя. Ниже кто-то оставил место для следующего.",
+            opening: "Вы просыпаетесь от тихого стука в окно. Ветка ивы касается стекла в такт вашему пульсу."
+        };
     },
 
     _markSpring(key) {
@@ -64,6 +81,9 @@ Object.assign(game, {
             return;
         }
         const after = this.getSpringLevel(true);
+        // Запоминаем и отрицательный ответ, чтобы при загрузке отличить эту
+        // жизнь от старых сохранений, где Весна начинала действовать у ивы.
+        if (!before && after) this.flags.springBody = false;
         if (after === before && key !== "seed") {
             this.logPersonal("spring", marks.seed || this.flags.ancient_tree_seed
                 ? "Золотая жилка на запястье дрогнула."
@@ -71,7 +91,10 @@ Object.assign(game, {
         }
         for (let i = before; i < after; i++) {
             const stage = SPRING_STAGES[i];
-            const gift = `Крестьянин · Вечная Весна ${stage.name}. ${stage.effect}`;
+            const name = `Вечная Весна ${stage.name}`;
+            const gift = i === 0
+                ? `При перерождении вместо Крестьянина можно выбрать тело «${name}».`
+                : this.getSpringLevel() ? `${name}. ${stage.effect}` : `Открыт новый дар тела «${name}».`;
             this.recordPersonalEvent("spring", `${stage.story} ${gift}`);
             addLog(stage.story, "event", { important: true });
             addLog(gift, "reward", { important: true });
@@ -107,7 +130,8 @@ Object.assign(game, {
             spring.interval = { end: this.years, birth: this.prestige.worldAge };
         }
         // Скидка на порог испытания не добавляет мнимых побед в статистику.
-        if (this.getSpringLevel(true) !== 3 || (spring.marks.breath && !this.isSpringStageBlocked(4))) return 0;
+        if (this.prestige.lastBody !== "peasant" || this.getSpringLevel(true) !== 3
+            || (spring.marks.breath && !this.isSpringStageBlocked(4))) return 0;
         return Math.min(5, Math.floor((this.expeditionCompletions.demon_abyss || 0) / 2));
     },
 

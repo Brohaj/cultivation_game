@@ -416,7 +416,8 @@ function renderRebirthContent() {
         <div class="rebirth-accordion-body"><div class="bodies-section">
         <p class="bodies-hint">Всего перерождений: ${game.prestige.totalRebirths || 0}. Зачётных жизней: ${game.getQualifiedRebirths()}.</p>`;
     const tierNames = { 0: "Начало", 1: "Уровень I", 2: "Уровень II", 3: "Уровень III", 4: "Уровень IV", 5: "Уровень V", 6: "Уровень VI" };
-    const bodies = REBIRTH_BODIES.filter(body => game.isBodyUnlocked(body.id));
+    const bodies = REBIRTH_BODIES.filter(body => game.isBodyUnlocked(body.id))
+        .map(body => game.getBodyProfile(body.id, true));
     const tiers = [...new Set(bodies.map(b => b.tier))].sort((a, b) => a - b);
     for (const tier of tiers) {
         const tierLabel = tierNames[tier] || `Тир ${tier}`;
@@ -438,19 +439,16 @@ function renderRebirthContent() {
 
             // Текст перка и вознесения
             const ascensions = BODY_ASCENSIONS[body.id];
-            const spring = body.id === "peasant" ? game.getSpringLevel(true) : 0;
             let ascLabel = "";
             if (ascLevel > 0) ascLabel = ` <span class="body-asc-badge">★${ascLevel}</span>`;
 
             html += `<div class="body-card ${selected ? "selected" : ""}"
                           onclick="selectBody('${body.id}')"
                           style="border-color: ${body.color}">
-                <div class="body-name" style="color: ${body.color}">${ascLevel > 0 && ascensions && ascensions[ascLevel - 1].name ? ascensions[ascLevel - 1].name : body.name}${ascLabel}</div>
-                ${spring ? `<div class="spring-badge">★ Вечная Весна ${SPRING_STAGES[spring - 1].name}</div>
-                    <div class="body-perk">${SPRING_STAGES.slice(0, spring).map(stage => stage.effect).join(" ")}</div>` : ""}
+                <div class="body-name" style="color: ${body.color}">${body.springLevel ? "★ " : ""}${ascLevel > 0 && ascensions && ascensions[ascLevel - 1].name ? ascensions[ascLevel - 1].name : body.name}${ascLabel}</div>
                 <div class="body-mastery">Освоение: ${game.getBodyLives(body.id)} зачётных жизней этим телом</div>
                 <div class="body-perk">\u26A1 ${ascLevel > 0 ? "Базовые особенности: " : ""}${body.perkDesc}</div>
-                <details class="v2-details" data-rebirth-detail="body-${body.id}" onclick="event.stopPropagation()"><summary>История и наследство</summary><p class="body-desc">${body.description}</p><p class="body-desc">Следующей жизни · ${BODY_LEGACY_HINTS[body.id]}</p></details>
+                <details class="v2-details" data-rebirth-detail="body-${body.id}"><summary>История и наследство</summary><p class="body-desc">${body.description}</p><p class="body-desc">Следующей жизни · ${BODY_LEGACY_HINTS[body.id]}</p></details>
                 ${ascLevel > 0 && ascensions ? `<div class="body-asc-desc">\u2605 ${body.id === "sect_genius" ? "" : "Вместо базовых значений — "}${_v2BodyAscensionDescription(ascensions[ascLevel - 1]).replace(/\.$/, "")}.</div>` : ""}
                 ${bonusParts.length ? `<div class="body-bonuses">${bonusParts.join(" | ")}</div>` : ""}
             </div>`;
